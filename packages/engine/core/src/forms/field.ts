@@ -1,13 +1,18 @@
-import type { FormFieldRef, FormWidgetRef } from '../identity/FormFieldRef';
+import type { FormFieldRef, FormWidget } from '../identity/FormFieldRef';
+import type { IsoDateTime } from '../dto/IsoDateTime';
 import type { PdfFieldActions } from '../dto/PdfAction';
+import type { Coordinates, PageCoordinates } from '../pageSpace/coordinates';
+import type { FieldAssignment } from './assignment';
+import type { FieldSignatureLock } from '../signature/types';
+import type { FormFieldFormat } from './format';
 import type { FormValueEntry } from './value-entry';
 
 /**
- * The field family — the discriminant of {@link FormFieldDTO}. Narrowing on
- * it reveals exactly the members that are meaningful for that family, the
+ * The field kind — the discriminant of {@link FormField}. Narrowing on
+ * it reveals exactly the members that are meaningful for that kind, the
  * same way annotation DTOs narrow on `subtype`.
  */
-export type FormFieldFamily =
+export type FormFieldKind =
   | 'text'
   | 'checkbox'
   | 'radio'
@@ -30,32 +35,19 @@ export type FormFieldFamily =
 export type FormFieldOrigin = 'acroform' | 'recovered';
 
 /**
- * The /Ff flags every field family shares. Family-specific flags (comb,
- * multi-select, radios-in-unison, ...) live as plain booleans on the
- * family DTOs where they are always meaningful.
+ * A widget of a field: its address and its page. Its place, look and state
+ * are its row in the form's `widgets`, joined by `ref`.
  */
-export interface FormFieldFlags {
-  /**
-   * The user must not change the value. The engine's write transactions
-   * still accept programmatic writes to read-only fields (calculated
-   * fields are read-only yet script-written); enforcing fill policy is
-   * the application's job.
-   */
-  readOnly: boolean;
-  required: boolean;
-  noExport: boolean;
-  /** The raw /Ff integer, for anything not surfaced. */
-  raw: number;
-}
+export type FormFieldWidget = FormWidget;
 
 /**
  * A widget of a toggle (checkbox/radio) field. Toggle widgets always carry
  * their appearance-state machinery — no nullable fields to probe.
  */
-export interface ToggleFieldWidget extends FormWidgetRef {
+export interface ToggleFieldWidget extends FormFieldWidget {
   /**
-   * The widget's appearance state name (the non-"Off" key of its /AP /N
-   * dictionary) — the token toggle writes address widgets by.
+   * The widget's appearance state name in the file (the non-"Off" key of
+   * its /AP /N dictionary), usually its export value. Writes never need it.
    */
   onState: string;
   /**
@@ -78,38 +70,100 @@ export interface FormFieldOption {
 }
 
 /**
- * The trunk every field family shares: identity, provenance, universal
+ * The trunk every field kind shares: identity, provenance, universal
  * flags, and widget placement. A logical field is the document-scoped
  * record that holds the value; its widgets are page-scoped views — join
- * them to the annotation subsystem via `annotObjectNumber`.
+ * them to the annotation subsystem via each widget's `ref`.
  */
-export interface FormFieldBase {
-  /** Durable ref (`objectNumber` whenever the field dictionary is indirect). */
+export interface FormFieldBase<C extends Coordinates = PageCoordinates> {
+  /**
+   * Durable ref: the field dictionary's object number, or its full name when
+   * the dictionary is a direct object (spec-violating) and has no number.
+   */
   ref: FormFieldRef;
-  /** Field dictionary object number; `0` for direct (spec-violating) dicts. */
-  fieldObjectNumber: number;
   /** Fully qualified name, e.g. `"billing.name"`. */
   name: string;
-  family: FormFieldFamily;
+  kind: FormFieldKind;
   origin: FormFieldOrigin;
-  flags: FormFieldFlags;
+  /**
+   * The user must not change the value. The engine's write transactions
+   * still accept programmatic writes to read-only fields (calculated
+   * fields are read-only yet script-written); enforcing fill policy is
+   * the application's job.
+   */
+  readOnly: boolean;
+  /** PDF apps ask for a value before the form is submitted. */
+  required: boolean;
+  /** Left out when the form is submitted or exported. */
+  noExport: boolean;
   /** /TU — the accessible tooltip / alternate name. */
   alternateName: string | null;
   /** /TM — the export mapping name. */
   mappingName: string | null;
-  /** Exact effective `/V` object shape; family conveniences below are derived. */
+  /** Exact effective `/V` object shape; kind conveniences below are derived. */
   valueEntry: FormValueEntry;
   /** Exact effective `/DV` object shape, including absent and malformed values. */
   defaultValueEntry: FormValueEntry;
   /** Effective inherited field `/AA` actions. */
-  actions?: PdfFieldActions;
+  actions?: PdfFieldActions<C['destination']>;
+  /**
+   * The group the field belongs to (the buyer's fields), as `assignment`
+   * says: its id for a group's field, `null` for any other. `fields:`
+   * scopes grant filling in and signing by group.
+   */
+  groupId: string | null;
+  /**
+   * Who fills the field in: one group's signers, anyone, or no one in
+   * particular (the users who may fill in every field).
+   */
+  assignment: FieldAssignment;
+  /**
+   * The signed signature whose lock covers the field, and by what; `null`
+   * for a field no signature locked. A locked field takes no more input:
+   * under `signedDocumentPolicy: 'protect'` every write to it fails with
+   * `ProtectedDocument`, and `doc.security.allowsField()` says so.
+   */
+  lockedBy: FieldSignatureLock | null;
+  /**
+   * What the field's value means: `email`, `date-signed`, or a name an app
+   * made up. The engine keeps it and reads nothing into it. `null` for a
+   * field with none.
+   */
+  purpose: string | null;
+  /**
+   * The text the form's author wrote to show in the field while it is
+   * empty, such as an example of what to type. It is never the field's
+   * value. The engine keeps it and reads nothing into it. `null` for a
+   * field with none.
+   */
+  placeholder: string | null;
+  /**
+   * The user who created the field, as the creating session's identity
+   * named them; `null` for a field another tool made, or an anonymous
+   * session.
+   */
+  createdBy: string | null;
+  /** When the field was created; `null` when nobody recorded it. */
+  createdAt: IsoDateTime | null;
+  /**
+   * @deprecated Always `null`, whatever an older version wrote into the
+   * field: a fill records nobody, so it never changes what an earlier
+   * signature sealed. Goes in 4.0.
+   */
+  filledBy: string | null;
+  /** @deprecated Always `null`, as {@link filledBy}. Goes in 4.0. */
+  filledByName: string | null;
+  /** @deprecated Always `null`, as {@link filledBy}. Goes in 4.0. */
+  filledAt: IsoDateTime | null;
+  /** The session that restored this field's attribution in an import. */
+  importedBy: string | null;
   /** The field's widget annotations, in control order. May be empty ("unplaced"). */
-  widgets: FormWidgetRef[];
+  widgets: FormFieldWidget[];
 }
 
-/** A text field. Write with `{ type: 'text', value }`. */
-export interface TextFieldDTO extends FormFieldBase {
-  family: 'text';
+/** A text field. Write with `{ value }`. */
+export interface TextField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'text';
   value: string;
   /** /DV — restored by `reset()`. */
   defaultValue: string;
@@ -119,20 +173,26 @@ export interface TextFieldDTO extends FormFieldBase {
   password: boolean;
   /** Fixed character cells; meaningful with `maxLength`. */
   comb: boolean;
+  /**
+   * The shape the value has: a date or a time with its pattern, `other` for
+   * a format script the engine doesn't know, `null` without one. Read from
+   * the field's format script, as Acrobat decides it.
+   */
+  format: FormFieldFormat | null;
 }
 
-/** A checkbox. Write with `{ type: 'toggle', state: onState | null }`. */
-export interface CheckboxFieldDTO extends FormFieldBase {
-  family: 'checkbox';
+/** A checkbox. Write with `{ checked }`, or `{ value }` naming a widget's export value. */
+export interface CheckboxField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'checkbox';
   checked: boolean;
   /** The export value reported while checked ("Off" is never exported). */
   exportValue: string;
   widgets: ToggleFieldWidget[];
 }
 
-/** A radio group: ONE field, N widgets. Write with `{ type: 'toggle', state }`. */
-export interface RadioFieldDTO extends FormFieldBase {
-  family: 'radio';
+/** A radio group: One field, N widgets. Write with `{ value }`, a button's export value. */
+export interface RadioField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'radio';
   /** The checked widget's export value, or `"Off"` when the group is clear. */
   value: string;
   /** Widgets sharing an export value check together. */
@@ -142,9 +202,9 @@ export interface RadioFieldDTO extends FormFieldBase {
   widgets: ToggleFieldWidget[];
 }
 
-/** A combo box (dropdown). Write with `{ type: 'choice', values: [v] }`. */
-export interface ComboBoxFieldDTO extends FormFieldBase {
-  family: 'combobox';
+/** A combo box (dropdown). Write with `{ value }`. */
+export interface ComboBoxField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'combobox';
   /** An option export value — or free text when `edit` is set. */
   value: string;
   /** /DV — restored by `reset()`. */
@@ -152,56 +212,79 @@ export interface ComboBoxFieldDTO extends FormFieldBase {
   /** Free text is allowed in addition to the options. */
   edit: boolean;
   options: FormFieldOption[];
+  /** The shape the value has, as a text field's; `null` without a format script. */
+  format: FormFieldFormat | null;
 }
 
-/** A list box. Write with `{ type: 'choice', values }`. */
-export interface ListBoxFieldDTO extends FormFieldBase {
-  family: 'listbox';
+/** A list box. Write with `{ selectedValues }`. */
+export interface ListBoxField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'listbox';
   /** Selected option export values, in option order. */
   selectedValues: string[];
+  /** /DV — the option values `reset()` selects. */
+  defaultValue: string[];
   /** Whether several options may be selected at once. */
   multiSelect: boolean;
   options: FormFieldOption[];
-}
-
-/** A push button: pure trigger, holds no value. Never written or exported. */
-export interface PushButtonFieldDTO extends FormFieldBase {
-  family: 'pushbutton';
+  /** The option shown in the box's top row (`/TI`): its position in `options`. */
+  topIndex: number;
 }
 
 /**
- * A signature field. Identity and placement only for now — the engine
- * never writes signature values; signing is a future capability.
+ * A push button: a trigger, which holds no value, or an image field, which
+ * a person fills with a picture (`takesImage`). Never written by
+ * `setValue()`; its image is set with `setButtonImage()`.
  */
-export interface SignatureFieldDTO extends FormFieldBase {
-  family: 'signature';
+export interface PushButtonField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'pushbutton';
+  /**
+   * Whether it holds an image: one of its widgets has an icon (`/MK /I`),
+   * one `setButtonImage()` put in or another app made.
+   */
+  hasImage: boolean;
+  /**
+   * Whether it is an image field, which a person fills with a picture: it
+   * has a widget, and every widget's press runs Acrobat's import-icon
+   * script (`event.target.buttonImportIcon()`) and nothing else, as its
+   * activation action or on mouse up. Read from those scripts, as Acrobat
+   * decides it: a button that only shows an image, a logo say, is none.
+   */
+  takesImage: boolean;
+}
+
+/**
+ * A signature field: identity and placement only. Form writes never set a
+ * signature value; signing goes through the signatures API.
+ */
+export interface SignatureField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'signature';
 }
 
 /**
  * Forward-compat placeholder for field types the engine does not model,
  * mirroring the `unsupported` annotation kind. Round-trips safely.
  */
-export interface UnknownFieldDTO extends FormFieldBase {
-  family: 'unknown';
+export interface UnknownField<C extends Coordinates = PageCoordinates> extends FormFieldBase<C> {
+  kind: 'unknown';
   /** The raw /V value as text, for diagnostics. */
   rawValue: string;
 }
 
 /**
- * A logical form field. Discriminated on `family`:
+ * A logical form field. Discriminated on `kind`:
  *
  * ```ts
- * if (field.family === 'listbox') {
+ * if (field.kind === 'listbox') {
  *   field.selectedValues; // string[]
  * }
  * ```
  */
-export type FormFieldDTO =
-  | TextFieldDTO
-  | CheckboxFieldDTO
-  | RadioFieldDTO
-  | ComboBoxFieldDTO
-  | ListBoxFieldDTO
-  | PushButtonFieldDTO
-  | SignatureFieldDTO
-  | UnknownFieldDTO;
+export type FormField<C extends Coordinates = PageCoordinates> =
+  | TextField<C>
+  | CheckboxField<C>
+  | RadioField<C>
+  | ComboBoxField<C>
+  | ListBoxField<C>
+  | PushButtonField<C>
+  | SignatureField<C>
+  | UnknownField<C>;

@@ -1,5 +1,5 @@
 /**
- * Rich text editor binding — the ONE contentEditable mechanics module for a
+ * Rich text editor binding — the one contentEditable mechanics module for a
  * FreeText annotation, shared by every framework adapter (React, Angular,
  * Vue, Svelte…) so editing can never drift between them:
  *
@@ -12,20 +12,20 @@
  *   • hold re-renders during IME composition, paste as plain text, forward
  *     Cmd/Ctrl+B/I/U as commands
  *
- * The browser owns typing; this module only translates. The POLICY — what a
+ * The browser owns typing; this module only translates. The policy — what a
  * command does to the document, when to commit, what a family maps to —
  * belongs to the host (the annotation plugin), reached through the
  * structural {@link RichTextEditorHost}: @embedpdf/web imports no plugin,
  * per the layering law. The return shape is a Svelte action; the other
  * frameworks call the same two functions from their effects.
  *
- * Offsets: positions in the plain projection — paragraphs joined by `\r`,
- * runs concatenated, a hard break inside a run is a `\r` too. The same
+ * Offsets: positions in the plain projection — paragraphs joined by `\n`,
+ * runs concatenated, a hard break inside a run is a `\n` too. The same
  * arithmetic the core's run algebra uses.
  *
- * Known limits (by design, recorded in the plan): the browser's native undo
- * stack does not span a host-driven restyle; DOM line wrapping approximates
- * the engine's layout, the appearance stream is the truth.
+ * Known limits, by design: the browser's native undo stack does not span a
+ * host-driven restyle; DOM line wrapping approximates the engine's layout,
+ * the appearance stream is the truth.
  */
 
 import { observeWebFonts } from './web-font';
@@ -77,24 +77,51 @@ export interface RichTextEditorRange {
 
 export type RichTextEditorCommand = 'bold' | 'italic' | 'underline';
 
+/** A run's face: the family, weight and italic its font is chosen by. */
+export interface RichTextEditorFace {
+  family: string;
+  weight: number;
+  italic: boolean;
+}
+
 /** What the binding needs from the plugin — structural, no plugin import. */
 export interface RichTextEditorHost {
-  /** The element's content changed by typing: here is the serialised document. */
-  onInput(doc: RichTextEditorDocument): void;
+  /**
+   * The element's content changed by typing: here is the serialised
+   * document. Returns the document the host keeps when it isn't this one (it
+   * gave the text typed at the caret a style chosen there): the element shows
+   * it before the next keystroke reads the element again.
+   */
+  onInput(doc: RichTextEditorDocument): RichTextEditorDocument | void;
   /** The selection inside the editor moved (null: the editor has none). */
   onSelectionChange(range: RichTextEditorRange | null): void;
   /** A keyboard command the host applies to the current selection. */
   onCommand(command: RichTextEditorCommand): void;
-  /** The CSS family list for a PDF family ("Helvetica" → a web stack, a
-   *  registered family → itself, mounted as a @font-face). */
-  cssFontFamily(family: string): string;
+  /**
+   * The CSS family list a face is drawn with: the font program the engine
+   * draws it in, when the host knows it. Asked again on every update, so a
+   * span follows when the answer changes (a font list that arrived).
+   */
+  cssFontFamily(face: RichTextEditorFace): string;
+  /**
+   * The family a CSS family the editor drew with stands for (a program's
+   * family, the face it is): for a span the browser made itself (a span this
+   * binding draws keeps its family as data), and for the line model, which
+   * draws a standard family's lines as the engine does. Without it, a family
+   * reads back as it is.
+   */
+  familyOfCss?(cssFamily: string): string | undefined;
 }
 
 export interface RichTextEditorProps {
   document: RichTextEditorDocument;
-  /** Screen px per content unit (the page scale): sizes are content points. */
+  /** Screen px per page unit (the page scale): sizes are page points. */
   scale: number;
+  /** The face of text without its own family, weight or italic: the element's. Helvetica when absent. */
+  body?: RichTextEditorFace;
 }
+
+const DEFAULT_BODY: RichTextEditorFace = { family: 'Helvetica', weight: 400, italic: false };
 
 export interface RichTextEditorBinding {
   update(props: RichTextEditorProps): void;
@@ -129,6 +156,8 @@ export interface EditorStyle {
 export interface EditorNode {
   nodeType: number;
   nodeName: string;
+  /** An element's `data-*` attributes: a drawn span keeps its run's family in `family`. */
+  dataset?: Record<string, string | undefined>;
   nodeValue?: string | null;
   childNodes: ArrayLike<EditorNode>;
   parentNode?: EditorNode | null;
@@ -173,17 +202,17 @@ function lastChild(node: EditorNode): EditorNode | undefined {
  * Chrome does for a new styled line. Every other break is a hard line break.
  */
 function isTrailingBreak(node: EditorNode, root: EditorNode): boolean {
-  for (let n: EditorNode = node; ; ) {
-    const parent = n.parentNode;
+  for (let current: EditorNode = node; ; ) {
+    const parent = current.parentNode;
     if (!parent) return false;
-    if (lastChild(parent) !== n) return false;
+    if (lastChild(parent) !== current) return false;
     if (parent === root || isBlock(parent)) return true;
-    n = parent;
+    current = parent;
   }
 }
 
 function contains(root: EditorNode, node: EditorNode | null | undefined): boolean {
-  for (let n = node; n; n = n.parentNode) if (n === root) return true;
+  for (let current = node; current; current = current.parentNode) if (current === root) return true;
   return false;
 }
 
@@ -195,13 +224,13 @@ const RGB = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i;
 function cssColorToHex(css: string): string | undefined {
   const trimmed = css.trim();
   if (HEX.test(trimmed)) return trimmed.toUpperCase();
-  const m = RGB.exec(trimmed);
-  if (!m) return undefined;
-  const hex = (n: string) =>
-    Math.max(0, Math.min(255, Number(n)))
+  const match = RGB.exec(trimmed);
+  if (!match) return undefined;
+  const hex = (channel: string) =>
+    Math.max(0, Math.min(255, Number(channel)))
       .toString(16)
       .padStart(2, '0');
-  return `#${hex(m[1]!)}${hex(m[2]!)}${hex(m[3]!)}`.toUpperCase();
+  return `#${hex(match[1]!)}${hex(match[2]!)}${hex(match[3]!)}`.toUpperCase();
 }
 
 function firstFamily(css: string): string | undefined {
@@ -212,13 +241,18 @@ function firstFamily(css: string): string | undefined {
   return first ? first : undefined;
 }
 
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }
 
 /** The inline style declarations a span carries, as a style delta. Only what
- *  the span itself sets: an unset property means "inherit", never a value. */
-export function styleDeltaOf(style: EditorStyle | undefined, scale: number): RichTextEditorStyle {
+ *  the span itself sets: an unset property means "inherit", never a value. A
+ *  CSS family reads back through `familyOfCss`, by default as it is. */
+export function styleDeltaOf(
+  style: EditorStyle | undefined,
+  scale: number,
+  familyOfCss: (cssFamily: string) => string | undefined = (cssFamily) => cssFamily,
+): RichTextEditorStyle {
   const delta: RichTextEditorStyle = {};
   if (!style) return delta;
   const weight = style.fontWeight;
@@ -231,7 +265,10 @@ export function styleDeltaOf(style: EditorStyle | undefined, scale: number): Ric
   if (decoration) {
     delta.decoration = decoration
       .split(/\s+/)
-      .filter((p): p is 'underline' | 'line-through' => p === 'underline' || p === 'line-through');
+      .filter(
+        (keyword): keyword is 'underline' | 'line-through' =>
+          keyword === 'underline' || keyword === 'line-through',
+      );
   }
   if (style.color) {
     const hex = cssColorToHex(style.color);
@@ -244,7 +281,8 @@ export function styleDeltaOf(style: EditorStyle | undefined, scale: number): Ric
     if (Number.isFinite(px) && scale > 0) delta.size = round2(px / scale);
   }
   if (style.fontFamily) {
-    const family = firstFamily(style.fontFamily);
+    const css = firstFamily(style.fontFamily);
+    const family = css ? familyOfCss(css) : undefined;
     if (family) delta.family = family;
   }
   if (style.letterSpacing) {
@@ -254,16 +292,31 @@ export function styleDeltaOf(style: EditorStyle | undefined, scale: number): Ric
   return delta;
 }
 
+/** The face a run draws in: its own family, weight and italic over the body's. */
+function faceOf(delta: RichTextEditorStyle, body: RichTextEditorFace): RichTextEditorFace {
+  return {
+    family: delta.family ?? body.family,
+    weight: delta.weight ?? body.weight,
+    italic: delta.italic ?? body.italic,
+  };
+}
+
+/** Whether a run names its own face: then it draws in that face's family list, not the element's. */
+const namesFace = (delta: RichTextEditorStyle): boolean =>
+  delta.family !== undefined || delta.weight !== undefined || delta.italic !== undefined;
+
 function applyStyleDelta(
   style: EditorStyle,
   delta: RichTextEditorStyle,
   scale: number,
-  cssFontFamily: (family: string) => string,
+  fonts: { body: RichTextEditorFace; cssFontFamily: (face: RichTextEditorFace) => string },
 ): void {
   if (delta.weight !== undefined) style.fontWeight = String(delta.weight);
   if (delta.italic !== undefined) style.fontStyle = delta.italic ? 'italic' : 'normal';
   if (delta.decoration !== undefined) {
-    const lines = delta.decoration.map((d) => (d === 'word' ? 'underline' : d));
+    const lines = delta.decoration.map((decoration) =>
+      decoration === 'word' ? 'underline' : decoration,
+    );
     style.textDecoration = lines.length ? [...new Set(lines)].join(' ') : 'none';
   }
   if (delta.color !== undefined) style.color = delta.color;
@@ -274,7 +327,7 @@ function applyStyleDelta(
   } else if (delta.size !== undefined) {
     style.fontSize = `${delta.size * scale}px`;
   }
-  if (delta.family !== undefined) style.fontFamily = cssFontFamily(delta.family);
+  if (namesFace(delta)) style.fontFamily = fonts.cssFontFamily(faceOf(delta, fonts.body));
   if (delta.letterSpacing !== undefined) style.letterSpacing = `${delta.letterSpacing * scale}px`;
 }
 
@@ -283,11 +336,11 @@ function mergeDelta(base: RichTextEditorStyle, over: RichTextEditorStyle): RichT
 }
 
 function sameDelta(
-  a: RichTextEditorStyle | undefined,
-  b: RichTextEditorStyle | undefined,
+  left: RichTextEditorStyle | undefined,
+  right: RichTextEditorStyle | undefined,
 ): boolean {
-  const da = (a ?? {}) as Record<string, unknown>;
-  const db = (b ?? {}) as Record<string, unknown>;
+  const da = (left ?? {}) as Record<string, unknown>;
+  const db = (right ?? {}) as Record<string, unknown>;
   const keys = new Set([...Object.keys(da), ...Object.keys(db)]);
   for (const key of keys) {
     const va = da[key];
@@ -307,12 +360,19 @@ function sameDelta(
 
 /** Render a document into the element: one block per paragraph, one span per
  *  styled run, `<br>` for a hard break, a placeholder `<br>` at the end of a
- *  block that is empty or ends on a break so the caret has a home. */
+ *  block that is empty or ends on a break so the caret has a home. A span
+ *  keeps its run's own family as data (`data-family`, empty for none), so it
+ *  reads back as written whatever CSS draws it. */
 export function renderRichText(
   root: EditorRoot,
   doc: RichTextEditorDocument,
-  options: { scale: number; cssFontFamily: (family: string) => string },
+  options: {
+    scale: number;
+    cssFontFamily: (face: RichTextEditorFace) => string;
+    body?: RichTextEditorFace;
+  },
 ): void {
+  const fonts = { body: options.body ?? DEFAULT_BODY, cssFontFamily: options.cssFontFamily };
   const factory = root.ownerDocument;
   if (!factory) return;
   const blocks: EditorElement[] = [];
@@ -328,7 +388,9 @@ export function renderRichText(
       let container: EditorElement = block;
       if (run.style && Object.keys(run.style).length) {
         container = factory.createElement('span');
-        applyStyleDelta(container.style, run.style, options.scale, options.cssFontFamily);
+        applyStyleDelta(container.style, run.style, options.scale, fonts);
+        // Empty for a run without its own family: its CSS family is the face's, not a family.
+        if (container.dataset) container.dataset.family = run.style.family ?? '';
         block.appendChild(container);
       }
       const pieces = run.text.split(/\r\n|\r|\n/);
@@ -363,11 +425,53 @@ export function applyFirstLineShift(root: EditorNode, shift: number | undefined)
   }
 }
 
+/**
+ * Draw every span that names its own face in that face's family list again,
+ * without touching the text, the selection or a composition: the face is
+ * what the span carries (its family as data, its weight and style inline),
+ * over its ancestors' and the body's.
+ */
+export function restyleFaces(
+  root: EditorNode,
+  body: RichTextEditorFace,
+  cssFontFamily: (face: RichTextEditorFace) => string,
+): void {
+  const visit = (node: EditorNode, inherited: RichTextEditorFace): void => {
+    if (node.nodeType !== ELEMENT_NODE) return;
+    let face = inherited;
+    if (node !== root && node.style) {
+      const own = ownFaceOf(node);
+      if (namesFace(own)) {
+        face = faceOf(own, inherited);
+        const family = cssFontFamily(face);
+        if (node.style.fontFamily !== family) node.style.fontFamily = family;
+      }
+    }
+    for (let i = 0; i < node.childNodes.length; i++) visit(node.childNodes[i]!, face);
+  };
+  visit(root, body);
+}
+
+/** The face an element itself names: its family as data, its weight and style inline or by tag. */
+function ownFaceOf(node: EditorNode): RichTextEditorStyle {
+  const own: RichTextEditorStyle = {};
+  const name = node.nodeName.toUpperCase();
+  if (name === 'B' || name === 'STRONG') own.weight = 700;
+  if (name === 'I' || name === 'EM') own.italic = true;
+  const delta = styleDeltaOf(node.style, 1, () => undefined);
+  if (delta.weight !== undefined) own.weight = delta.weight;
+  if (delta.italic !== undefined) own.italic = delta.italic;
+  const family = node.dataset?.family;
+  if (family) own.family = family;
+  return own;
+}
+
 // ---- Serialise ----------------------------------------------------------------
 
 interface Walk {
   root: EditorNode;
   scale: number;
+  familyOfCss: ((cssFamily: string) => string | undefined) | undefined;
   paragraphs: RichTextEditorParagraph[];
   current: RichTextEditorParagraph | null;
 }
@@ -389,13 +493,13 @@ function pushText(walk: Walk, text: string, style: RichTextEditorStyle): void {
 
 function walkNode(node: EditorNode, inherited: RichTextEditorStyle, walk: Walk): void {
   if (node.nodeType === TEXT_NODE) {
-    const text = (node.nodeValue ?? '').replace(/\r\n|\n/g, '\r');
+    const text = (node.nodeValue ?? '').replace(/\r\n|\r/g, '\n');
     if (text) pushText(walk, text, inherited);
     return;
   }
   if (node.nodeType !== ELEMENT_NODE) return;
   if (isBreak(node)) {
-    if (!isTrailingBreak(node, walk.root)) pushText(walk, '\r', inherited);
+    if (!isTrailingBreak(node, walk.root)) pushText(walk, '\n', inherited);
     return;
   }
   const name = node.nodeName.toUpperCase();
@@ -405,7 +509,14 @@ function walkNode(node: EditorNode, inherited: RichTextEditorStyle, walk: Walk):
   if (name === 'U') style = mergeDelta(style, { decoration: ['underline'] });
   if (name === 'SUB') style = mergeDelta(style, { script: 'sub' });
   if (name === 'SUP') style = mergeDelta(style, { script: 'super' });
-  style = mergeDelta(style, styleDeltaOf(node.style, walk.scale));
+  // A span this binding drew says its family itself; CSS only for one the browser made.
+  const family = node.dataset?.family;
+  const drawn = family !== undefined;
+  style = mergeDelta(
+    style,
+    styleDeltaOf(node.style, walk.scale, drawn ? () => undefined : walk.familyOfCss),
+  );
+  if (family) style = mergeDelta(style, { family });
 
   if (isBlock(node)) {
     // A block starts a paragraph: the top-level ones by design, nested ones
@@ -425,10 +536,15 @@ function walkNode(node: EditorNode, inherited: RichTextEditorStyle, walk: Walk):
   for (let i = 0; i < node.childNodes.length; i++) walkNode(node.childNodes[i]!, style, walk);
 }
 
-/** The element's content as a document. Inline styles (and the semantic
- *  b/i/u/sub/sup tags a browser may insert) only. */
-export function serializeRichText(root: EditorNode, scale: number): RichTextEditorDocument {
-  const walk: Walk = { root, scale, paragraphs: [], current: null };
+/** The element's content as a document. Inline styles, the family a drawn
+ *  span keeps as data, and the semantic b/i/u/sub/sup tags a browser may
+ *  insert only. */
+export function serializeRichText(
+  root: EditorNode,
+  scale: number,
+  familyOfCss?: (cssFamily: string) => string | undefined,
+): RichTextEditorDocument {
+  const walk: Walk = { root, scale, familyOfCss, paragraphs: [], current: null };
   for (let i = 0; i < root.childNodes.length; i++) walkNode(root.childNodes[i]!, {}, walk);
   for (const paragraph of walk.paragraphs) {
     if (paragraph.runs.length === 0) paragraph.runs.push({ text: '' });
@@ -490,20 +606,22 @@ export function offsetOfPosition(root: EditorNode, position: EditorPosition): nu
   if (!contains(root, position.node)) return 0;
   const events = collectOffsets(root);
   if (position.node.nodeType === TEXT_NODE) {
-    const event = events.find((e) => e.kind === 'text' && e.node === position.node);
+    const event = events.find((event) => event.kind === 'text' && event.node === position.node);
     return event ? event.at + Math.min(position.offset, event.length) : 0;
   }
   if (isBreak(position.node)) {
-    const event = events.find((e) => e.kind === 'break' && e.node === position.node);
+    const event = events.find((event) => event.kind === 'break' && event.node === position.node);
     if (event) return event.at + (position.offset > 0 ? 1 : 0);
-    const exit = events.find((e) => e.kind === 'exit' && e.node === position.node.parentNode);
+    const exit = events.find(
+      (event) => event.kind === 'exit' && event.node === position.node.parentNode,
+    );
     return exit ? exit.at : 0;
   }
   // An element position: before its Nth child, or past its last child.
   const child = position.node.childNodes[position.offset];
   if (child) {
     const event = events.find(
-      (e) => e.node === child || (e.kind !== 'exit' && contains(child, e.node)),
+      (event) => event.node === child || (event.kind !== 'exit' && contains(child, event.node)),
     );
     if (event) return event.at;
   }
@@ -511,7 +629,7 @@ export function offsetOfPosition(root: EditorNode, position: EditorPosition): nu
     const last = events[events.length - 1];
     return last ? last.at + last.length : 0;
   }
-  const exit = events.find((e) => e.kind === 'exit' && e.node === position.node);
+  const exit = events.find((event) => event.kind === 'exit' && event.node === position.node);
   return exit ? exit.at : 0;
 }
 
@@ -524,17 +642,21 @@ function indexIn(parent: EditorNode, node: EditorNode): number {
  *  else the empty block / the slot after a hard break the offset names. */
 export function positionOfOffset(root: EditorNode, offset: number): EditorPosition | null {
   const events = collectOffsets(root);
-  const text = events.find((e) => e.kind === 'text' && offset >= e.at && offset <= e.at + e.length);
+  const text = events.find(
+    (event) => event.kind === 'text' && offset >= event.at && offset <= event.at + event.length,
+  );
   if (text) return { node: text.node, offset: offset - text.at };
-  const block = events.find((e) => e.kind === 'enter' && isBlock(e.node) && e.at === offset);
+  const block = events.find(
+    (event) => event.kind === 'enter' && isBlock(event.node) && event.at === offset,
+  );
   if (block) return { node: block.node, offset: 0 };
-  const after = events.find((e) => e.kind === 'break' && e.at + 1 === offset);
+  const after = events.find((event) => event.kind === 'break' && event.at + 1 === offset);
   if (after && after.node.parentNode) {
     return { node: after.node.parentNode, offset: indexIn(after.node.parentNode, after.node) + 1 };
   }
   for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i]!;
-    if (e.kind === 'text') return { node: e.node, offset: e.length };
+    const event = events[i]!;
+    if (event.kind === 'text') return { node: event.node, offset: event.length };
   }
   const first = root.childNodes[0];
   return first ? { node: first, offset: 0 } : null;
@@ -552,12 +674,14 @@ interface RangeLike {
 
 /** The selection's range as the shadow tree sees it: the standard
  *  `getComposedRanges` (options form, then the earlier positional form). */
-function composedRange(sel: Selection, shadowRoot: ShadowRoot): RangeLike | null {
-  const s = sel as Selection & { getComposedRanges?: (...args: unknown[]) => RangeLike[] };
-  if (typeof s.getComposedRanges !== 'function') return null;
+function composedRange(selection: Selection, shadowRoot: ShadowRoot): RangeLike | null {
+  const composable = selection as Selection & {
+    getComposedRanges?: (...args: unknown[]) => RangeLike[];
+  };
+  if (typeof composable.getComposedRanges !== 'function') return null;
   for (const args of [[{ shadowRoots: [shadowRoot] }], [shadowRoot]]) {
     try {
-      const ranges = s.getComposedRanges(...args);
+      const ranges = composable.getComposedRanges(...args);
       if (ranges.length) return ranges[0]!;
     } catch {
       // an engine with the other signature
@@ -566,11 +690,11 @@ function composedRange(sel: Selection, shadowRoot: ShadowRoot): RangeLike | null
   return null;
 }
 
-function documentsEqual(a: RichTextEditorDocument, b: RichTextEditorDocument): boolean {
-  if (a.paragraphs.length !== b.paragraphs.length) return false;
-  for (let i = 0; i < a.paragraphs.length; i++) {
-    const pa = a.paragraphs[i]!;
-    const pb = b.paragraphs[i]!;
+function documentsEqual(left: RichTextEditorDocument, right: RichTextEditorDocument): boolean {
+  if (left.paragraphs.length !== right.paragraphs.length) return false;
+  for (let i = 0; i < left.paragraphs.length; i++) {
+    const pa = left.paragraphs[i]!;
+    const pb = right.paragraphs[i]!;
     if ((pa.align ?? 'left') !== (pb.align ?? 'left') || (pa.dir ?? 'ltr') !== (pb.dir ?? 'ltr')) {
       return false;
     }
@@ -586,33 +710,39 @@ function documentsEqual(a: RichTextEditorDocument, b: RichTextEditorDocument): b
 
 /** Bind one contentEditable element. Returns the Svelte-action-shaped handle. */
 export function attachRichTextEditor(
-  el: HTMLElement,
+  element: HTMLElement,
   host: RichTextEditorHost,
   initial: RichTextEditorProps,
 ): RichTextEditorBinding {
-  const root = el as unknown as EditorRoot;
-  const doc = el.ownerDocument;
+  const root = element as unknown as EditorRoot;
+  const doc = element.ownerDocument;
   // Inside a shadow tree (a custom-element viewer) the document's own
-  // `activeElement` and selection are retargeted to the HOST: focus and the
+  // `activeElement` and selection are retargeted to the host: focus and the
   // selection have to be read from the shadow root instead.
-  const rootNode = el.getRootNode() as Document | ShadowRoot;
+  const rootNode = element.getRootNode() as Document | ShadowRoot;
   const activeElement = (): Element | null => rootNode.activeElement;
   const liveRange = (): RangeLike | null => {
-    const sel = doc.getSelection();
-    if (!sel) return null;
+    const selection = doc.getSelection();
+    if (!selection) return null;
     if (rootNode !== doc) {
-      const composed = composedRange(sel, rootNode as ShadowRoot);
+      const composed = composedRange(selection, rootNode as ShadowRoot);
       if (composed) return composed;
       const shadowSel = (
         rootNode as ShadowRoot & { getSelection?(): Selection | null }
       ).getSelection?.();
       if (shadowSel && shadowSel.rangeCount > 0) return shadowSel.getRangeAt(0);
     }
-    return sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+    return selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
   };
   let props = initial;
   let rendered: RichTextEditorDocument | null = null;
   let composing = false;
+  // What the element reported (or showed, as the host kept it) that the host
+  // hasn't drawn back yet, oldest first. Keystrokes can come faster than the
+  // host draws: an update carrying one of these is late, and the element
+  // already shows something newer.
+  let unanswered: RichTextEditorDocument[] = [];
+  const UNANSWERED_KEPT = 64;
 
   const currentSelection = (): RichTextEditorRange | null => {
     const range = liveRange();
@@ -626,15 +756,15 @@ export function attachRichTextEditor(
   };
 
   const select = (range: RichTextEditorRange) => {
-    const sel = doc.getSelection();
-    if (!sel) return;
+    const selection = doc.getSelection();
+    if (!selection) return;
     const start = positionOfOffset(root, range.start);
     const end = positionOfOffset(root, range.end);
     if (!start || !end) return;
     // `setBaseAndExtent` places a selection inside a shadow tree in every
     // engine; a Range added from outside is retargeted to the host in some.
-    if (typeof sel.setBaseAndExtent === 'function') {
-      sel.setBaseAndExtent(
+    if (typeof selection.setBaseAndExtent === 'function') {
+      selection.setBaseAndExtent(
         start.node as unknown as Node,
         start.offset,
         end.node as unknown as Node,
@@ -645,14 +775,14 @@ export function attachRichTextEditor(
     const domRange = doc.createRange();
     domRange.setStart(start.node as unknown as Node, start.offset);
     domRange.setEnd(end.node as unknown as Node, end.offset);
-    sel.removeAllRanges();
-    sel.addRange(domRange);
+    selection.removeAllRanges();
+    selection.addRange(domRange);
   };
 
   // Read resolved faces in the element's own document (including iframe
   // fonts). Refresh styles without replacing nodes, selection or composition.
   const refreshLineModel = () => {
-    const bodyStyle = doc.defaultView?.getComputedStyle(el) ?? el.style;
+    const bodyStyle = doc.defaultView?.getComputedStyle(element) ?? element.style;
     const body = {
       family: bodyStyle.fontFamily || 'Helvetica',
       weight: bodyStyle.fontWeight || '400',
@@ -662,6 +792,7 @@ export function attachRichTextEditor(
     // Deduplicate measurements only within this synchronous refresh. They
     // must be measured again after fonts or their descriptors change.
     const measured = new Map<string, WebFontMetrics | null>();
+    const familyOf = (cssFamily: string) => host.familyOfCss?.(cssFamily) ?? cssFamily;
     const measureFor = (face: typeof body) => (family: string) => {
       const key = JSON.stringify([family, face.weight, face.style]);
       if (!measured.has(key)) measured.set(key, webFontMetrics(family, doc, face));
@@ -669,7 +800,7 @@ export function attachRichTextEditor(
     };
     // Read all computed styles before writing line heights to avoid forcing
     // a style recalculation for each run. Native editing may nest spans.
-    const runs = Array.from(el.querySelectorAll<HTMLElement>('span, b, strong, i, em')).map(
+    const runs = Array.from(element.querySelectorAll<HTMLElement>('span, b, strong, i, em')).map(
       (node) => {
         const style = doc.defaultView?.getComputedStyle(node) ?? node.style;
         const face = {
@@ -677,13 +808,16 @@ export function attachRichTextEditor(
           weight: style.fontWeight || body.weight,
           style: style.fontStyle || body.style,
         };
-        return { node, lineHeight: lineModelFor(face.family, measureFor(face)).lineHeight };
+        return {
+          node,
+          lineHeight: lineModelFor(face.family, measureFor(face), familyOf).lineHeight,
+        };
       },
     );
     const measure = measureFor(body);
-    const lineHeight = lineModelFor(body.family, measure).lineHeight;
-    const shift = firstLineShiftFor(body.family, size, measure);
-    el.style.lineHeight = String(lineHeight);
+    const lineHeight = lineModelFor(body.family, measure, familyOf).lineHeight;
+    const shift = firstLineShiftFor(body.family, size, measure, familyOf);
+    element.style.lineHeight = String(lineHeight);
     for (const run of runs) run.node.style.lineHeight = String(run.lineHeight);
     applyFirstLineShift(root, shift);
   };
@@ -692,7 +826,8 @@ export function attachRichTextEditor(
     const selection = keepSelection ? currentSelection() : null;
     renderRichText(root, document, {
       scale: props.scale,
-      cssFontFamily: host.cssFontFamily,
+      cssFontFamily: (face) => host.cssFontFamily(face),
+      body: props.body,
     });
     refreshLineModel();
     rendered = document;
@@ -700,13 +835,20 @@ export function attachRichTextEditor(
   };
 
   const serialiseAndReport = () => {
-    // Enter splits a block by CLONING its style attribute, so the first
+    // Enter splits a block by cloning its style attribute, so the first
     // block's shift would ride onto the new paragraph: keep it on the first
     // block alone, whatever the browser produced.
     refreshLineModel();
-    const document = serializeRichText(root, props.scale);
+    const document = serializeRichText(
+      root,
+      props.scale,
+      host.familyOfCss && ((cssFamily) => host.familyOfCss!(cssFamily) ?? cssFamily),
+    );
     rendered = document;
-    host.onInput(document);
+    const kept = host.onInput(document);
+    if (kept && !documentsEqual(kept, document)) render(kept, true);
+    unanswered.push(rendered);
+    if (unanswered.length > UNANSWERED_KEPT) unanswered.shift();
   };
 
   const onInput = () => {
@@ -718,33 +860,40 @@ export function attachRichTextEditor(
   const onCompositionEnd = () => {
     composing = false;
     serialiseAndReport();
+    onSelectionChange();
   };
-  const onKeyDown = (e: KeyboardEvent) => {
-    if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
-    const key = e.key.toLowerCase();
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+    const key = event.key.toLowerCase();
     const command: RichTextEditorCommand | null =
       key === 'b' ? 'bold' : key === 'i' ? 'italic' : key === 'u' ? 'underline' : null;
     if (!command) return;
-    e.preventDefault();
+    event.preventDefault();
+    // The command is for the selection as it is now: the browser may not have
+    // reported the last caret move yet (its `selectionchange` is a later task).
+    onSelectionChange();
     host.onCommand(command);
   };
-  const onPaste = (e: ClipboardEvent) => {
-    e.preventDefault();
-    const text = e.clipboardData?.getData('text/plain') ?? '';
+  const onPaste = (event: ClipboardEvent) => {
+    event.preventDefault();
+    const text = event.clipboardData?.getData('text/plain') ?? '';
     // execCommand keeps the browser's own undo stack and caret handling for
     // the insertion; the resulting `input` event serialises as usual.
     doc.execCommand('insertText', false, text);
   };
+  // A composition reports its text and the caret after it once, when it ends:
+  // the caret moving through it is no move of the host's (a style chosen at
+  // the caret waits for the composed text).
   const onSelectionChange = () => {
-    if (activeElement() !== el) return;
+    if (composing || activeElement() !== element) return;
     host.onSelectionChange(currentSelection());
   };
 
-  el.addEventListener('input', onInput);
-  el.addEventListener('compositionstart', onCompositionStart);
-  el.addEventListener('compositionend', onCompositionEnd);
-  el.addEventListener('keydown', onKeyDown);
-  el.addEventListener('paste', onPaste);
+  element.addEventListener('input', onInput);
+  element.addEventListener('compositionstart', onCompositionStart);
+  element.addEventListener('compositionend', onCompositionEnd);
+  element.addEventListener('keydown', onKeyDown);
+  element.addEventListener('paste', onPaste);
   doc.addEventListener('selectionchange', onSelectionChange);
 
   render(initial.document, false);
@@ -754,27 +903,34 @@ export function attachRichTextEditor(
     update(next: RichTextEditorProps) {
       const scaleChanged = next.scale !== props.scale;
       props = next;
-      // Our own input echoes back through the host unchanged: no re-render,
-      // the caret stays where the browser put it. Anything else (a restyle,
-      // a remote edit, a scale change) re-renders and restores the caret.
+      // Our own input echoes back through the host unchanged, maybe late: no
+      // re-render, the caret stays where the browser put it. Anything else (a
+      // restyle, a remote edit) re-renders and restores the caret, and so
+      // does a scale change, with the newest text.
       if (composing) return;
-      if (!rendered || scaleChanged || !documentsEqual(next.document, rendered)) {
-        render(next.document, activeElement() === el);
+      const echo = unanswered.findIndex((document) => documentsEqual(next.document, document));
+      if (echo >= 0) unanswered = unanswered.slice(echo + 1);
+      const changed = echo < 0 && (!rendered || !documentsEqual(next.document, rendered));
+      if (changed || scaleChanged) {
+        if (changed) unanswered = [];
+        render(changed ? next.document : rendered!, activeElement() === element);
         return;
       }
-      // The element's font may have changed under an unchanged document (a
-      // body restyle): the line model follows it without touching the DOM text.
+      // The fonts may have changed under an unchanged document (a body
+      // restyle, a font list that arrived): the spans' families and the line
+      // model follow without touching the DOM text.
+      restyleFaces(root, props.body ?? DEFAULT_BODY, (face) => host.cssFontFamily(face));
       refreshLineModel();
     },
     selection: currentSelection,
     select,
     detach() {
       stopObservingFonts();
-      el.removeEventListener('input', onInput);
-      el.removeEventListener('compositionstart', onCompositionStart);
-      el.removeEventListener('compositionend', onCompositionEnd);
-      el.removeEventListener('keydown', onKeyDown);
-      el.removeEventListener('paste', onPaste);
+      element.removeEventListener('input', onInput);
+      element.removeEventListener('compositionstart', onCompositionStart);
+      element.removeEventListener('compositionend', onCompositionEnd);
+      element.removeEventListener('keydown', onKeyDown);
+      element.removeEventListener('paste', onPaste);
       doc.removeEventListener('selectionchange', onSelectionChange);
     },
   };

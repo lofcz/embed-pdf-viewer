@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "turbo run dev --parallel",
     "build": "turbo run build",
-    "build:website": "pnpm --filter @embedpdf/website run search:index:build && turbo run build --filter=@embedpdf/website...",
+    "build:website": "turbo run build --filter=@embedpdf/website...",
     "build:cloudpdf-website": "turbo run build --filter=@cloudpdf/website...",
     "build:fresh": "pnpm clean && turbo run build",
     "clean": "turbo run clean && rimraf .turbo/cache",
@@ -16,12 +16,14 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,mjs,jsx,json,css,md}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,mjs,jsx,json,css,md}\"",
     "build:cloudpdf": "turbo run build --filter=\"./cloudpdf/**\" --filter=\"!@cloudpdf/website\"",
-    "build:viewers": "turbo run build --filter=\"./packages/**\" --filter=\"!@lofcz/embedpdf-angular\"",
+    "build:viewers": "turbo run build --filter=\"./packages/**\" --filter=\"!@lofcz/embedpdf-angular\" --filter=\"!@lofcz/embedpdf-svelte\" --filter=\"!@lofcz/embedpdf-vue\" --filter=\"!@lofcz/embedpdf-viewer-angular\" --filter=\"!@lofcz/embedpdf-viewer-svelte\" --filter=\"!@lofcz/embedpdf-viewer-vue\"",
     "build:release": "turbo run build --filter=\"./packages/**\" && pnpm run build:cloudpdf",
     "verify:consume": "pnpm --filter @embedpdf/tooling-consume-fixtures run verify",
     "bootstrap:package": "node scripts/bootstrap-package.mjs",
     "verify:engine-runtime-packages": "pnpm --filter @embedpdf/engine-runtime run verify:packages",
     "check:plugin-boundaries": "node tooling/build/src/check-plugin-boundaries.mjs",
+    "check:comments": "node scripts/check-comments.mjs",
+    "check:architecture": "node scripts/check-architecture.mjs",
     "changeset": "changeset",
     "cloudpdf:sdk:generate": "node fern/scripts/generate-sdks.mjs --only typescript --force",
     "api:sync": "node fern/scripts/generate-sdks.mjs && pnpm --filter @cloudpdf/website api:snippets && pnpm --filter @cloudpdf/website api:pages && pnpm --filter @cloudpdf/website api:check",
@@ -30,7 +32,12 @@
     "version:bump": "node scripts/bump-publishable.mjs",
     "trust:setup": "node scripts/setup-trusted-publishing.mjs",
     "trust:setup:dry": "node scripts/setup-trusted-publishing.mjs --dry-run",
-    "check:network-literals": "node tooling/build/src/check-network-literals.mjs"
+    "trust:bootstrap": "node scripts/first-publish-and-trust.mjs",
+    "check:network-literals": "node tooling/build/src/check-network-literals.mjs",
+    "api:snapshot": "node tooling/build/src/api-snapshot.mjs",
+    "api:check": "node tooling/build/src/api-snapshot.mjs --check",
+    "readme:sync": "pnpm --filter @embedpdf/docs-content readmes",
+    "readme:check": "pnpm --filter @embedpdf/docs-content readmes --check"
   },
   "devDependencies": {
     "@changesets/cli": "^2.29.6",

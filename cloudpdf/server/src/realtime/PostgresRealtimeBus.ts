@@ -5,36 +5,34 @@ import type { AuditDocKey } from '../db/repos/audit_log.repo';
 
 const CHANNEL = 'cloudpdf_audit_v1';
 const REVOKE_CHANNEL = 'cloudpdf_revoked_v1';
-const BASE_CHANNEL = 'cloudpdf_base_v1';
 
 /**
  * Cross-replica doorbell over Postgres LISTEN/NOTIFY — the rendezvous is the
- * database every replica already shares, so realtime adds ZERO new services
+ * database every replica already shares, so realtime adds zero new services
  * to a deployment (the docker-compose / Helm story stays "Postgres + object
  * storage and nothing else").
  *
- * Topology: ONE dedicated `pg.Client` per replica (LISTEN does not work on
+ * Topology: One dedicated `pg.Client` per replica (listen does not work on
  * pooled connections), listening on a single channel. Every replica hears
  * every document's notifications and filters in memory against its own
- * subscriber map — a Map lookup per NOTIFY, fine until many thousands of
+ * subscriber map — a Map lookup per notify, fine until many thousands of
  * events per second.
  *
- * Failure model (the part that keeps this CORRECT, not just fast):
- *   - The NOTIFY payload is tiny (~150B; the 8KB limit is irrelevant) and
+ * Failure model (the part that keeps this correct, not just fast):
+ *   - The notify payload is tiny (~150B; the 8KB limit is irrelevant) and
  *     advisory — subscribers always drain from their own cursor.
- *   - If the LISTEN connection drops, NOTIFYs during the outage are gone
- *     forever. On every successful (re)connect we therefore ring EVERY
+ *   - If the listen connection drops, NOTIFYs during the outage are gone
+ *     forever. On every successful (re)connect we therefore ring every
  *     locally-subscribed doorbell once — the gap signal — so each SSE
  *     handler runs its catch-up query. Lost doorbell ⇒ extra query, never
  *     a lost event.
  *   - Reconnect uses capped exponential backoff and never throws into the
  *     caller; while disconnected, publishes fall back to a fresh one-shot
- *     connection so OTHER replicas still hear local commits.
+ *     connection so other replicas still hear local commits.
  */
 export class PostgresRealtimeBus implements RealtimeBus {
   private readonly listeners = new Map<string, Set<() => void>>();
   private readonly revocationListeners = new Set<(jti: string, expiresAt: number) => void>();
-  private readonly baseListeners = new Set<(key: AuditDocKey) => void>();
   private client: Client | null = null;
   private closed = false;
   private connecting: Promise<void> | null = null;
@@ -84,17 +82,6 @@ export class PostgresRealtimeBus implements RealtimeBus {
     await this.notify(REVOKE_CHANNEL, JSON.stringify({ jti, expiresAt }));
   }
 
-  async publishBaseChanged(key: AuditDocKey): Promise<void> {
-    await this.notify(BASE_CHANNEL, JSON.stringify({ tenantId: key.tenantId, docId: key.docId }));
-  }
-
-  subscribeBaseChanged(listener: (key: AuditDocKey) => void): () => void {
-    this.baseListeners.add(listener);
-    return () => {
-      this.baseListeners.delete(listener);
-    };
-  }
-
   subscribeRevocation(listener: (jti: string, expiresAt: number) => void): () => void {
     this.revocationListeners.add(listener);
     return () => {
@@ -121,7 +108,6 @@ export class PostgresRealtimeBus implements RealtimeBus {
     if (this.retryTimer) clearTimeout(this.retryTimer);
     this.listeners.clear();
     this.revocationListeners.clear();
-    this.baseListeners.clear();
     const client = this.client;
     this.client = null;
     if (client) await client.end().catch(() => {});
@@ -152,12 +138,6 @@ export class PostgresRealtimeBus implements RealtimeBus {
           for (const listener of [...this.revocationListeners]) {
             listener(parsed.jti, typeof parsed.expiresAt === 'number' ? parsed.expiresAt : 0);
           }
-        } else if (msg.channel === BASE_CHANNEL) {
-          const parsed = JSON.parse(msg.payload) as { tenantId?: string; docId?: string };
-          if (typeof parsed.tenantId !== 'string' || typeof parsed.docId !== 'string') return;
-          for (const listener of [...this.baseListeners]) {
-            listener({ tenantId: parsed.tenantId, docId: parsed.docId });
-          }
         }
       } catch (err) {
         this.onError(err);
@@ -172,7 +152,6 @@ export class PostgresRealtimeBus implements RealtimeBus {
     await client.connect();
     await client.query(`LISTEN ${CHANNEL}`);
     await client.query(`LISTEN ${REVOKE_CHANNEL}`);
-    await client.query(`LISTEN ${BASE_CHANNEL}`);
     this.client = client;
     this.retryDelayMs = 500;
 

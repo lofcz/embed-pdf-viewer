@@ -1,0 +1,190 @@
+---
+title: Theming
+description: Light, dark or the system's choice, your accent color, every color and corner of the viewer, from config or from CSS.
+---
+
+import { ThemeTokens, ThemeToken } from '@/components/docs/theme-tokens';
+
+# Theming
+
+Give the viewer your brand color, and every part follows it: pressed buttons, the active tab,
+focus rings, the text selection, the handles of a selected annotation.
+
+```js
+{
+  theme: { preference: 'system', accent: '#7c3aed' },
+}
+```
+
+`preference` is `'light'`, `'dark'` or `'system'`, which follows the user's setting and switches
+when they change it. `theme: 'dark'` is short for `theme: { preference: 'dark' }`. `theme` follows
+its prop, so a theme switch in your app switches the viewer too.
+
+## Every color
+
+Change any of them with `tokens` for both light and dark, with `light` for light only, and with
+`dark` for dark only:
+
+```js
+{
+  theme: {
+    accent: '#0f6e56',
+    tokens: { radius: '2px' },
+    light: { surface: '#fbfaf7' },
+    dark: { surface: '#16201c', 'page-shadow': 'none' },
+  },
+}
+```
+
+When more than one sets a token, `light` or `dark` wins in its mode, then `tokens`, then `accent`.
+A CSS variable wins over all of them: see [From CSS](#from-css).
+
+This one gives each color its light value in `light` and its dark value in `dark`, and a switch in
+the app sets `preference`:
+
+<Example name="viewer/customize/theming/colors" />
+
+> **Try it:** tick **Dark** above the viewer, then open the menu at the top left: the bars, the
+> menus and the space behind the pages all take your dark colors. Untick it to go back.
+
+<ThemeTokens>
+  <ThemeToken name="accent" light="#3b82f6" dark="#60a5fa">
+    Pressed buttons, [primary](layout#a-primary-button) buttons, the active tab, links, focus
+    rings, and every part on the pages that has no color of its own
+  </ThemeToken>
+  <ThemeToken name="background" light="#f3f4f6" dark="#111827">
+    Behind the bars and panels
+  </ThemeToken>
+  <ThemeToken name="surface" light="#ffffff" dark="#1f2937">
+    Bars and panels
+  </ThemeToken>
+  <ThemeToken name="surface-raised" light="#ffffff" dark="#1f2937">
+    Menus, sheets, dialogs and floating bars
+  </ThemeToken>
+  <ThemeToken name="text" light="#111827" dark="#f9fafb">
+    Labels and text
+  </ThemeToken>
+  <ThemeToken name="text-muted" light="#6b7280" dark="#9ca3af">
+    Secondary text, such as a page count
+  </ThemeToken>
+  <ThemeToken name="border" light="#d1d5db" dark="#4b5563">
+    Lines between bars, panels and groups
+  </ThemeToken>
+  <ThemeToken name="hover" light="#f3f4f6" dark="#374151">
+    A button under the pointer
+  </ThemeToken>
+  <ThemeToken name="canvas" light="#f3f4f6" dark="#0d1117">
+    Behind the pages
+  </ThemeToken>
+  <ThemeToken name="page-background" value="#ffffff">
+    A page before its picture arrives
+  </ThemeToken>
+  <ThemeToken name="page-shadow" kind="shadow" value="0 6px 18px rgb(0 0 0 / 0.18)">
+    The shadow under each page; `none` for none
+  </ThemeToken>
+  <ThemeToken name="tooltip" follows="text" default="`text`'s color">
+    Behind a tooltip's words
+  </ThemeToken>
+  <ThemeToken name="tooltip-text" follows="surface" default="`surface`'s color">
+    A tooltip's words
+  </ThemeToken>
+  <ThemeToken name="radius" kind="radius" value="6px">
+    The corners of buttons, menus, panels, tooltips and the bars floating over the pages
+  </ThemeToken>
+  <ThemeToken name="font" kind="font" default="your system's font">
+    Every word the viewer writes, its tooltips' too
+  </ThemeToken>
+</ThemeTokens>
+
+What's drawn on the pages has its own colors: the text selection, search matches, the handles of
+a selected annotation, form fields. Every one follows `accent` until you set it, and every one is
+listed on [Colors & theming](/docs/headless/ui/theming#every-color) in the headless docs, as a
+plugin setting and a CSS variable. Both work in the viewer.
+
+## From CSS
+
+Every token is also a CSS variable: `--epdf-` and its name. Set it on the viewer or on any element
+around it. A CSS variable wins over the config:
+
+```css
+embedpdf-viewer {
+  --epdf-accent: #e91e63;
+  --epdf-radius: 0;
+}
+
+[data-theme='dark'] embedpdf-viewer {
+  --epdf-surface: #101418;
+}
+```
+
+Use it to keep colors in your stylesheet, to follow a theme class your app already switches, or
+to give two viewers on one page their own look.
+
+## Restyle a part
+
+The main parts have a name you can reach with `::part()`, for what tokens don't cover:
+
+```css
+embedpdf-viewer::part(toolbar-button) {
+  border-radius: 999px;
+}
+
+embedpdf-viewer::part(mode-tab-active) {
+  font-weight: 600;
+}
+
+embedpdf-viewer::part(toolbar-review) {
+  background: #fef3c7;
+}
+```
+
+| Part | What it is |
+| :-- | :-- |
+| `toolbar`, `toolbar-<id>` | A bar, and the bar with that id: `toolbar-main`, `toolbar-pager`, or `toolbar-review` for a bar you added as `review` |
+| `toolbar-button`, `toolbar-button-active` | A button in a bar, and a pressed one |
+| `toolbar-button-primary` | A [primary](layout#a-primary-button) button |
+| `tooltip` | A tooltip |
+| `mode-tab`, `mode-tab-active` | A mode tab, and the selected one |
+| `tab`, `tab-active` | A document tab, and the open one |
+| `menu`, `menu-item`, `menu-item-active` | A menu, a row, and the row of the current choice |
+| `panel`, `panel-header` | A panel, and its header |
+| `page-loading`, `page-error` | The spinner on a page whose picture is on its way, and the message on one that couldn't load |
+
+Part names are kept between minor versions, like every other id.
+
+## In your own components
+
+[Your own components](components) inherit the viewer's font and text color, and can use every
+token as a CSS variable:
+
+```css
+.version-picker {
+  background: var(--epdf-surface);
+  color: var(--epdf-text);
+  border: 1px solid var(--epdf-border);
+  border-radius: var(--epdf-radius);
+}
+```
+
+## Good to know
+
+### Your page's CSS stays out
+
+The viewer draws inside its own shadow DOM, so your page's styles don't change it and its styles
+don't change your page. A global `button { … }` rule, a CSS reset, or `html { font-size: 62.5% }`
+leaves the viewer as it is. What does reach it is what you aim at it: the CSS variables above and
+`::part()`.
+
+### Tailwind
+
+Set a variable with an arbitrary property on an element around the viewer:
+
+```html
+<div class="[--epdf-accent:var(--color-violet-600)]">…</div>
+```
+
+### Colors saved in the PDF
+
+An annotation's color, a redaction's fill and a form field's look belong to the document, not to
+the theme: they look the same in every app that opens the file. Their defaults are the tools'
+settings: see [Annotations](../features/annotations#the-tools).

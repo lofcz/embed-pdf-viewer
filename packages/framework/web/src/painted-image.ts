@@ -1,11 +1,54 @@
-/** A browser image source whose object URL has an explicit lifetime. */
+/**
+ * A browser image source whose object URL has an explicit lifetime: an
+ * engine `PageImageHandle`, whose `objectUrl()` is cancellable and follows an
+ * `AbortSignal` through `abortWith()`.
+ */
 export interface ObjectUrlImageSource {
-  objectUrl(signal?: AbortSignal): Promise<{ url: string; revoke(): void }>;
+  objectUrl(): {
+    abortWith(signal: AbortSignal): PromiseLike<{ url: string; revoke(): void }>;
+  };
 }
 
 export interface PaintedImageCallbacks {
   onPainted(): void;
   onUnpainted(): void;
+}
+
+/**
+ * Run `run` once the browser has had a frame to present what's visible now. rAF callbacks run
+ * before a frame paints: the first frame presents it, and the second's callback runs after that
+ * presentation opportunity. Returns the cancel.
+ */
+export function afterPresented(run: () => void): () => void {
+  let frame = requestAnimationFrame(() => {
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      run();
+    });
+  });
+  return () => {
+    if (frame) cancelAnimationFrame(frame);
+    frame = 0;
+  };
+}
+
+/**
+ * Run `run` once `image` has presented the next picture it loads, after a frame to present it;
+ * once, however often its `src` changes after that. A picture it holds already doesn't count: a
+ * layer that shows another page in the same element still holds the last page's. A page layer's
+ * base picture reports its page `shown()` this way. Returns the cancel.
+ */
+export function whenPresented(image: HTMLImageElement, run: () => void): () => void {
+  let cancelFrames: (() => void) | undefined;
+  const onLoad = () => {
+    image.removeEventListener('load', onLoad);
+    cancelFrames = afterPresented(run);
+  };
+  image.addEventListener('load', onLoad);
+  return () => {
+    image.removeEventListener('load', onLoad);
+    cancelFrames?.();
+  };
 }
 
 /**
@@ -24,7 +67,7 @@ export function bindPaintedImage(
 ): () => void {
   const controller = new AbortController();
   let revoke: (() => void) | undefined;
-  let frame = 0;
+  let cancelFrames: (() => void) | undefined;
   let painted = false;
 
   // The element is already committed when a mount hook runs. Hide it before
@@ -34,37 +77,36 @@ export function bindPaintedImage(
   const onLoad = () => {
     image.style.visibility = 'visible';
 
-    // rAF callbacks run before a frame paints. The first frame presents the
-    // newly visible image while retained coverage remains; the second reports
-    // that presentation opportunity and permits the retained source to leave.
-    frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        painted = true;
-        callbacks.onPainted();
-      });
+    // The first frame presents the newly visible image while retained coverage
+    // remains; after it, the retained source may leave.
+    cancelFrames = afterPresented(() => {
+      painted = true;
+      callbacks.onPainted();
     });
   };
 
   image.addEventListener('load', onLoad, { once: true });
 
-  void source.objectUrl(controller.signal).then(
-    (objectUrl) => {
-      if (controller.signal.aborted) {
-        objectUrl.revoke();
-        return;
-      }
-      revoke = objectUrl.revoke;
-      image.src = objectUrl.url;
-    },
-    () => {
-      // Aborted or unavailable: remain hidden and retain fallback coverage.
-    },
-  );
+  void source
+    .objectUrl()
+    .abortWith(controller.signal)
+    .then(
+      (objectUrl) => {
+        if (controller.signal.aborted) {
+          objectUrl.revoke();
+          return;
+        }
+        revoke = objectUrl.revoke;
+        image.src = objectUrl.url;
+      },
+      () => {
+        // Aborted or unavailable: remain hidden and retain fallback coverage.
+      },
+    );
 
   return () => {
     controller.abort();
-    if (frame) cancelAnimationFrame(frame);
+    cancelFrames?.();
     image.removeEventListener('load', onLoad);
     image.style.visibility = 'hidden';
     image.removeAttribute('src');

@@ -5,10 +5,12 @@
   "type": "module",
   "scripts": {
     "matrix:build": "node build.mjs",
-    "matrix:build:portable": "MATRIX_ENTRY=portable node build.mjs"
+    "matrix:build:portable": "MATRIX_ENTRY=portable node build.mjs",
+    "matrix:build:viewer": "MATRIX_ENTRY=viewer node build.mjs"
   },
   "dependencies": {
-    "@embedpdf/bundler-probe": "workspace:@lofcz/embedpdf-bundler-probe@*"
+    "@embedpdf/bundler-probe": "workspace:@lofcz/embedpdf-bundler-probe@*",
+    "@embedpdf/viewer": "workspace:@lofcz/embedpdf-viewer@*"
   },
   "devDependencies": {
     "esbuild": "^0.25.0"

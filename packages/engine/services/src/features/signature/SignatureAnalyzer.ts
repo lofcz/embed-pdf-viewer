@@ -1,4 +1,5 @@
 import type {
+  PdfCoordinates,
   AnalyzeInput,
   ChangeAnalysis,
   DocumentFieldLock,
@@ -13,6 +14,7 @@ import type {
   RevisionHealth,
   RevisionStructure,
   SignatureSnapshot,
+  UnwrittenObject,
 } from '@embedpdf/engine-core/runtime';
 import {
   assessmentOf,
@@ -25,6 +27,7 @@ import {
   restrictionsFor,
   sameEffectiveValue,
   SIGNATURE_POLICY_VERSION,
+  unwrittenObjectsToRead,
   USAGE_INCOMPLETE,
 } from '@embedpdf/engine-core/runtime';
 import { deriveProtection } from '@embedpdf/engine-core/runtime';
@@ -61,7 +64,7 @@ const KIND_BY_CODE: Record<number, ObjectChangeKind> = {
 };
 const DIFF_OLD = 0;
 const DIFF_NEW = 1;
-/** EPDF_DIFF_READ_OK / FAILED / ABSENT. */
+/** EPDF_DIFF_READ_OK / failed / absent. */
 const READ_BY_CODE: Record<number, ObjectReadStatus> = { 0: 'ok', 1: 'failed', 2: 'absent' };
 
 /** The objects an edge may be anchored at: the trailer, the structure of the revision, and every changed object. */
@@ -124,7 +127,7 @@ export class SignatureAnalyzer {
     // working copy is opened below (an annotation added and removed again
     // leaves the loaded bytes as the document); otherwise the loaded bytes.
     let basisSource: 'persisted' | 'working-copy' = 'persisted';
-    const editsVersion = this.session.mutationSeq();
+    const editsVersion = this.session.editsSeq();
 
     let sinceRevision: number;
     let sinceSignature: number | null = null;
@@ -156,7 +159,8 @@ export class SignatureAnalyzer {
             rule: 'revision-chain',
             verdict: 'incomplete' as const,
             objectNumber: 0,
-            detail: 'the cross-reference chain is broken or was rebuilt: no revision can be told from another',
+            detail:
+              'the cross-reference chain is broken or was rebuilt: no revision can be told from another',
           },
         ],
         method: 'net-state' as const,
@@ -219,12 +223,13 @@ export class SignatureAnalyzer {
 
       // The two revisions that decide the verdict: the sealed one and the
       // judged one, opened as their own prefix documents from the target's
-      // bytes (the judged one IS the target when it is the last revision).
+      // bytes (the judged one is the target when it is the last revision).
       // Nothing in between is opened for the net state.
       const pair = new CloseStack();
       let before: RevisionStructure;
       let after: RevisionStructure;
       let changes: ObjectChange[] = [];
+      let unwritten: UnwrittenObject[] = [];
       let health: { old: RevisionHealth; new: RevisionHealth } | undefined;
       try {
         const sealed = this.openPrefix(target, revisions, sinceRevision, pair);
@@ -235,7 +240,7 @@ export class SignatureAnalyzer {
         before = readStructure(this.runtime, sealed);
         after = untilRevision === sinceRevision ? before : readStructure(this.runtime, judged);
         if (untilRevision > sinceRevision) {
-          ({ changes, health } = this.compare(sealed, judged, before, after));
+          ({ changes, unwritten, health } = this.compare(sealed, judged, before, after));
         }
       } finally {
         pair.close();
@@ -249,6 +254,7 @@ export class SignatureAnalyzer {
         older: sinceRevision,
         newer: untilRevision,
         changes,
+        unwritten,
         before,
         after,
         health,
@@ -301,7 +307,10 @@ export class SignatureAnalyzer {
   private openPrefix(target: Ptr, revisions: PdfRevision[], index: number, stack: CloseStack): Ptr {
     const prefix = this.runtime.fn.EPDFDoc_OpenRevision(target, BigInt(revisions[index].end));
     if (prefix === NULL_PTR) {
-      throw new EngineError(EngineErrorCode.MalformedPdf, `revision ${index} does not open as a document`);
+      throw new EngineError(
+        EngineErrorCode.MalformedPdf,
+        `revision ${index} does not open as a document`,
+      );
     }
     stack.push(() => this.runtime.fn.FPDF_CloseDocument(prefix));
     return prefix;
@@ -319,7 +328,11 @@ export class SignatureAnalyzer {
     since: number,
     until: number,
     sealedStructure: RevisionStructure,
-    restrictions: { level: ModificationLevel; locks: DocumentFieldLock[]; levelOverride?: ModificationLevel },
+    restrictions: {
+      level: ModificationLevel;
+      locks: DocumentFieldLock[];
+      levelOverride?: ModificationLevel;
+    },
   ): RevisionAnalysis[] {
     const { fn } = this.runtime;
     const steps: RevisionAnalysis[] = [];
@@ -327,15 +340,24 @@ export class SignatureAnalyzer {
     let olderStructure = sealedStructure;
     try {
       for (let r = since + 1; r <= until; r++) {
-        const newer = r === revisions.length - 1 ? target : this.openPrefix(target, revisions, r, new CloseStack());
+        const newer =
+          r === revisions.length - 1
+            ? target
+            : this.openPrefix(target, revisions, r, new CloseStack());
         try {
           const newerStructure = readStructure(this.runtime, newer);
-          const { changes, health } = this.compare(older, newer, olderStructure, newerStructure);
+          const { changes, unwritten, health } = this.compare(
+            older,
+            newer,
+            olderStructure,
+            newerStructure,
+          );
           steps.push(
             evaluateStep({
               older: r - 1,
               newer: r,
               changes,
+              unwritten,
               before: olderStructure,
               after: newerStructure,
               health,
@@ -362,7 +384,7 @@ export class SignatureAnalyzer {
    * the session's own document is the working copy. `working-copy`: a
    * layer session composes its immutable base with the cumulative delta
    * the pass emits (`EPDFDoc_OpenBaseOverlay`: no copy of the base, one
-   * cross-reference parse, the loaded delta's revision REPLACED, as an
+   * cross-reference parse, the loaded delta's revision replaced, as an
    * artifact is), or — when every edit brought the layer back to its base
    * — a fresh layer over that base; a plain session (unsigned by law 9, so
    * this is exploratory) materialises a standalone incremental save and
@@ -427,7 +449,7 @@ export class SignatureAnalyzer {
     return { target: opened.docPtr, source: 'working-copy' };
   }
 
-  /** Changed since load, nothing to write: the layer equals its base, and a fresh layer over it IS that document. */
+  /** Changed since load, nothing to write: the layer equals its base, and a fresh layer over it is that document. */
   private freshLayerOverBase(stack: CloseStack): { target: Ptr; source: 'working-copy' } {
     const { fn, mem } = this.runtime;
     const base = fn.EPDFLayer_GetBaseDocument(this.session.requireDocPtr());
@@ -451,14 +473,19 @@ export class SignatureAnalyzer {
   /**
    * The fork's exact object diff between two revision documents,
    * marshalled: values in pass one, anchored edges in pass two (the anchors
-   * are the changed objects plus each side's structural objects).
+   * are the changed objects plus each side's structural objects). With it,
+   * the objects the rules read that the newer revision did not write.
    */
   private compare(
     older: Ptr,
     newer: Ptr,
     before: RevisionStructure,
     after: RevisionStructure,
-  ): { changes: ObjectChange[]; health: { old: RevisionHealth; new: RevisionHealth } } {
+  ): {
+    changes: ObjectChange[];
+    unwritten: UnwrittenObject[];
+    health: { old: RevisionHealth; new: RevisionHealth };
+  } {
     const { fn, mem } = this.runtime;
     const diff = fn.EPDFDoc_CompareRevisions(older, newer);
     if (diff === NULL_PTR) {
@@ -533,6 +560,11 @@ export class SignatureAnalyzer {
       );
       return {
         changes: this.withAnchoredUsage(diff, changes, before, after),
+        // An object the newer revision did not write reads the same in both;
+        // the older document is asked, as the one a rule compares against.
+        unwritten: unwrittenObjectsToRead({ changes, before, after }).map((objectNumber) =>
+          this.readUnwritten(older, objectNumber),
+        ),
         health: { old: this.readHealth(diff, DIFF_OLD), new: this.readHealth(diff, DIFF_NEW) },
       };
     } finally {
@@ -595,6 +627,53 @@ export class SignatureAnalyzer {
     });
   }
 
+  /**
+   * Object `objectNumber` as `revision`'s loaded bytes hold it, in the form
+   * the diff's values have. Its value is null when the object is absent,
+   * when its bytes do not parse, or when it is past the fork's inspection
+   * cap: `read` tells the first two apart.
+   */
+  private readUnwritten(revision: Ptr, objectNumber: number): UnwrittenObject {
+    const { fn, mem } = this.runtime;
+    return withScratchN(mem, [4, 4], ([statusPtr, truncPtr]) => {
+      const call = (buffer: Ptr, capacity: number): number => {
+        mem.poke(statusPtr, 'i32', -1);
+        mem.poke(truncPtr, 'i32', 0);
+        return fn.EPDFDoc_GetLoadedObjectValue(
+          revision,
+          objectNumber,
+          buffer,
+          capacity,
+          statusPtr,
+          truncPtr,
+        );
+      };
+      const gap = (read: ObjectReadStatus): UnwrittenObject => ({
+        objectNumber,
+        value: null,
+        read,
+      });
+      const length = call(NULL_PTR, 0);
+      const read = READ_BY_CODE[Number(mem.peek(statusPtr, 'i32'))] ?? 'failed';
+      const truncated = Number(mem.peek(truncPtr, 'i32')) !== 0;
+      if (read !== 'ok' || truncated || length <= 0) return gap(read);
+      return withScratch(mem, length, (buffer) => {
+        const written = call(buffer, length);
+        if (written <= 0 || Number(mem.peek(truncPtr, 'i32')) !== 0) return gap(read);
+        // Bytes, one to one, as the diff's values are read.
+        const bytes = mem.readBytes(buffer, written - 1);
+        let text = '';
+        for (const b of bytes) text += String.fromCharCode(b);
+        try {
+          return { objectNumber, value: parsePdfValue(text), read };
+        } catch {
+          // A serialisation this engine cannot read carries no evidence.
+          return gap(read);
+        }
+      });
+    });
+  }
+
   private readValue(
     diff: Ptr,
     index: number,
@@ -604,7 +683,7 @@ export class SignatureAnalyzer {
     return withScratch(mem, 4, (truncPtr) => {
       mem.poke(truncPtr, 'i32', 0);
       const length = fn.EPDFObjectDiff_GetValue(diff, index, which, NULL_PTR, 0, truncPtr);
-      // A value past the fork's inspection cap reports length 0 WITH the flag set: read it first.
+      // A value past the fork's inspection cap reports length 0 with the flag set: read it first.
       const truncatedProbe = Number(mem.peek(truncPtr, 'i32')) !== 0;
       if (length <= 0) return { text: null, truncated: truncatedProbe };
       return withScratch(mem, length, (buf) => {

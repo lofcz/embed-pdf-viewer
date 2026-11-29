@@ -5,6 +5,7 @@ import { type NormalizedClientOptionsWithAuth, normalizeClientOptionsWithAuth } 
 import { mergeHeaders, mergeOnlyDefinedHeaders } from "../../../../../../core/headers.js";
 import * as core from "../../../../../../core/index.js";
 import { mergeAdditionalBodyParameters } from "../../../../../../core/requestBody.js";
+import * as environments from "../../../../../../environments.js";
 import { handleNonStatusCodeError } from "../../../../../../errors/handleNonStatusCodeError.js";
 import * as errors from "../../../../../../errors/index.js";
 import * as CloudPDF from "../../../../../index.js";
@@ -18,12 +19,12 @@ export declare namespace AnnotationsClient {
 export class AnnotationsClient {
     protected readonly _options: NormalizedClientOptionsWithAuth<AnnotationsClient.Options>;
 
-    constructor(options: AnnotationsClient.Options) {
+    constructor(options: AnnotationsClient.Options = {}) {
         this._options = normalizeClientOptionsWithAuth(options);
     }
 
     /**
-     * Returns one entry per page plus the audit-log cursor for reconciling subsequent document events. Page order is unspecified; join by `pageState.pageObjectNumber` when display order matters.
+     * Returns one entry per page plus the audit-log cursor for reconciling subsequent document events. Page order is unspecified; join by `page` (a `PageRef`) when display order matters.
      *
      * @param {CloudPDF.doc.ListAllAnnotationsRequest} request
      * @param {AnnotationsClient.RequestOptions} requestOptions - Request-specific configuration.
@@ -42,26 +43,30 @@ export class AnnotationsClient {
     public listAll(
         request: CloudPDF.doc.ListAllAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsListAll200Response> {
+    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsListAllResponse> {
         return core.HttpResponsePromise.fromPromise(this.__listAll(request, requestOptions));
     }
 
     private async __listAll(
         request: CloudPDF.doc.ListAllAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsListAll200Response>> {
+    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsListAllResponse>> {
         const { docId, layerName, "X-Document-Password": documentPassword } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
-            mergeOnlyDefinedHeaders({ "X-Document-Password": documentPassword }),
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher({
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
-                    (await core.Supplier.get(this._options.environment)),
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
                 `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/items`,
             ),
             method: "GET",
@@ -75,7 +80,7 @@ export class AnnotationsClient {
         });
         if (_response.ok) {
             return {
-                data: _response.body as CloudPDF.DocAnnotationsListAll200Response,
+                data: _response.body as CloudPDF.DocAnnotationsListAllResponse,
                 rawResponse: _response.rawResponse,
             };
         }
@@ -83,9 +88,15 @@ export class AnnotationsClient {
         if (_response.error.reason === "status-code") {
             switch (_response.error.statusCode) {
                 case 404:
-                    throw new CloudPDF.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 case 409:
-                    throw new CloudPDF.ConflictError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.ConflictError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 default:
                     throw new errors.CloudPDFError({
                         statusCode: _response.error.statusCode,
@@ -115,33 +126,37 @@ export class AnnotationsClient {
      *     await client.doc.annotations.list({
      *         docId: "docId",
      *         layerName: "layerName",
-     *         pon: 1
+     *         pageKey: "pageKey"
      *     })
      */
     public list(
         request: CloudPDF.doc.ListAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsList200Response> {
+    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsListResponse> {
         return core.HttpResponsePromise.fromPromise(this.__list(request, requestOptions));
     }
 
     private async __list(
         request: CloudPDF.doc.ListAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsList200Response>> {
-        const { docId, layerName, pon, "X-Document-Password": documentPassword } = request;
+    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsListResponse>> {
+        const { docId, layerName, pageKey, "X-Document-Password": documentPassword } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
-            mergeOnlyDefinedHeaders({ "X-Document-Password": documentPassword }),
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher({
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
-                    (await core.Supplier.get(this._options.environment)),
-                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pon)}/items`,
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items`,
             ),
             method: "GET",
             headers: _headers,
@@ -153,16 +168,16 @@ export class AnnotationsClient {
             logging: this._options.logging,
         });
         if (_response.ok) {
-            return {
-                data: _response.body as CloudPDF.DocAnnotationsList200Response,
-                rawResponse: _response.rawResponse,
-            };
+            return { data: _response.body as CloudPDF.DocAnnotationsListResponse, rawResponse: _response.rawResponse };
         }
 
         if (_response.error.reason === "status-code") {
             switch (_response.error.statusCode) {
                 case 404:
-                    throw new CloudPDF.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 default:
                     throw new errors.CloudPDFError({
                         statusCode: _response.error.statusCode,
@@ -176,7 +191,7 @@ export class AnnotationsClient {
             _response.error,
             _response.rawResponse,
             "GET",
-            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pon}/items",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items",
         );
     }
 
@@ -195,7 +210,7 @@ export class AnnotationsClient {
      *     await client.doc.annotations.create({
      *         docId: "docId",
      *         layerName: "layerName",
-     *         pon: 1,
+     *         pageKey: "pageKey",
      *         body: {
      *             "key": "value"
      *         }
@@ -204,27 +219,39 @@ export class AnnotationsClient {
     public create(
         request: CloudPDF.doc.CreateAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsCreate200Response> {
+    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsCreateResponse> {
         return core.HttpResponsePromise.fromPromise(this.__create(request, requestOptions));
     }
 
     private async __create(
         request: CloudPDF.doc.CreateAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsCreate200Response>> {
-        const { docId, layerName, pon, "X-Document-Password": documentPassword, body: _body } = request;
+    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsCreateResponse>> {
+        const {
+            docId,
+            layerName,
+            pageKey,
+            "X-Document-Password": documentPassword,
+            "Idempotency-Key": idempotencyKey,
+            body: _body,
+        } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
-            mergeOnlyDefinedHeaders({ "X-Document-Password": documentPassword }),
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "Idempotency-Key": idempotencyKey,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher({
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
-                    (await core.Supplier.get(this._options.environment)),
-                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pon)}/items`,
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items`,
             ),
             method: "POST",
             headers: _headers,
@@ -240,7 +267,7 @@ export class AnnotationsClient {
         });
         if (_response.ok) {
             return {
-                data: _response.body as CloudPDF.DocAnnotationsCreate200Response,
+                data: _response.body as CloudPDF.DocAnnotationsCreateResponse,
                 rawResponse: _response.rawResponse,
             };
         }
@@ -248,9 +275,15 @@ export class AnnotationsClient {
         if (_response.error.reason === "status-code") {
             switch (_response.error.statusCode) {
                 case 400:
-                    throw new CloudPDF.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.BadRequestError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 case 404:
-                    throw new CloudPDF.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 default:
                     throw new errors.CloudPDFError({
                         statusCode: _response.error.statusCode,
@@ -264,7 +297,7 @@ export class AnnotationsClient {
             _response.error,
             _response.rawResponse,
             "POST",
-            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pon}/items",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items",
         );
     }
 
@@ -280,34 +313,46 @@ export class AnnotationsClient {
      *     await client.doc.annotations.delete({
      *         docId: "docId",
      *         layerName: "layerName",
-     *         pon: 1,
-     *         annotKey: "annotKey"
+     *         pageKey: "pageKey",
+     *         annotationKey: "annotationKey"
      *     })
      */
     public delete(
         request: CloudPDF.doc.DeleteAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsDelete200Response> {
+    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsDeleteResponse> {
         return core.HttpResponsePromise.fromPromise(this.__delete(request, requestOptions));
     }
 
     private async __delete(
         request: CloudPDF.doc.DeleteAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsDelete200Response>> {
-        const { docId, layerName, pon, annotKey, "X-Document-Password": documentPassword } = request;
+    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsDeleteResponse>> {
+        const {
+            docId,
+            layerName,
+            pageKey,
+            annotationKey,
+            "X-Document-Password": documentPassword,
+            "Idempotency-Key": idempotencyKey,
+        } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
-            mergeOnlyDefinedHeaders({ "X-Document-Password": documentPassword }),
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "Idempotency-Key": idempotencyKey,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher({
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
-                    (await core.Supplier.get(this._options.environment)),
-                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pon)}/items/${core.url.encodePathParam(annotKey)}`,
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items/${core.url.encodePathParam(annotationKey)}`,
             ),
             method: "DELETE",
             headers: _headers,
@@ -320,7 +365,7 @@ export class AnnotationsClient {
         });
         if (_response.ok) {
             return {
-                data: _response.body as CloudPDF.DocAnnotationsDelete200Response,
+                data: _response.body as CloudPDF.DocAnnotationsDeleteResponse,
                 rawResponse: _response.rawResponse,
             };
         }
@@ -328,7 +373,10 @@ export class AnnotationsClient {
         if (_response.error.reason === "status-code") {
             switch (_response.error.statusCode) {
                 case 404:
-                    throw new CloudPDF.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 default:
                     throw new errors.CloudPDFError({
                         statusCode: _response.error.statusCode,
@@ -342,7 +390,7 @@ export class AnnotationsClient {
             _response.error,
             _response.rawResponse,
             "DELETE",
-            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pon}/items/{annotKey}",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items/{annotationKey}",
         );
     }
 
@@ -359,8 +407,8 @@ export class AnnotationsClient {
      *     await client.doc.annotations.update({
      *         docId: "docId",
      *         layerName: "layerName",
-     *         pon: 1,
-     *         annotKey: "annotKey",
+     *         pageKey: "pageKey",
+     *         annotationKey: "annotationKey",
      *         body: {
      *             "key": "value"
      *         }
@@ -369,27 +417,40 @@ export class AnnotationsClient {
     public update(
         request: CloudPDF.doc.UpdateAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsUpdate200Response> {
+    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsUpdateResponse> {
         return core.HttpResponsePromise.fromPromise(this.__update(request, requestOptions));
     }
 
     private async __update(
         request: CloudPDF.doc.UpdateAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsUpdate200Response>> {
-        const { docId, layerName, pon, annotKey, "X-Document-Password": documentPassword, body: _body } = request;
+    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsUpdateResponse>> {
+        const {
+            docId,
+            layerName,
+            pageKey,
+            annotationKey,
+            "X-Document-Password": documentPassword,
+            "Idempotency-Key": idempotencyKey,
+            body: _body,
+        } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
-            mergeOnlyDefinedHeaders({ "X-Document-Password": documentPassword }),
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "Idempotency-Key": idempotencyKey,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher({
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
-                    (await core.Supplier.get(this._options.environment)),
-                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pon)}/items/${core.url.encodePathParam(annotKey)}`,
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items/${core.url.encodePathParam(annotationKey)}`,
             ),
             method: "PATCH",
             headers: _headers,
@@ -405,7 +466,7 @@ export class AnnotationsClient {
         });
         if (_response.ok) {
             return {
-                data: _response.body as CloudPDF.DocAnnotationsUpdate200Response,
+                data: _response.body as CloudPDF.DocAnnotationsUpdateResponse,
                 rawResponse: _response.rawResponse,
             };
         }
@@ -413,9 +474,15 @@ export class AnnotationsClient {
         if (_response.error.reason === "status-code") {
             switch (_response.error.statusCode) {
                 case 400:
-                    throw new CloudPDF.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.BadRequestError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 case 404:
-                    throw new CloudPDF.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 default:
                     throw new errors.CloudPDFError({
                         statusCode: _response.error.statusCode,
@@ -429,7 +496,171 @@ export class AnnotationsClient {
             _response.error,
             _response.rawResponse,
             "PATCH",
-            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pon}/items/{annotKey}",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items/{annotationKey}",
+        );
+    }
+
+    /**
+     * @throws {@link CloudPDF.BadRequestError}
+     * @throws {@link CloudPDF.NotFoundError}
+     * @throws {@link errors.CloudPDFError}
+     * @throws {@link errors.CloudPDFTimeoutError}
+     */
+    public readAppearance(
+        request: CloudPDF.doc.ReadAppearanceAnnotationsRequest,
+        requestOptions?: AnnotationsClient.RequestOptions,
+    ): core.HttpResponsePromise<core.BinaryResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__readAppearance(request, requestOptions));
+    }
+
+    private async __readAppearance(
+        request: CloudPDF.doc.ReadAppearanceAnnotationsRequest,
+        requestOptions?: AnnotationsClient.RequestOptions,
+    ): Promise<core.WithRawResponse<core.BinaryResponse>> {
+        const { docId, layerName, pageKey, annotationKey, "X-Document-Password": documentPassword } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher<core.BinaryResponse>({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items/${core.url.encodePathParam(annotationKey)}/resources/appearance`,
+            ),
+            method: "GET",
+            headers: _headers,
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            responseType: "binary-response",
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new CloudPDF.BadRequestError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
+                case 404:
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
+                default:
+                    throw new errors.CloudPDFError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(
+            _response.error,
+            _response.rawResponse,
+            "GET",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items/{annotationKey}/resources/appearance",
+        );
+    }
+
+    /**
+     * A file that decodes past the server's limit is refused (PayloadTooLarge).
+     *
+     * @throws {@link CloudPDF.BadRequestError}
+     * @throws {@link CloudPDF.NotFoundError}
+     * @throws {@link CloudPDF.ContentTooLargeError}
+     * @throws {@link errors.CloudPDFError}
+     * @throws {@link errors.CloudPDFTimeoutError}
+     */
+    public readFile(
+        request: CloudPDF.doc.ReadFileAnnotationsRequest,
+        requestOptions?: AnnotationsClient.RequestOptions,
+    ): core.HttpResponsePromise<core.BinaryResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__readFile(request, requestOptions));
+    }
+
+    private async __readFile(
+        request: CloudPDF.doc.ReadFileAnnotationsRequest,
+        requestOptions?: AnnotationsClient.RequestOptions,
+    ): Promise<core.WithRawResponse<core.BinaryResponse>> {
+        const { docId, layerName, pageKey, annotationKey, "X-Document-Password": documentPassword } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher<core.BinaryResponse>({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items/${core.url.encodePathParam(annotationKey)}/resources/file`,
+            ),
+            method: "GET",
+            headers: _headers,
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            responseType: "binary-response",
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return { data: _response.body, rawResponse: _response.rawResponse };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new CloudPDF.BadRequestError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
+                case 404:
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
+                case 413:
+                    throw new CloudPDF.ContentTooLargeError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
+                default:
+                    throw new errors.CloudPDFError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(
+            _response.error,
+            _response.rawResponse,
+            "GET",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items/{annotationKey}/resources/file",
         );
     }
 
@@ -450,19 +681,23 @@ export class AnnotationsClient {
         request: CloudPDF.doc.ExportAppearanceAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
     ): Promise<core.WithRawResponse<core.BinaryResponse>> {
-        const { docId, layerName, pon, "X-Document-Password": documentPassword, body: _body } = request;
+        const { docId, layerName, pageKey, "X-Document-Password": documentPassword, body: _body } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
-            mergeOnlyDefinedHeaders({ "X-Document-Password": documentPassword }),
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher<core.BinaryResponse>({
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
-                    (await core.Supplier.get(this._options.environment)),
-                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pon)}/items/appearance`,
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items/appearance`,
             ),
             method: "POST",
             headers: _headers,
@@ -484,9 +719,15 @@ export class AnnotationsClient {
         if (_response.error.reason === "status-code") {
             switch (_response.error.statusCode) {
                 case 400:
-                    throw new CloudPDF.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.BadRequestError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 case 404:
-                    throw new CloudPDF.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 default:
                     throw new errors.CloudPDFError({
                         statusCode: _response.error.statusCode,
@@ -500,7 +741,7 @@ export class AnnotationsClient {
             _response.error,
             _response.rawResponse,
             "POST",
-            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pon}/items/appearance",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items/appearance",
         );
     }
 
@@ -517,7 +758,7 @@ export class AnnotationsClient {
      *     await client.doc.annotations.flatten({
      *         docId: "docId",
      *         layerName: "layerName",
-     *         pon: 1,
+     *         pageKey: "pageKey",
      *         body: {
      *             "key": "value"
      *         }
@@ -526,27 +767,39 @@ export class AnnotationsClient {
     public flatten(
         request: CloudPDF.doc.FlattenAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsFlatten200Response> {
+    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsFlattenResponse> {
         return core.HttpResponsePromise.fromPromise(this.__flatten(request, requestOptions));
     }
 
     private async __flatten(
         request: CloudPDF.doc.FlattenAnnotationsRequest,
         requestOptions?: AnnotationsClient.RequestOptions,
-    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsFlatten200Response>> {
-        const { docId, layerName, pon, "X-Document-Password": documentPassword, body: _body } = request;
+    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsFlattenResponse>> {
+        const {
+            docId,
+            layerName,
+            pageKey,
+            "X-Document-Password": documentPassword,
+            "Idempotency-Key": idempotencyKey,
+            body: _body,
+        } = request;
         const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
         const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
             _authRequest.headers,
             this._options?.headers,
-            mergeOnlyDefinedHeaders({ "X-Document-Password": documentPassword }),
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "Idempotency-Key": idempotencyKey,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
             requestOptions?.headers,
         );
         const _response = await core.fetcher({
             url: core.url.join(
                 (await core.Supplier.get(this._options.baseUrl)) ??
-                    (await core.Supplier.get(this._options.environment)),
-                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pon)}/items/flatten`,
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items/flatten`,
             ),
             method: "POST",
             headers: _headers,
@@ -562,7 +815,7 @@ export class AnnotationsClient {
         });
         if (_response.ok) {
             return {
-                data: _response.body as CloudPDF.DocAnnotationsFlatten200Response,
+                data: _response.body as CloudPDF.DocAnnotationsFlattenResponse,
                 rawResponse: _response.rawResponse,
             };
         }
@@ -570,9 +823,15 @@ export class AnnotationsClient {
         if (_response.error.reason === "status-code") {
             switch (_response.error.statusCode) {
                 case 400:
-                    throw new CloudPDF.BadRequestError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.BadRequestError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 case 404:
-                    throw new CloudPDF.NotFoundError(_response.error.body as unknown, _response.rawResponse);
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
                 default:
                     throw new errors.CloudPDFError({
                         statusCode: _response.error.statusCode,
@@ -586,7 +845,117 @@ export class AnnotationsClient {
             _response.error,
             _response.rawResponse,
             "POST",
-            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pon}/items/flatten",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items/flatten",
+        );
+    }
+
+    /**
+     * @param {CloudPDF.doc.DocAnnotationsReorderRequest} request
+     * @param {AnnotationsClient.RequestOptions} requestOptions - Request-specific configuration.
+     *
+     * @throws {@link CloudPDF.BadRequestError}
+     * @throws {@link CloudPDF.NotFoundError}
+     * @throws {@link errors.CloudPDFError}
+     * @throws {@link errors.CloudPDFTimeoutError}
+     *
+     * @example
+     *     await client.doc.annotations.reorder({
+     *         docId: "docId",
+     *         layerName: "layerName",
+     *         pageKey: "pageKey",
+     *         refs: [{
+     *                 kind: "objectNumber",
+     *                 page: {
+     *                     kind: "objectNumber",
+     *                     objectNumber: 1
+     *                 },
+     *                 objectNumber: 1
+     *             }],
+     *         position: "start"
+     *     })
+     */
+    public reorder(
+        request: CloudPDF.doc.DocAnnotationsReorderRequest,
+        requestOptions?: AnnotationsClient.RequestOptions,
+    ): core.HttpResponsePromise<CloudPDF.DocAnnotationsReorderResponse> {
+        return core.HttpResponsePromise.fromPromise(this.__reorder(request, requestOptions));
+    }
+
+    private async __reorder(
+        request: CloudPDF.doc.DocAnnotationsReorderRequest,
+        requestOptions?: AnnotationsClient.RequestOptions,
+    ): Promise<core.WithRawResponse<CloudPDF.DocAnnotationsReorderResponse>> {
+        const {
+            docId,
+            layerName,
+            pageKey,
+            "X-Document-Password": documentPassword,
+            "Idempotency-Key": idempotencyKey,
+            ..._body
+        } = request;
+        const _authRequest: core.AuthRequest = await this._options.authProvider.getAuthRequest();
+        const _headers: core.Fetcher.Args["headers"] = mergeHeaders(
+            _authRequest.headers,
+            this._options?.headers,
+            mergeOnlyDefinedHeaders({
+                "X-Document-Password": documentPassword,
+                "Idempotency-Key": idempotencyKey,
+                "EmbedPDF-Version": requestOptions?.embedPdfVersion ?? "3.4",
+            }),
+            requestOptions?.headers,
+        );
+        const _response = await core.fetcher({
+            url: core.url.join(
+                (await core.Supplier.get(this._options.baseUrl)) ??
+                    (await core.Supplier.get(this._options.environment)) ??
+                    environments.CloudPDFEnvironment.Saas,
+                `v1/docs/${core.url.encodePathParam(docId)}/layers/${core.url.encodePathParam(layerName)}/annotations/pages/${core.url.encodePathParam(pageKey)}/items/reorder`,
+            ),
+            method: "POST",
+            headers: _headers,
+            contentType: "application/json",
+            queryString: core.url.queryBuilder().mergeAdditional(requestOptions?.queryParams).build(),
+            requestType: "json",
+            body: mergeAdditionalBodyParameters(_body, requestOptions?.additionalBodyParameters),
+            timeoutMs: (requestOptions?.timeoutInSeconds ?? this._options?.timeoutInSeconds ?? 60) * 1000,
+            maxRetries: requestOptions?.maxRetries ?? this._options?.maxRetries,
+            abortSignal: requestOptions?.abortSignal,
+            fetchFn: this._options?.fetch,
+            logging: this._options.logging,
+        });
+        if (_response.ok) {
+            return {
+                data: _response.body as CloudPDF.DocAnnotationsReorderResponse,
+                rawResponse: _response.rawResponse,
+            };
+        }
+
+        if (_response.error.reason === "status-code") {
+            switch (_response.error.statusCode) {
+                case 400:
+                    throw new CloudPDF.BadRequestError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
+                case 404:
+                    throw new CloudPDF.NotFoundError(
+                        _response.error.body as CloudPDF.ErrorResponse,
+                        _response.rawResponse,
+                    );
+                default:
+                    throw new errors.CloudPDFError({
+                        statusCode: _response.error.statusCode,
+                        body: _response.error.body,
+                        rawResponse: _response.rawResponse,
+                    });
+            }
+        }
+
+        return handleNonStatusCodeError(
+            _response.error,
+            _response.rawResponse,
+            "POST",
+            "/v1/docs/{docId}/layers/{layerName}/annotations/pages/{pageKey}/items/reorder",
         );
     }
 }

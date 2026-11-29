@@ -11,22 +11,49 @@
 // One-line-per-feature: registration travels with the UI.
 export * from '@embedpdf/plugin-actions';
 import { useEffect, useRef } from 'react';
-import { ActionsToken, type ActionUiAdapter } from '@embedpdf/plugin-actions';
+import {
+  ActionsToken,
+  type ActionsCapability,
+  type ActionUiAdapter,
+} from '@embedpdf/plugin-actions';
 import { StageToken } from '@embedpdf/plugin-stage/contract';
+import type { EventHook } from '@embedpdf/core';
 import { createDefaultActionsUiAdapter } from '@embedpdf/web';
 
-import { useOptionalCapability } from './runtime';
+import { useCapability, useCapabilityEvent, useOptionalCapability } from './runtime';
+import { settingsHook } from './state';
+
+/**
+ * The actions capability (executeNamed, execute, dispatch, the settings) of
+ * the surrounding `<DocumentScope>`'s document, else the active one. Outside
+ * a document, the settings calls work and every other method throws
+ * `not-ready`.
+ */
+export function useActions(): ActionsCapability {
+  return useCapability(ActionsToken);
+}
+
+/** The actions settings (`policy`, `triggers`, `openSequence`, `javascript`), with or without a document. Takes a selector. */
+export const useActionsSettings = settingsHook(ActionsToken);
+
+/** Subscribe to one actions event for the mounted lifetime: `useActionsEvent((actions) => actions.onExecuted, handler)`. */
+export function useActionsEvent<T>(
+  select: (actions: ActionsCapability) => EventHook<T>,
+  handler: (event: T) => void,
+): void {
+  useCapabilityEvent(ActionsToken, select, handler);
+}
 
 /** Override any subset of the default adapter policy. */
 export type ActionsUiHandlers = Partial<ActionUiAdapter>;
 
 /**
  * Install the UI adapter for the active document's action dispatcher. The
- * DEFAULT policy — the origin×phase visibility matrix, sanitizeExternalUri
+ * default policy — the origin×phase visibility matrix, sanitizeExternalUri
  * URI opens, browser print/alert fallbacks — is `@embedpdf/web`'s
- * `createDefaultActionsUiAdapter`, written ONCE for every binding; this
+ * `createDefaultActionsUiAdapter`, written once for every binding; this
  * hook is React glue only (late-bound handlers, stage navigation,
- * identity-safe install/uninstall). The doc.print AUTHORITY gate is
+ * identity-safe install/uninstall). The doc.print authority gate is
  * upstream (the actions plugin) and not overridable.
  */
 export function useActionsUiAdapter(handlers?: ActionsUiHandlers): void {

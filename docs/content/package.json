@@ -3,8 +3,25 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "The shared documentation corpus — authored once, mounted per site with the engine axis resolved at sync time. See DOCS-PLATFORM-ARCHITECTURE.md.",
+  "description": "The shared documentation corpus — authored once, mounted per site with the engine axis resolved at sync time. See docs/conventions/docs-architecture.md.",
   "scripts": {
-    "sync": "node scripts/sync.mjs"
+    "sync": "node scripts/sync.mjs",
+    "reference": "node scripts/reference.mjs",
+    "snippets": "node scripts/snippets.mjs",
+    "publish-gate": "node scripts/publish-gate.mjs",
+    "readmes": "tsx scripts/readmes.mjs",
+    "samples": "node scripts/samples.mjs",
+    "pdfs": "tsx pdfs/build.mjs",
+    "pdfs:cloud": "node pdfs/cloud.mjs",
+    "screenshots": "node screenshots/build.mjs",
+    "screenshots:platform": "node screenshots/capture.mjs"
+  },
+  "devDependencies": {
+    "@cloudpdf/sdk": "workspace:*",
+    "@embedpdf/core-signature": "workspace:@lofcz/embedpdf-core-signature@*",
+    "@embedpdf/default-stamps": "workspace:@lofcz/embedpdf-default-stamps@*",
+    "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*",
+    "playwright-core": "^1.63.0",
+    "tsx": "^4.19.0"
   }
 }

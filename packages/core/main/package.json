@@ -2,13 +2,15 @@
   "name": "@lofcz/embedpdf-core",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "Pure, framework-free runtime for the EmbedPDF v3 viewer: store, typed capabilities, and plugin lifecycle. DOM-free and serializable.",
+  "description": "The kernel of EmbedPDF's headless viewer: plugins, what each one can do, and their state. No DOM, no framework.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.cts",
   "exports": {
     ".": "./src/index.ts",
+    "./commands": "./src/commands.ts",
+    "./testing": "./src/testing.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -19,6 +21,14 @@
       ".": {
         "import": "./dist/index.js",
         "require": "./dist/index.cjs"
+      },
+      "./commands": {
+        "import": "./dist/commands.js",
+        "require": "./dist/commands.cjs"
+      },
+      "./testing": {
+        "import": "./dist/testing.js",
+        "require": "./dist/testing.cjs"
       },
       "./package.json": "./package.json"
     }

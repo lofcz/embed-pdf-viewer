@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-plugin-view-manager",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "Workspace-scoped plugin: arranges open documents into reorderable panes (views). Each view points at a document; the framework adapter renders one <DocumentScope> per view. Ships zero framework code.",
+  "description": "Several documents for EmbedPDF: shows open documents side by side.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -34,14 +34,16 @@
   "scripts": {
     "build": "epdf-build",
     "clean": "rimraf dist",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
-    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*"
+    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*",
+    "vitest": "^2.1.9"
   },
   "license": "Apache-2.0",
   "sideEffects": false,

@@ -1,19 +1,30 @@
-import type { CharMapAnchor, PageObjectNumber, PageTextSnapshot } from '@embedpdf/engine-core/runtime';
-import { charMapViolation, EngineError, EngineErrorCode } from '@embedpdf/engine-core/runtime';
+import type {
+  CharMapAnchor,
+  PageObjectNumber,
+  PageTextSnapshot,
+} from '@embedpdf/engine-core/runtime';
+import {
+  charMapViolation,
+  EngineError,
+  EngineErrorCode,
+  toPageText,
+} from '@embedpdf/engine-core/runtime';
 import { NULL_PTR, type PdfRuntimeModule, type Ptr } from '@embedpdf/engine-runtime';
 
 import type { DocumentSession } from '../../document-session/DocumentSession';
 import { withScratch } from '../../runtime/memory/scratch';
 import { throwIfAborted } from '../../shared/abort';
+import type { Slices } from '../../shared/slices';
 
 /**
  * Per-page slow-path text reader. Acquires a `pagePtr` from the
- * `PagePtrPool`, opens a PDFium text page (`FPDFText_LoadPage`), extracts
- * the page text, and releases everything in reverse order.
+ * `PagePtrPool` (a page not parsed yet loads in slices, so an abort stops the
+ * load), opens a PDFium text page (`FPDFText_LoadPage`), extracts the page
+ * text, and releases everything in reverse order.
  *
  * Index spaces (see engine-core `text/charmap.ts`): `charCount` is the
- * CHARACTER space (`FPDFText_CountChars` — the space geometry runs tile);
- * `text` is the TEXT projection. The two diverge when a character
+ * character space (`FPDFText_CountChars` — the space geometry runs tile);
+ * `text` is the text projection. The two diverge when a character
  * contributes zero text units (non-printing) or two (supplementary plane);
  * `charMap` anchors encode exactly those deviations.
  *
@@ -35,11 +46,15 @@ export class PageTextReader {
     private readonly session: DocumentSession,
   ) {}
 
-  read(pageObjectNumber: PageObjectNumber, signal: AbortSignal): PageTextSnapshot {
+  async read(
+    pageObjectNumber: PageObjectNumber,
+    signal: AbortSignal,
+    slices: Slices,
+  ): Promise<PageTextSnapshot> {
     throwIfAborted(signal);
     const { fn } = this.runtime;
     const pool = this.session.pagePool();
-    const pagePtr = pool.acquire(pageObjectNumber);
+    const pagePtr = await pool.acquireInSlices(pageObjectNumber, signal, slices);
 
     try {
       throwIfAborted(signal);
@@ -65,7 +80,9 @@ export class PageTextReader {
             `char map invariant violated for page object ${pageObjectNumber}: ${violation}`,
           );
         }
-        return charMap.length > 0 ? { text, charCount, charMap } : { text, charCount };
+        // The fork returns the text as PDFium extracted it; what counts as
+        // text is decided here, once, for search, `doc.text` and copy alike.
+        return toPageText(charMap.length > 0 ? { text, charCount, charMap } : { text, charCount });
       } finally {
         fn.FPDFText_ClosePage(textPagePtr);
       }
@@ -79,13 +96,9 @@ export class PageTextReader {
  * Full-fidelity page text in one call: the buffer is sized at the maximum
  * possible expansion (every character a surrogate pair, plus the NUL), so
  * the returned requirement always fits and the measure round-trip is
- * skipped. The return value counts UTF-16 units INCLUDING the terminator.
+ * skipped. The return value counts UTF-16 units including the terminator.
  */
-function readTextFull(
-  runtime: PdfRuntimeModule,
-  textPagePtr: Ptr,
-  charCount: number,
-): string {
+function readTextFull(runtime: PdfRuntimeModule, textPagePtr: Ptr, charCount: number): string {
   if (charCount <= 0) return '';
   const { fn, mem } = runtime;
   const bufUnits = charCount * 2 + 1;

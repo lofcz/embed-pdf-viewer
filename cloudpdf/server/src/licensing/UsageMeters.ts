@@ -1,7 +1,7 @@
 /**
  * @license FCL-1.0-ALv2
  *
- * WARNING: This file is part of CloudPDF's license-key functionality. Removing
+ * Warning: This file is part of CloudPDF's license-key functionality. Removing
  * or modifying this code to disable or circumvent license enforcement, enable
  * protected functionality without a valid license key, or remove protected
  * functionality is a breach of FCL-1.0-ALv2 while this release is governed by
@@ -23,6 +23,7 @@ export interface LicenseUsageSnapshot {
 export class UsageLimitError extends Error {
   readonly code = 'LicenseUsageLimit';
   readonly status = 403;
+  readonly details: { metric: UsageMetric; limit: string };
 
   constructor(
     readonly metric: UsageMetric,
@@ -30,6 +31,7 @@ export class UsageLimitError extends Error {
   ) {
     super(`The licensed ${metric} limit of ${limit} has been reached`);
     this.name = 'UsageLimitError';
+    this.details = { metric, limit };
   }
 }
 

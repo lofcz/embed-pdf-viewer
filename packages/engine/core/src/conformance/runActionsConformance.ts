@@ -2,10 +2,12 @@ import type { DocumentHandle } from '../engine/DocumentHandle';
 import type { Engine } from '../engine/Engine';
 import type { PdfActionNode } from '../dto/PdfAction';
 import { DocumentActionsSnapshotSchema } from '../dto/PdfAction.schema';
+import { toPageRef } from '../identity/PageRef';
 import type { ConformanceFixture, ConformanceTestRunner } from './runMetadataConformance';
+import { EVERY_PERMISSION } from './fixtureScope';
 
 /** The script payload rides only the javascript/rendition arms. */
-function scriptOf(node: PdfActionNode | null | undefined): string {
+function scriptOf<Destination>(node: PdfActionNode<Destination> | null | undefined): string {
   if (!node) return '';
   if (node.type === 'javascript') return node.script;
   if (node.type === 'rendition') return node.script ?? '';
@@ -18,7 +20,7 @@ export interface ActionsConformanceFixtures {
   annotation: ConformanceFixture;
   field: ConformanceFixture;
   /** `action_payloads.pdf` — every executable payload shape on one page of
-   *  /NM-keyed links. REQUIRED on both flavours: payload parity is a gate. */
+   *  /NM-keyed links. Required on both flavours: payload parity is a gate. */
   payloads: ConformanceFixture;
   /** `open_action_dest.pdf` — a destination-form catalog `/OpenAction`. */
   openDestination: ConformanceFixture;
@@ -37,14 +39,14 @@ export interface ActionsConformanceOptions {
 /** Action extraction parity. These tests assert data only; no script executes. */
 export function runActionsConformance(
   runner: ConformanceTestRunner,
-  opts: ActionsConformanceOptions,
+  options: ActionsConformanceOptions,
 ): void {
   const { describe, test, beforeAll, afterAll, expect } = runner;
   let engine: Engine;
 
-  describe(`actions conformance: ${opts.label}`, () => {
+  describe(`actions conformance: ${options.label}`, () => {
     beforeAll(async () => {
-      engine = await opts.makeEngine();
+      engine = await options.makeEngine();
     });
 
     afterAll(async () => {
@@ -52,10 +54,10 @@ export function runActionsConformance(
     });
 
     test('reads catalog additional actions and preserves /CO identity', async () => {
-      const doc = await open(engine, opts, opts.fixtures.document);
+      const doc = await open(engine, options, options.fixtures.document);
       try {
         expect(Boolean(doc.actions)).toBe(true);
-        const snapshot = await doc.actions!.read();
+        const snapshot = await doc.actions!.get();
         expect(DocumentActionsSnapshotSchema.safeParse(snapshot).success).toBe(true);
         expect(snapshot.openAction).toBeNull();
         expect(snapshot.willSave?.root?.type).toBe('javascript');
@@ -65,14 +67,14 @@ export function runActionsConformance(
         expect(scriptOf(snapshot.didPrint?.root)).toMatch(/Did Print/);
 
         const form = await doc.forms.list();
-        expect(form.calculationOrder).toEqual([{ kind: 'objectNumber', fieldObjectNumber: 9 }]);
+        expect(form.calculationOrder).toEqual([{ kind: 'objectNumber', objectNumber: 9 }]);
       } finally {
         await doc.close();
       }
     });
 
     test('attaches page /AA to PageLayout', async () => {
-      const doc = await open(engine, opts, opts.fixtures.page);
+      const doc = await open(engine, options, options.fixtures.page);
       try {
         const pages = await doc.pages.list();
         expect(pages.pages[0].actions?.open?.root?.type).toBe('goto-embedded');
@@ -85,20 +87,20 @@ export function runActionsConformance(
     });
 
     test('attaches activation actions to AnnotationBase, including links', async () => {
-      const doc = await open(engine, opts, opts.fixtures.annotation);
+      const doc = await open(engine, options, options.fixtures.annotation);
       try {
         const firstPage = (await doc.pages.list()).pages[0];
-        const snapshot = await doc.page(firstPage.pageObjectNumber).annotations.list();
-        const button = snapshot.annotations.find(
-          (annotation) =>
-            annotation.ref.kind === 'objectNumber' && annotation.ref.annotObjectNumber === 7,
+        const snapshot = await doc.page(firstPage.ref).annotations.list();
+        // The button is a widget: its row comes with the form.
+        const button = (await doc.forms.list()).widgets.find(
+          (widget) => widget.ref.kind === 'objectNumber' && widget.ref.objectNumber === 7,
         );
         const link = snapshot.annotations.find(
           (annotation) =>
-            annotation.ref.kind === 'objectNumber' && annotation.ref.annotObjectNumber === 8,
+            annotation.ref.kind === 'objectNumber' && annotation.ref.objectNumber === 8,
         );
         expect(button?.actions?.activate?.root?.type).toBe('uri');
-        // A link carries BOTH planes: the base-level scripting action model
+        // A link carries both planes: the base-level scripting action model
         // (chain shape, for the orchestrator) and its own normalized target
         // (payload, for navigation). They must agree on the action type.
         expect(link?.subtype).toBe('link');
@@ -112,12 +114,12 @@ export function runActionsConformance(
     });
 
     test('classifies a /S /JavaScript link target, script staying on base.actions', async () => {
-      const fixture = opts.fixtures.javascriptLink;
+      const fixture = options.fixtures.javascriptLink;
       if (!fixture) return; // fixture not provided for this engine flavour
-      const doc = await open(engine, opts, fixture);
+      const doc = await open(engine, options, fixture);
       try {
         const firstPage = (await doc.pages.list()).pages[0];
-        const snapshot = await doc.page(firstPage.pageObjectNumber).annotations.list();
+        const snapshot = await doc.page(firstPage.ref).annotations.list();
         const link = snapshot.annotations.find((annotation) => annotation.subtype === 'link');
         expect(link?.subtype).toBe('link');
         if (link?.subtype === 'link') {
@@ -125,7 +127,7 @@ export function runActionsConformance(
           // cannot — it has no JavaScript code)…
           expect(link.target).toEqual({ kind: 'javascript' });
         }
-        // …while the script text lives ONLY on the scripting plane's model.
+        // …while the script text lives only on the scripting plane's model.
         expect(link?.actions?.activate?.root?.type).toBe('javascript');
         expect(scriptOf(link?.actions?.activate?.root)).toMatch(/app\.alert/);
       } finally {
@@ -134,26 +136,25 @@ export function runActionsConformance(
     });
 
     test('keeps field actions separate from merged widget events', async () => {
-      const doc = await open(engine, opts, opts.fixtures.field);
+      const doc = await open(engine, options, options.fixtures.field);
       try {
         const form = await doc.forms.list();
         expect(form.fields).toHaveLength(1);
         expect(form.fields[0].actions?.format?.root?.type).toBe('javascript');
         expect(scriptOf(form.fields[0].actions?.format?.root)).toMatch(/AFDate_FormatEx/);
-        const page = (await doc.pages.list()).pages[0];
-        const widget = (await doc.page(page.pageObjectNumber).annotations.list()).annotations[0];
-        expect(widget.actions).toBe(undefined);
+        expect(form.widgets).toHaveLength(1);
+        expect(form.widgets[0]!.actions).toBe(null);
       } finally {
         await doc.close();
       }
     });
 
     test('carries interpreter payloads on every executable node', async () => {
-      const doc = await open(engine, opts, opts.fixtures.payloads);
+      const doc = await open(engine, options, options.fixtures.payloads);
       try {
         const page = (await doc.pages.list()).pages[0];
-        const snapshot = await doc.page(page.pageObjectNumber).annotations.list();
-        const pon = page.pageObjectNumber;
+        const snapshot = await doc.page(page.ref).annotations.list();
+        const pageObjectNumber = page.ref.objectNumber;
         const rootOf = (nm: string) => {
           const annotation = snapshot.annotations.find((candidate) => candidate.nm === nm);
           expect(Boolean(annotation)).toBe(true);
@@ -164,12 +165,24 @@ export function runActionsConformance(
           return annotation?.subtype === 'link' ? annotation.target : null;
         };
 
+        // The file's /FitR 10 20 300 400, from the page's top-left.
+        const visible = page.pdfCropBox;
         expect(rootOf('goto-fitr')).toMatchObject({
           type: 'goto',
-          destination: { kind: 'fitR', pageObjectNumber: pon, left: 10, bottom: 20, right: 300, top: 400 },
+          destination: {
+            kind: 'fitR',
+            page: toPageRef(pageObjectNumber),
+            x: 10 - visible.left,
+            y: visible.top - 400,
+            width: 290,
+            height: 380,
+          },
         });
-        // Dual planes agree by construction: the target IS the tree's projection.
-        expect(targetOf('goto-fitr')).toMatchObject({ kind: 'goto', destination: { kind: 'fitR' } });
+        // Dual planes agree by construction: the target is the tree's projection.
+        expect(targetOf('goto-fitr')).toMatchObject({
+          kind: 'goto',
+          destination: { kind: 'fitR' },
+        });
 
         expect(rootOf('uri-map')).toMatchObject({
           type: 'uri',
@@ -183,9 +196,9 @@ export function runActionsConformance(
         const mixedTargets = mixed?.type === 'hide' ? mixed.targets : [];
         expect(mixedTargets).toHaveLength(2);
         expect(mixedTargets[0]).toEqual({ kind: 'name', name: 'note1' });
-        expect(
-          mixedTargets[1]?.kind === 'objectNumber' && mixedTargets[1].objectNumber > 0,
-        ).toBe(true);
+        expect(mixedTargets[1]?.kind === 'objectNumber' && mixedTargets[1].objectNumber > 0).toBe(
+          true,
+        );
         expect(rootOf('hide-scalar')).toMatchObject({
           type: 'hide',
           targets: [{ kind: 'name', name: 'fieldB' }],
@@ -198,10 +211,18 @@ export function runActionsConformance(
           fields: [{ kind: 'name', name: 'calc1' }],
           exclude: true,
         });
-        expect(rootOf('reset-absent')).toMatchObject({ type: 'reset-form', fields: null, exclude: true });
-        expect(rootOf('reset-empty')).toMatchObject({ type: 'reset-form', fields: [], exclude: false });
+        expect(rootOf('reset-absent')).toMatchObject({
+          type: 'reset-form',
+          fields: null,
+          exclude: true,
+        });
+        expect(rootOf('reset-empty')).toMatchObject({
+          type: 'reset-form',
+          fields: [],
+          exclude: false,
+        });
 
-        // SubmitForm's ATOMIC payload (Phase 4). /UF beats /F in a
+        // SubmitForm's atomic payload. /UF beats /F in a
         // conforming << /FS /URL >> spec; a bare-string /F is the
         // producer-compat extension; bit 9 dominates format with GetMethod
         // kept alive (ISO 32000-2 Table 240).
@@ -210,7 +231,9 @@ export function runActionsConformance(
           payload: {
             url: 'https://uf.example.test/submit',
             fields: [{ kind: 'name', name: 'parent' }],
-            flags: { raw: 0, exclude: false, format: 'fdf', method: 'post' },
+            exclude: false,
+            format: 'fdf',
+            method: 'post',
           },
         });
         expect(rootOf('submit-compat-xfdf')).toMatchObject({
@@ -221,13 +244,10 @@ export function runActionsConformance(
               { kind: 'name', name: 'noexport' },
               { kind: 'name', name: 'plain' },
             ],
-            flags: {
-              raw: 35,
-              exclude: true,
-              includeNoValueFields: true,
-              format: 'xfdf',
-              method: 'post',
-            },
+            exclude: true,
+            includeNoValueFields: true,
+            format: 'xfdf',
+            method: 'post',
             charSet: 'utf-8',
           },
         });
@@ -236,7 +256,8 @@ export function runActionsConformance(
           payload: {
             url: 'https://example.test/pdf',
             fields: null,
-            flags: { raw: 264, format: 'pdf', method: 'get' },
+            format: 'pdf',
+            method: 'get',
           },
         });
 
@@ -246,9 +267,16 @@ export function runActionsConformance(
         // A mixed /Next chain carries every payload in PDF order.
         const chain = rootOf('chain-js-goto-hide');
         expect(chain).toMatchObject({ type: 'javascript', script: "app.alert('chain');" });
+        // The file's /XYZ 5 10 1.25, from the page's top-left.
         expect(chain?.next[0]).toMatchObject({
           type: 'goto',
-          destination: { kind: 'xyz', pageObjectNumber: pon, left: 5, top: 10, zoom: 1.25 },
+          destination: {
+            kind: 'xyz',
+            page: toPageRef(pageObjectNumber),
+            x: 5 - visible.left,
+            y: visible.top - 10,
+            zoom: 1.25,
+          },
         });
         expect(chain?.next[0]?.next[0]).toMatchObject({
           type: 'hide',
@@ -261,15 +289,15 @@ export function runActionsConformance(
     });
 
     test('degrades unreadable payloads to unknown with payload-dropped', async () => {
-      const doc = await open(engine, opts, opts.fixtures.payloads);
+      const doc = await open(engine, options, options.fixtures.payloads);
       try {
         const page = (await doc.pages.list()).pages[0];
-        const snapshot = await doc.page(page.pageObjectNumber).annotations.list();
+        const snapshot = await doc.page(page.ref).annotations.list();
         for (const [nm, subtype] of [
           ['goto-malformed', 'GoTo'],
           ['hide-partial', 'Hide'], // a partial target list must never half-execute
-          // The atomic-payload law: a submit whose REQUIRED /F is not a URL
-          // (or is absent) degrades WHOLE — never a half payload.
+          // The atomic-payload law: a submit whose required /F is not a URL
+          // (or is absent) degrades whole — never a half payload.
           ['submit-not-url', 'SubmitForm'],
           ['submit-no-f', 'SubmitForm'],
         ] as const) {
@@ -289,18 +317,19 @@ export function runActionsConformance(
     });
 
     test('reads a destination-form /OpenAction as openDestination', async () => {
-      const doc = await open(engine, opts, opts.fixtures.openDestination);
+      const doc = await open(engine, options, options.fixtures.openDestination);
       try {
         expect(Boolean(doc.actions)).toBe(true);
-        const snapshot = await doc.actions!.read();
+        const snapshot = await doc.actions!.get();
         expect(DocumentActionsSnapshotSchema.safeParse(snapshot).success).toBe(true);
         expect(snapshot.openAction).toBeNull();
-        const pon = (await doc.pages.list()).pages[0].pageObjectNumber;
+        const pageObjectNumber = (await doc.pages.list()).pages[0].ref.objectNumber;
+        // The file's [/XYZ 10 700 1.5] on a letter page, from the page's top-left.
         expect(snapshot.openDestination).toEqual({
           kind: 'xyz',
-          pageObjectNumber: pon,
-          left: 10,
-          top: 700,
+          page: toPageRef(pageObjectNumber),
+          x: 10,
+          y: 92,
           zoom: 1.5,
         });
       } finally {
@@ -316,7 +345,10 @@ async function open(
   fixture: ConformanceFixture,
 ): Promise<DocumentHandle> {
   if (opts.openKind === 'bytes') {
-    return engine.open({ kind: 'bytes', id: fixture.id, bytes: await fixture.bytes() });
+    return engine.open(
+      { kind: 'bytes', id: fixture.id, bytes: await fixture.bytes() },
+      EVERY_PERMISSION,
+    );
   }
   return engine.open({ kind: 'id', id: fixture.cloudId ?? fixture.id });
 }

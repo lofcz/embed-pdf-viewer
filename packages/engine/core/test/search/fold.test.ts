@@ -49,9 +49,20 @@ describe('foldText', () => {
   });
 
   test('collapses whitespace born from decomposition', () => {
-    // U+00A8 DIAERESIS decomposes to space + combining mark.
+    // U+00A8 diaeresis decomposes to space + combining mark.
     const f = foldText('a ¨ b');
     expect(f.folded).toBe('a b');
+  });
+
+  test('dropWhitespace removes whitespace and keeps the map on the letters', () => {
+    const f = foldText('i n\tv\noice', { dropWhitespace: true });
+    expect(f.folded).toBe('invoice');
+    expect(Array.from(f.map)).toEqual([0, 2, 4, 6, 7, 8, 9]);
+  });
+
+  test('dropWhitespace also drops whitespace born from decomposition', () => {
+    const f = foldText('a ¨ b', { dropWhitespace: true });
+    expect(f.folded).toBe('ab');
   });
 
   test('folds compatibility forms', () => {
@@ -64,6 +75,27 @@ describe('foldText', () => {
     expect(Array.from(f.map)).toEqual([0, 0, 2]);
   });
 
+  test('ignores invisible characters, so a match runs across them', () => {
+    // Soft hyphen, zero-width space, word joiner, a left-to-right mark.
+    const f = foldText('Veri\u00ADta\u200Bse\u2060ru\u200Em');
+    expect(f.folded).toBe('veritaserum');
+    expect(Array.from(f.map)).toEqual([0, 1, 2, 3, 5, 6, 8, 9, 11, 12, 14]);
+  });
+
+  test('ignores U+FEFF rather than reading it as a space', () => {
+    // JavaScript's `\s` includes `U+FEFF`.
+    expect(foldText('a\uFEFFb').folded).toBe('ab');
+  });
+
+  test('ignores control codes and noncharacters, but not tab or line breaks', () => {
+    expect(foldText('a\u0007b\uFFFEc\u{1FFFF}d').folded).toBe('abcd');
+    expect(foldText('a\tb\nc\rd').folded).toBe('a b c d');
+  });
+
+  test('an invisible character between spaces leaves one space', () => {
+    expect(foldText('a \u200B b').folded).toBe('a b');
+  });
+
   test('empty input folds to empty', () => {
     const f = foldText('');
     expect(f.folded).toBe('');
@@ -74,23 +106,23 @@ describe('foldText', () => {
 describe('toOriginalRange', () => {
   test('maps a folded range back to original code units', () => {
     const f = foldText('Hello World');
-    expect(toOriginalRange(f, 6, 5)).toEqual({ start: 6, length: 5 });
+    expect(toOriginalRange(f, 6, 5)).toEqual({ start: 6, count: 5 });
   });
 
   test('a hit inside a ligature covers the whole original char', () => {
     const f = foldText('ﬁle'); // folded "file"
-    expect(toOriginalRange(f, 0, 2)).toEqual({ start: 0, length: 1 }); // "fi" → ﬁ
-    expect(toOriginalRange(f, 0, 4)).toEqual({ start: 0, length: 3 }); // whole word
+    expect(toOriginalRange(f, 0, 2)).toEqual({ start: 0, count: 1 }); // "fi" → ﬁ
+    expect(toOriginalRange(f, 0, 4)).toEqual({ start: 0, count: 3 }); // whole word
   });
 
   test('a range across collapsed whitespace spans the raw whitespace', () => {
     const f = foldText('hello\n   world');
     // folded "hello world" — the full match must cover all 14 original units.
-    expect(toOriginalRange(f, 0, 11)).toEqual({ start: 0, length: 14 });
+    expect(toOriginalRange(f, 0, 11)).toEqual({ start: 0, count: 14 });
   });
 
   test('never splits a surrogate pair', () => {
     const f = foldText('\u{1F600}'); // one astral char, two folded units
-    expect(toOriginalRange(f, 0, 1)).toEqual({ start: 0, length: 2 });
+    expect(toOriginalRange(f, 0, 1)).toEqual({ start: 0, count: 2 });
   });
 });

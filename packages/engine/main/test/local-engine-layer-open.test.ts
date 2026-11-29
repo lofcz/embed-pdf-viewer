@@ -57,7 +57,6 @@ class RecordingTransport implements Transport {
         kind: 'reject',
         jobId: msg.jobId,
         error: {
-          name: 'EngineError',
           code: 'Unknown',
           message: `unexpected request ${msg.kind}`,
         },
@@ -93,7 +92,7 @@ describe('LocalEngine layer open', () => {
     expect(handle.id).toBe('doc-fat');
     expect(transport.sent).toHaveLength(1);
     const pack = transport.sent[0]!;
-    expect(pack.payload).toMatchObject({ kind: 'open.fatMem', docId: 'doc-fat' });
+    expect(pack.payload).toMatchObject({ kind: 'open.fatMem', effect: 'open', docId: 'doc-fat' });
     expect(pack.transfer).toHaveLength(1);
 
     await handle.close();
@@ -117,11 +116,40 @@ describe('LocalEngine layer open', () => {
     const pack = transport.sent[0]!;
     expect(pack.payload).toMatchObject({
       kind: 'open.layerMemBase',
+      effect: 'open',
       docId: 'doc-layer-a',
       baseKey: 'shared-base',
       layer: { kind: 'fresh' },
     });
     expect(pack.transfer).toHaveLength(1);
+
+    await handle.close();
+    await engine.destroy();
+  });
+
+  test('forwards a caller-supplied baseSha256 on the layer open message', async () => {
+    const transport = new RecordingTransport();
+    const engine = LocalEngine.fromTransport({ transport });
+    const baseSha256 = 'a'.repeat(64);
+
+    const handle = await engine.open({
+      kind: 'layerBytes',
+      id: 'doc-layer-hash',
+      baseKey: 'shared-base',
+      baseBytes: new Uint8Array([9, 8, 7]),
+      baseSha256,
+    });
+
+    expect(handle.id).toBe('doc-layer-hash');
+    expect(transport.sent).toHaveLength(1);
+    const pack = transport.sent[0]!;
+    expect(pack.payload).toMatchObject({
+      kind: 'open.layerMemBase',
+      effect: 'open',
+      docId: 'doc-layer-hash',
+      baseKey: 'shared-base',
+      baseSha256,
+    });
 
     await handle.close();
     await engine.destroy();
@@ -146,6 +174,7 @@ describe('LocalEngine layer open', () => {
     const pack = transport.sent[0]!;
     expect(pack.payload).toMatchObject({
       kind: 'open.layerMemBase',
+      effect: 'open',
       docId: 'doc-layer-b',
       baseKey: 'shared-base',
       layer: { kind: 'artifact' },
@@ -170,12 +199,13 @@ describe('LocalEngine layer open', () => {
       layer: { kind: 'fresh' },
     });
 
-    const bytes = await handle.downloadLayer!();
+    const bytes = await handle.downloadLayer();
     expect(Array.from(bytes)).toEqual([5, 5, 5]);
 
     const saveReq = transport.sent.find((p) => p.payload.kind === 'document.saveLayerBuffer');
     expect(saveReq?.payload).toMatchObject({
       kind: 'document.saveLayerBuffer',
+      effect: 'snapshot',
       docId: 'doc-export',
     });
 

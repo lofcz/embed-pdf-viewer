@@ -2,7 +2,7 @@ import type { PageImageHandle } from '@embedpdf/core';
 import type { Rect } from '@embedpdf/core-geometry';
 
 /**
- * The demand a page HOST supplies through dependency inversion:
+ * The demand a page host supplies through dependency inversion:
  * plugin-render defines the shape, producers fill it. The Stage's page
  * host knows the camera and supplies `visibleRect`/`velocity`; a
  * stage-less `<PageView>` supplies neither — absent `visibleRect` means
@@ -12,16 +12,35 @@ import type { Rect } from '@embedpdf/core-geometry';
 export interface PageViewDemand {
   /** Desired device pixels across the page's unrotated content width. */
   desiredDeviceWidth: number;
-  /** Visible page region — y-down page points. ABSENT = whole page. */
+  /** Visible page region — y-down page points. Absent means the whole page. */
   visibleRect?: Rect;
   /** Scroll velocity in page points/s — prefetch direction bias only. */
   velocity?: { dx: number; dy: number };
 }
 
 /**
+ * Whether two demands ask for the same thing. A host builds a new demand object on every camera
+ * frame; a layer that compares with this sets it again (and plans again) only when it changed.
+ */
+export function samePageViewDemand(left: PageViewDemand, right: PageViewDemand): boolean {
+  return (
+    left.desiredDeviceWidth === right.desiredDeviceWidth &&
+    left.velocity?.dx === right.velocity?.dx &&
+    left.velocity?.dy === right.velocity?.dy &&
+    (left.visibleRect === right.visibleRect ||
+      (left.visibleRect !== undefined &&
+        right.visibleRect !== undefined &&
+        left.visibleRect.x === right.visibleRect.x &&
+        left.visibleRect.y === right.visibleRect.y &&
+        left.visibleRect.width === right.visibleRect.width &&
+        left.visibleRect.height === right.visibleRect.height))
+  );
+}
+
+/**
  * One tile the layer should have in the DOM. `key` is the reconciliation
  * identity (stable across plan recomputes — keyed lists preserve the DOM
- * node, which IS the retention mechanism); `rect` is y-down page points
+ * node, which is the retention mechanism); `rect` is y-down page points
  * inside the unrotated content box; `z` stacks by resolution so arriving
  * sharper tiles occlude retained coarser ones per region.
  */
@@ -34,7 +53,7 @@ export interface TilePaintSource {
 }
 
 /**
- * What a tile plane paints right now. `paint` draws ONLY from resolved
+ * What a tile plane paints right now. `paint` draws only from resolved
  * rasters — retained generations live here until the release rules fire;
  * "loading" never reaches the DOM. `fetching` is diagnostic (badge/tests).
  */
@@ -56,10 +75,10 @@ export const EMPTY_TILE_PLAN: TilePaintPlan = {
 };
 
 /**
- * The base-plane strategy: the pixel BUDGET and the render points below it.
+ * The base-plane strategy: the pixel budget and the render points below it.
  * Device px throughout (CSS px × devicePixelRatio).
  */
-export interface FullPageOptions {
+export interface FullPageSettings {
   /**
    * The budget: no full-page raster ever renders wider. Small by design —
    * the base is the instant backdrop; sharpness past it is the tile plane's
@@ -77,7 +96,7 @@ export interface FullPageOptions {
 }
 
 /** The tile-plane strategy. Pass `tiles: false` to disable the plane. */
-export interface TilesOptions {
+export interface TilesSettings {
   /** Tile edge in device px. Default 512 (policy `tileSizes` win when advertised). */
   size?: number;
   /**
@@ -103,13 +122,13 @@ export interface TilesOptions {
    * making every edge land over the neighbor's identical content instead of
    * the backdrop. Default 1; 0 disables.
    */
-  bleed?: number;
+  bleedPx?: number;
   /**
    * Sharpness deficit (desired ÷ supplied-by-base) above which tiles engage.
    * Resolved default: 1.0 when the base is exact (nothing may rest
    * stretched), 1.25 under a lattice.
    */
-  engageAt?: number;
+  engageRatio?: number;
   /** Prefetch ring around the visible rect. */
   prefetch?: {
     /** Extra coverage per side, in fractions of the visible rect. Default 0.5. */
@@ -118,15 +137,15 @@ export interface TilesOptions {
     velocityBias?: boolean;
   };
   /**
-   * Settle gate for LEVEL changes (a zoom in motion): tile fetches for a new
+   * Settle gate for level changes (a zoom in motion): tile fetches for a new
    * level wait this long; pan-driven fetches at the current level fire
    * immediately. Default 150ms; 0 disables.
    */
   settleMs?: number;
-  /** Optional arrival cross-fade for tiles, in ms. Default 0 (hard pop —
-   *  clean once painting is decode-gated). */
-  fadeMs?: number;
 }
+
+/** The default pixel budget of a whole-page picture, in device pixels. */
+const DEFAULT_BUDGET_PX = 640;
 
 /** The ×2 client pyramid used for lattice deployments without a tiles block. */
 export const DEFAULT_TILE_PYRAMID: readonly number[] = [1, 2, 4, 8, 16, 32];
@@ -135,7 +154,7 @@ export interface ResolvedRenderOptions {
   fullPage: {
     maxWidth: number;
     /** True when the embedder set maxWidth themselves — only then does it
-     *  also filter an ADVERTISED deployment ladder (the mobile-memory
+     *  also filter an advertised deployment ladder (the mobile-memory
      *  knob); the default budget governs the client's own strategy only. */
     maxWidthExplicit: boolean;
     quantize: 'exact' | readonly number[];
@@ -146,11 +165,10 @@ export interface ResolvedRenderOptions {
     quantize: 'exact' | readonly number[];
     maxScale: number;
     bleedPx: number;
-    engageAt: number | undefined;
+    engageRatio: number | undefined;
     prefetchMargin: number;
     velocityBias: boolean;
     settleMs: number;
-    fadeMs: number;
     /** Pyramid for lattice deployments that don't advertise tiles yet. */
     fallbackPyramid: readonly number[];
   };
@@ -160,18 +178,24 @@ export interface ResolvedRenderOptions {
   debug: boolean;
 }
 
+/**
+ * The settings as the strategy reads them, every value filled in. The base
+ * budget filters an advertised deployment ladder only when the app chose a
+ * width other than the default 640.
+ */
 export function resolveRenderOptions(options: {
-  fullPage?: FullPageOptions;
-  tiles?: TilesOptions | false;
-  format?: 'png' | 'webp' | 'bmp';
-  quality?: number;
+  fullPage?: FullPageSettings;
+  tiles?: TilesSettings | false;
+  format?: 'png' | 'webp' | 'bmp' | null;
+  quality?: number | null;
   debug?: boolean;
 }): ResolvedRenderOptions {
   const tiles = options.tiles === false ? undefined : options.tiles;
   return {
     fullPage: {
-      maxWidth: options.fullPage?.maxWidth ?? 640,
-      maxWidthExplicit: options.fullPage?.maxWidth !== undefined,
+      maxWidth: options.fullPage?.maxWidth ?? DEFAULT_BUDGET_PX,
+      maxWidthExplicit:
+        options.fullPage?.maxWidth !== undefined && options.fullPage.maxWidth !== DEFAULT_BUDGET_PX,
       quantize: options.fullPage?.quantize ?? 'exact',
     },
     tiles: {
@@ -179,16 +203,15 @@ export function resolveRenderOptions(options: {
       size: tiles?.size ?? 512,
       quantize: tiles?.quantize ?? 'exact',
       maxScale: tiles?.maxScale ?? 128,
-      bleedPx: tiles?.bleed ?? 1,
-      engageAt: tiles?.engageAt,
+      bleedPx: tiles?.bleedPx ?? 1,
+      engageRatio: tiles?.engageRatio,
       prefetchMargin: tiles?.prefetch?.margin ?? 0.5,
       velocityBias: tiles?.prefetch?.velocityBias ?? true,
       settleMs: tiles?.settleMs ?? 150,
-      fadeMs: tiles?.fadeMs ?? 0,
       fallbackPyramid: DEFAULT_TILE_PYRAMID,
     },
-    format: options.format,
-    quality: options.quality,
+    format: options.format ?? undefined,
+    quality: options.quality ?? undefined,
     debug: options.debug ?? false,
   };
 }

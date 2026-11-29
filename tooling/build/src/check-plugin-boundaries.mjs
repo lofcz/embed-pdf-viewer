@@ -6,10 +6,17 @@ import { fileURLToPath } from 'node:url';
 
 import ts from 'typescript';
 
-const PLUGIN_ROOT = /^@embedpdf\/plugin-[^/]+$/;
-const PLUGIN_PACKAGE = /^(@embedpdf\/plugin-[^/]+)(?:\/(.+))?$/;
+const PLUGIN_ROOT = /^@(?:embedpdf|cloudpdf)\/plugin-[^/]+$/;
+const PLUGIN_PACKAGE = /^(@(?:embedpdf|cloudpdf)\/plugin-[^/]+)(?:\/(.+))?$/;
+/** The two trees, each with its `plugin/` and `framework/` groups (docs/conventions/packages.md). */
+const TREES = ['packages', 'cloudpdf'];
+
+/** A group's directory in each tree: `plugin` or `framework`. */
+function groupRoots(repoRoot, group) {
+  return TREES.map((tree) => path.join(repoRoot, tree, group));
+}
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs'];
-const IMPLEMENTATION_MODULE = /(?:^|\/)(?:[^/]+\.plugin|capability|effects|reducer)$/;
+const IMPLEMENTATION_MODULE = /(?:^|\/)(?:[^/]+\.plugin|controller|connect)$/;
 
 function normalize(file) {
   return file.split(path.sep).join('/');
@@ -20,7 +27,13 @@ function sourceFilesUnder(root) {
   const files = [];
   const visit = (dir) => {
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.name === 'dist' || entry.name === 'node_modules' || entry.name === '__tests__') {
+      if (
+        entry.name === 'dist' ||
+        entry.name === 'node_modules' ||
+        entry.name === '__tests__' ||
+        // svelte-package's own working copy of the build.
+        entry.name === '.svelte-kit'
+      ) {
         continue;
       }
       const full = path.join(dir, entry.name);
@@ -167,8 +180,31 @@ function angularOwnedRoots(frameworkRoot) {
   return rootsByDirectory;
 }
 
+/**
+ * Vue's and Svelte's entries: `src/<feature>.ts` re-exports its plugin and the folder
+ * `src/<feature>/` holds the rest of the entry (its components and readers), so that folder owns
+ * the same plugin roots, as an Angular entry's directory does.
+ */
+function folderEntryOwnedRoots(frameworkRoot) {
+  const rootsByDirectory = new Map();
+  for (const framework of ['vue', 'svelte']) {
+    const sourceRoot = path.join(frameworkRoot, framework, 'src');
+    if (!fs.existsSync(sourceRoot)) continue;
+    for (const entry of fs.readdirSync(sourceRoot, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.ts')) continue;
+      const folder = path.join(sourceRoot, entry.name.replace(/\.ts$/, ''));
+      if (!fs.existsSync(folder)) continue;
+      rootsByDirectory.set(folder, runtimeRootReexports(parse(path.join(sourceRoot, entry.name))));
+    }
+  }
+  return rootsByDirectory;
+}
+
 function publicContractChecks(repoRoot, violations) {
-  const pluginRoot = path.join(repoRoot, 'packages', 'plugin');
+  for (const pluginRoot of groupRoots(repoRoot, 'plugin')) contractChecksUnder(pluginRoot, violations);
+}
+
+function contractChecksUnder(pluginRoot, violations) {
   if (!fs.existsSync(pluginRoot)) return;
   for (const entry of fs.readdirSync(pluginRoot, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
@@ -243,10 +279,35 @@ function publicContractChecks(repoRoot, violations) {
     for (const entryFile of contractEntries) {
       checkContractClosure(entryFile, violations);
     }
+
+    // A plugin's commands read capabilities through their contracts, so the
+    // entry stops short of the implementation, as a contract does. That is
+    // what lets the standard commands name a plugin without bringing it in.
+    const commandsEntry = manifest.exports?.['./commands'];
+    if (commandsEntry) {
+      const commandsFile = path.resolve(packageRoot, 'src', 'commands.ts');
+      if (commandsEntry !== './src/commands.ts') {
+        violations.push({
+          file: manifestFile,
+          line: 1,
+          column: 1,
+          message: 'plugin commands entries must export from "./src/commands.ts"',
+        });
+      } else if (!fs.existsSync(commandsFile)) {
+        violations.push({
+          file: commandsFile,
+          line: 1,
+          column: 1,
+          message: 'declared plugin commands entry does not exist',
+        });
+      } else {
+        checkContractClosure(commandsFile, violations, 'commands');
+      }
+    }
   }
 }
 
-function checkContractClosure(entryFile, violations) {
+function checkContractClosure(entryFile, violations, kind = 'contract') {
   const entrySource = parse(entryFile);
   const inspectTokenFactory = (node) => {
     if (
@@ -285,7 +346,7 @@ function checkContractClosure(entryFile, violations) {
           file,
           line,
           column,
-          message: `contract runtime graph reaches implementation module "${reference.specifier}"`,
+          message: `${kind} runtime graph reaches implementation module "${reference.specifier}"`,
         });
         continue;
       }
@@ -295,8 +356,8 @@ function checkContractClosure(entryFile, violations) {
 }
 
 function importBoundaryChecks(repoRoot, violations) {
-  const pluginRoot = path.join(repoRoot, 'packages', 'plugin');
-  for (const file of sourceFilesUnder(pluginRoot)) {
+  const pluginRoots = groupRoots(repoRoot, 'plugin');
+  for (const file of pluginRoots.flatMap((pluginRoot) => sourceFilesUnder(pluginRoot))) {
     const source = parse(file);
     for (const reference of moduleReferences(source)) {
       const match = PLUGIN_PACKAGE.exec(reference.specifier);
@@ -311,12 +372,17 @@ function importBoundaryChecks(repoRoot, violations) {
     }
   }
 
-  const frameworkRoot = path.join(repoRoot, 'packages', 'framework');
-  const angularRoots = angularOwnedRoots(frameworkRoot);
-  for (const file of sourceFilesUnder(frameworkRoot)) {
+  const frameworkRoots = groupRoots(repoRoot, 'framework');
+  const entryRoots = new Map(
+    frameworkRoots.flatMap((frameworkRoot) => [
+      ...angularOwnedRoots(frameworkRoot),
+      ...folderEntryOwnedRoots(frameworkRoot),
+    ]),
+  );
+  for (const file of frameworkRoots.flatMap((frameworkRoot) => sourceFilesUnder(frameworkRoot))) {
     const source = parse(file);
     const owned = runtimeRootReexports(source);
-    for (const [entryRoot, roots] of angularRoots) {
+    for (const [entryRoot, roots] of entryRoots) {
       if (file === entryRoot || file.startsWith(`${entryRoot}${path.sep}`)) {
         for (const root of roots) owned.add(root);
       }
@@ -334,17 +400,11 @@ function importBoundaryChecks(repoRoot, violations) {
     }
   }
 
-  const otherSourceRoots = ['packages', 'cloudpdf', 'examples'].map((part) =>
-    path.join(repoRoot, part),
-  );
+  const groupedRoots = [...pluginRoots, ...frameworkRoots];
+  const otherSourceRoots = [...TREES, 'examples'].map((part) => path.join(repoRoot, part));
   for (const sourceRoot of otherSourceRoots) {
     for (const file of sourceFilesUnder(sourceRoot)) {
-      if (
-        file === pluginRoot ||
-        file.startsWith(`${pluginRoot}${path.sep}`) ||
-        file === frameworkRoot ||
-        file.startsWith(`${frameworkRoot}${path.sep}`)
-      ) {
+      if (groupedRoots.some((root) => file === root || file.startsWith(`${root}${path.sep}`))) {
         continue;
       }
       const source = parse(file);

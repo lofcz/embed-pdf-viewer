@@ -1,61 +1,72 @@
-import type { PageHandle, PageObjectNumber } from '@embedpdf/engine-core/runtime';
-import type { SessionEventPublisher } from '@embedpdf/engine-services';
+import type {
+  DocumentPagesService,
+  PageHandle,
+  PageLayerRights,
+  PagePictureRights,
+  PageLayout,
+  PageRef,
+  SessionEventPublisher,
+} from '@embedpdf/engine-core/runtime';
 
 import type { ManifestAccessor } from './CloudDocumentHandle';
 import { CloudPageAnnotationsService } from './CloudPageAnnotationsService';
-import { CloudPageGeometryService } from './CloudPageGeometryService';
+import { CloudPageFormsService } from './CloudPageFormsService';
+import { CloudPageMeasureService } from './CloudPageMeasureService';
 import { CloudPageRenderService } from './CloudPageRenderService';
 import { CloudPageTextService } from './CloudPageTextService';
+import type { CloudWrites } from './CloudWrites';
 import type { HttpClient } from '../transport/HttpClient';
 
+/**
+ * Cloud page handle, keyed on `ref` — the page's durable address (its
+ * object number). Every service below addresses the wire by it
+ * (`/pages/obj:N/…`), keys the manifest by its number, and publishes
+ * that number in events.
+ */
 export class CloudPageHandle implements PageHandle {
   readonly annotations: CloudPageAnnotationsService;
+  readonly forms: CloudPageFormsService;
   readonly text: CloudPageTextService;
-  readonly geometry: CloudPageGeometryService;
   readonly render: CloudPageRenderService;
+  readonly measure: CloudPageMeasureService;
 
   constructor(
-    readonly pageObjectNumber: PageObjectNumber,
-    readonly pageIndex: number,
+    readonly ref: PageRef,
     http: HttpClient,
     docId: string,
     layerName: string,
     isClosed: () => boolean,
     manifest: ManifestAccessor,
     publisher: SessionEventPublisher,
+    writes: CloudWrites,
+    layout: (signal: AbortSignal) => Promise<PageLayout>,
+    layerRights: () => PageLayerRights | null,
+    pictureRights: () => PagePictureRights | null,
+    setScale: DocumentPagesService['setScale'],
   ) {
+    this.measure = new CloudPageMeasureService(http, docId, layerName, ref, isClosed, setScale);
     this.annotations = new CloudPageAnnotationsService(
       http,
       docId,
       layerName,
-      pageObjectNumber,
+      ref,
       isClosed,
       manifest,
       publisher,
+      writes,
     );
-    this.text = new CloudPageTextService(
-      http,
-      docId,
-      layerName,
-      pageObjectNumber,
-      isClosed,
-      manifest,
-    );
-    this.geometry = new CloudPageGeometryService(
-      http,
-      docId,
-      layerName,
-      pageObjectNumber,
-      isClosed,
-      manifest,
-    );
+    this.forms = new CloudPageFormsService(http, docId, layerName, ref, isClosed, manifest);
+    this.text = new CloudPageTextService(http, docId, layerName, ref, isClosed, manifest);
     this.render = new CloudPageRenderService(
       http,
       docId,
       layerName,
-      pageObjectNumber,
+      ref,
       isClosed,
       manifest,
+      layout,
+      layerRights,
+      pictureRights,
     );
   }
 }

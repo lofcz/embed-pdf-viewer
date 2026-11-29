@@ -1,7 +1,7 @@
 # @embedpdf/tooling-build — the one build preset
 
 `epdf-build` turns a publishable TS package into dual ESM+CJS with
-declarations, and proves the result on every build. [`plugins.md`](../../.agents/skills/embedpdf-conventions/references/plugins.md) is the law for
+declarations, and proves the result on every build. [`plugins.md`](../../docs/conventions/plugins.md) is the law for
 plugin authors; this file is the law for how packages BUILD.
 
 ## The laws
@@ -40,6 +40,26 @@ plugin authors; this file is the law for how packages BUILD.
    `pnpm check:plugin-boundaries` verifies imports and follows each contract's
    runtime graph so reducers, capabilities, effects, and plugin wiring cannot
    leak into it.
+6. **dist holds the package's own files and nothing from another package.**
+   The bundler copies in what it can't leave as an import: code from a
+   package that isn't a dependency, and in declarations any type whose name
+   points at one. An inferred type does that whenever TypeScript happens to
+   reach the type through that package, which depends on the order it writes
+   the files in, so the copy comes and goes between builds. The build fails on
+   any copy (`src/own-source-only.mjs`); files the package's own build script
+   writes, like the engine's `workers/`, are its own. The fix is a named type
+   exported by a dependency (a plugin's state is its `XState` interface, never
+   an inferred object), or an import from a dependency. A package meant to
+   ship inside the build is listed in `epdf.bundle`.
+7. **A dependency that is an ES module only ships inside the CommonJS output.**
+   `require()` loads an ES module on a recent Node, and not on an older one, in
+   Jest or in Electron, so a CommonJS build that requires one stops working
+   there. `epdf.bundleInCjs` lists such dependencies: the ES module output goes
+   on importing them, and the CommonJS output holds them, code and
+   declarations (`src/bundle-in-cjs.mjs`). The build writes each held
+   package's license to `dist/THIRD-PARTY-NOTICES.txt` and its version to
+   `inlinedDependencies` in `package.json`, and fails when the CommonJS side of
+   `dist` still names one.
 
 ## Package setup
 
@@ -65,7 +85,17 @@ plugin authors; this file is the law for how packages BUILD.
     // consumer's bundler to compile (engine's ./worker-entry).
     "rawExports": ["./worker-entry"],
     // Condition-split dev exports (law 4). Engine family only.
-    "devExports": "development"
+    "devExports": "development",
+    // Specifiers dist keeps as written, for the consumer's resolver: a
+    // `package.json` `imports` entry whose target depends on where the code
+    // runs (engine's `#inline-transport`, js-sandbox's `#quickjs-variant`).
+    "neverBundle": ["#inline-transport"],
+    // Packages from node_modules shipped inside dist (law 6). None today.
+    "bundle": [],
+    // Dependencies the CommonJS output holds and the ES module output imports
+    // (law 7): ES-module-only ones. Every package that ends up inside is
+    // listed, the ones a listed package uses too (core-signature's `pkijs`).
+    "bundleInCjs": ["pkijs"]
   }
 }
 ```
@@ -73,6 +103,24 @@ plugin authors; this file is the law for how packages BUILD.
 ## Outside this preset, on purpose
 
 - `framework/angular` — ng-packagr (the platform's own library builder).
-- future `framework/svelte` — svelte-package.
+- `framework/vue` — Vite library build + vue-tsc declarations; `framework/svelte` —
+  svelte-package. Both finish and prove their `dist` with two scripts here (below).
 - `engine/runtime` (pdf-runtime) — bespoke emscripten/wasm build.
 - Apps, examples, viewers — Vite app builds; they are consumers, not libraries.
+
+### Vue and Svelte: finishing and proving `dist`
+
+Their builders keep each import as the source writes it, and their workspace
+`exports` point at the source, so nothing in the workspace ever reads their
+`dist`. Each package's `build` script therefore ends with:
+
+- `src/fully-specify-imports.mjs` — every relative import in `dist` names its
+  file (`./stage/scope.js`), as Node, webpack and TypeScript's `node16` need;
+  `--cjs-types` (Vue) also writes the `.d.cts` declarations a `require` reads.
+- `src/check-framework-package.mjs` — the publish check: packs the package,
+  checks the manifest (every export names a shipped file with its types, no
+  `workspace:` range, every imported package declared), runs publint and attw
+  (law 3's profile; `.svelte` component imports are left to Svelte's tooling),
+  and type-checks the package's `consumer/` app against the tarball with
+  `vue-tsc` or `svelte-check` and `skipLibCheck: false`. Lines marked
+  `// error expected` must fail, so types that went `any` fail the build.

@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-react",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "React adapter for EmbedPDF v3: one generic reactive binding + structural components (Viewer, Stage, PageView) + headless layers & hooks. The whole framework surface.",
+  "description": "React components and hooks for building your own PDF viewer with EmbedPDF.",
   "type": "module",
   "sideEffects": false,
   "main": "./dist/index.cjs",
@@ -13,19 +13,22 @@
     "./actions": "./src/actions.tsx",
     "./anchored": "./src/anchored.tsx",
     "./annotation": "./src/annotation.tsx",
-    "./annotation-menu": "./src/annotation-menu.tsx",
+    "./attachment": "./src/attachment.ts",
     "./commands": "./src/commands.ts",
+    "./fonts": "./src/fonts.ts",
     "./form": "./src/form.tsx",
+    "./history": "./src/history.ts",
     "./i18n": "./src/i18n.ts",
     "./interaction": "./src/interaction.tsx",
     "./link": "./src/link.tsx",
+    "./measurement": "./src/measurement.tsx",
     "./metadata": "./src/metadata.ts",
+    "./outline": "./src/outline.ts",
     "./page-edit": "./src/page-edit.ts",
     "./page-view": "./src/page-view.tsx",
     "./redaction": "./src/redaction.tsx",
     "./render": "./src/render.tsx",
     "./runtime": "./src/runtime.tsx",
-    "./scrollbar": "./src/scrollbar.tsx",
     "./search": "./src/search.tsx",
     "./selection": "./src/selection.tsx",
     "./shell": "./src/shell.ts",
@@ -33,7 +36,7 @@
     "./stage": "./src/stage.tsx",
     "./stamp": "./src/stamp.tsx",
     "./toolbar": "./src/toolbar.tsx",
-    "./views": "./src/views.ts",
+    "./view-manager": "./src/view-manager.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -57,17 +60,25 @@
         "import": "./dist/annotation.js",
         "require": "./dist/annotation.cjs"
       },
-      "./annotation-menu": {
-        "import": "./dist/annotation-menu.js",
-        "require": "./dist/annotation-menu.cjs"
+      "./attachment": {
+        "import": "./dist/attachment.js",
+        "require": "./dist/attachment.cjs"
       },
       "./commands": {
         "import": "./dist/commands.js",
         "require": "./dist/commands.cjs"
       },
+      "./fonts": {
+        "import": "./dist/fonts.js",
+        "require": "./dist/fonts.cjs"
+      },
       "./form": {
         "import": "./dist/form.js",
         "require": "./dist/form.cjs"
+      },
+      "./history": {
+        "import": "./dist/history.js",
+        "require": "./dist/history.cjs"
       },
       "./i18n": {
         "import": "./dist/i18n.js",
@@ -81,9 +92,17 @@
         "import": "./dist/link.js",
         "require": "./dist/link.cjs"
       },
+      "./measurement": {
+        "import": "./dist/measurement.js",
+        "require": "./dist/measurement.cjs"
+      },
       "./metadata": {
         "import": "./dist/metadata.js",
         "require": "./dist/metadata.cjs"
+      },
+      "./outline": {
+        "import": "./dist/outline.js",
+        "require": "./dist/outline.cjs"
       },
       "./page-edit": {
         "import": "./dist/page-edit.js",
@@ -104,10 +123,6 @@
       "./runtime": {
         "import": "./dist/runtime.js",
         "require": "./dist/runtime.cjs"
-      },
-      "./scrollbar": {
-        "import": "./dist/scrollbar.js",
-        "require": "./dist/scrollbar.cjs"
       },
       "./search": {
         "import": "./dist/search.js",
@@ -137,9 +152,9 @@
         "import": "./dist/toolbar.js",
         "require": "./dist/toolbar.cjs"
       },
-      "./views": {
-        "import": "./dist/views.js",
-        "require": "./dist/views.cjs"
+      "./view-manager": {
+        "import": "./dist/view-manager.js",
+        "require": "./dist/view-manager.cjs"
       },
       "./package.json": "./package.json"
     }
@@ -158,12 +173,15 @@
     "@embedpdf/core-geometry": "workspace:@lofcz/embedpdf-core-geometry@*",
     "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
     "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
+    "@embedpdf/plugin-attachment": "workspace:@lofcz/embedpdf-plugin-attachment@*",
     "@embedpdf/plugin-commands": "workspace:@lofcz/embedpdf-plugin-commands@*",
     "@embedpdf/plugin-form": "workspace:@lofcz/embedpdf-plugin-form@*",
     "@embedpdf/plugin-i18n": "workspace:@lofcz/embedpdf-plugin-i18n@*",
     "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
     "@embedpdf/plugin-link": "workspace:@lofcz/embedpdf-plugin-link@*",
     "@embedpdf/plugin-metadata": "workspace:@lofcz/embedpdf-plugin-metadata@*",
+    "@embedpdf/plugin-outline": "workspace:@lofcz/embedpdf-plugin-outline@*",
+    "@embedpdf/plugin-history": "workspace:@lofcz/embedpdf-plugin-history@*",
     "@embedpdf/plugin-page-edit": "workspace:@lofcz/embedpdf-plugin-page-edit@*",
     "@embedpdf/plugin-redaction": "workspace:@lofcz/embedpdf-plugin-redaction@*",
     "@embedpdf/plugin-render": "workspace:@lofcz/embedpdf-plugin-render@*",
@@ -178,7 +196,9 @@
     "@embedpdf/core-stage": "workspace:@lofcz/embedpdf-core-stage@*",
     "@embedpdf/core-ui": "workspace:@lofcz/embedpdf-core-ui@*",
     "@embedpdf/web": "workspace:@lofcz/embedpdf-web@*",
-    "@embedpdf/plugin-actions": "workspace:@lofcz/embedpdf-plugin-actions@*"
+    "@embedpdf/plugin-actions": "workspace:@lofcz/embedpdf-plugin-actions@*",
+    "@embedpdf/plugin-measurement": "workspace:@lofcz/embedpdf-plugin-measurement@*",
+    "@embedpdf/plugin-fonts": "workspace:@lofcz/embedpdf-plugin-fonts@*"
   },
   "peerDependencies": {
     "react": ">=18",
@@ -193,7 +213,8 @@
     "happy-dom": "^20.11.0",
     "typescript": "^5.0.0",
     "vitest": "^2.1.9",
-    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*"
+    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*",
+    "vite": "^6.3.5"
   },
   "license": "Apache-2.0",
   "repository": {

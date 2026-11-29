@@ -2,19 +2,24 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import {
   EngineError,
   EngineErrorCode,
-  searchContentEpoch,
+  toPageRef,
   wirePack,
-  type SearchMode,
   type SearchQuery,
-  type SearchSliceBudget,
+  type SearchLimit,
   type WorkerJobId,
 } from '@embedpdf/engine-core/runtime';
-import { decodeSearchToken, encodeSearchToken } from '@embedpdf/engine-core/wire';
+import {
+  decodeSearchToken,
+  encodeSearchToken,
+  SHAPES,
+  type TokenPin,
+} from '@embedpdf/engine-core/wire';
 import { requireLayerDocAccessOnly, requireLayerResource } from '../app/jwt-plugin';
 import type { DocumentService, OpenContext } from '../services/DocumentService';
 import {
-  abortSignalFromRequest,
+  abortSignalOf,
   parseTokenOrInvalidArg,
+  readAtPins,
   setImmutableCache,
   setNoStore,
 } from './_helpers';
@@ -23,17 +28,27 @@ interface SearchRouteDeps {
   documentService: DocumentService;
 }
 
-/** Decoded state of one search GET — the whole cache key minus the mode. */
+/** Decoded state of one search GET — the whole cache key minus the tier. */
 interface SearchGetState {
-  /** Content epoch the caller pinned; absent on the unversioned form. */
-  epoch?: string;
+  /**
+   * The document's contents and layout pins the caller read at; the
+   * unversioned form may leave them out.
+   */
+  contentsVersion?: number;
+  layoutVersion?: number;
+  /** The token's engine value and shape; absent on the unversioned form. */
+  pin?: TokenPin;
   query: SearchQuery;
-  startPage?: number;
+  /** The scan origin, by page object number. */
+  from?: number;
   skip: number;
-  budget?: SearchSliceBudget;
+  limit?: SearchLimit;
 }
 
-const RESOURCE_BY_MODE = {
+/** The two search resources: matches only, or matches with snippets. */
+type SearchTier = 'rects' | 'full';
+
+const RESOURCE_BY_TIER = {
   rects: 'layer-search-rects',
   full: 'layer-search-full',
 } as const;
@@ -43,21 +58,22 @@ const RESOURCE_BY_MODE = {
  * routes' two forms.
  *
  *   - `/search/{mode}/data@:token` — versioned. The token
- *     (`encodeSearchToken`) carries the content epoch + query + position
- *     and IS the cache key; the response is immutable and CDN-cacheable.
- *     A stale epoch answers `NotFound` (the standard versioned-read
- *     refresh signal), never stale results.
+ *     (`encodeSearchToken`) carries the contents and layout pins + query +
+ *     position and is the cache key; the response is immutable and
+ *     CDN-cacheable. A stale pin answers `NotFound` (the standard
+ *     versioned-read refresh signal), never stale results.
  *   - `/search/{mode}/data?…` — unversioned, flat query params (`q` as
- *     plain text), served from the CURRENT content, always `no-store`.
+ *     plain text), served from the current content, always `no-store`.
  *
- * Mode is the PATH, not a parameter: rects and full are separate
- * resources (`layer-search-rects` / `layer-search-full`) with separate
- * capability requirements and separate CDN prefixes, so a credential or
- * cache entry for one tier can never serve the other. `'full'` requires
- * `doc.text.search` AND `doc.text.copy` — a snippet IS extracted text.
+ * The tier is the path, not a parameter: rects (matches only) and full
+ * (with snippets) are separate resources (`layer-search-rects` /
+ * `layer-search-full`) with separate capability requirements and separate
+ * CDN prefixes, so a credential or cache entry for one tier can never serve
+ * the other. `full` requires `doc.text.search` and `doc.text.copy` — a
+ * snippet is extracted text.
  *
  * Continuation: responses carry `nextCursor` = the ready-made token for
- * the next slice (same epoch, advanced `skip`) — deterministic, so the
+ * the next slice (same pins, advanced `skip`) — deterministic, so the
  * whole cursor chain of a popular query is cacheable end to end. There
  * is no server-side job; cancelling is not asking for the next slice.
  */
@@ -65,16 +81,16 @@ export async function registerSearchRoutes(
   app: FastifyInstance,
   deps: SearchRouteDeps,
 ): Promise<void> {
-  for (const mode of ['rects', 'full'] as const) {
-    app.get(`/v1/docs/:docId/layers/:layerName/search/${mode}/data@:token`, async (req, reply) => {
+  for (const tier of ['rects', 'full'] as const) {
+    app.get(`/v1/docs/:docId/layers/:layerName/search/${tier}/data@:token`, async (req, reply) => {
       const { token } = req.params as { token: string };
       rejectQueryParamsOnTokenUrl(req.query);
       const decoded = parseTokenOrInvalidArg(decodeSearchToken, token, 'search token');
-      return runSearchSlice(deps, req, reply, mode, decoded, true);
+      return runSearchSlice(deps, req, reply, tier, decoded, true);
     });
 
-    app.get(`/v1/docs/:docId/layers/:layerName/search/${mode}/data`, async (req, reply) => {
-      return runSearchSlice(deps, req, reply, mode, searchStateFromParams(req.query), false);
+    app.get(`/v1/docs/:docId/layers/:layerName/search/${tier}/data`, async (req, reply) => {
+      return runSearchSlice(deps, req, reply, tier, searchStateFromParams(req.query), false);
     });
   }
 }
@@ -83,76 +99,113 @@ async function runSearchSlice(
   deps: SearchRouteDeps,
   req: FastifyRequest,
   reply: FastifyReply,
-  mode: SearchMode,
+  tier: SearchTier,
   state: SearchGetState,
   versioned: boolean,
 ) {
   const { documentService } = deps;
   const { docId, layerName } = req.params as { docId: string; layerName: string };
   const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-  const pdfBits = await documentService.getEffectivePdfBits(accessCtx, docId, layerName);
+  const permissionFlags = await documentService.getEffectivePermissionFlags(
+    accessCtx,
+    docId,
+    layerName,
+  );
   const ctx: OpenContext = requireLayerResource(
     req,
     docId,
     layerName,
-    RESOURCE_BY_MODE[mode],
-    pdfBits,
+    RESOURCE_BY_TIER[tier],
+    permissionFlags,
   );
 
   const manifest = await documentService.getLayerManifest(ctx, docId, layerName);
-  const epoch = searchContentEpoch(manifest);
-  if (state.epoch !== undefined && state.epoch !== epoch) {
-    setNoStore(reply);
+  const assertCurrent = async () => {
+    const current = await documentService.getLayerManifest(ctx, docId, layerName);
+    const stale = (requested: number | undefined, now: number) =>
+      requested !== undefined && requested !== now;
+    if (
+      !stale(state.contentsVersion, current.contentsVersion) &&
+      !stale(state.layoutVersion, current.layoutVersion)
+    ) {
+      return;
+    }
     throw new EngineError(
       EngineErrorCode.NotFound,
-      `search epoch ${state.epoch} no longer current (current=${epoch}) for layer ${layerName} of document ${docId}`,
+      `search at contentsVersion ${state.contentsVersion}, layoutVersion ${state.layoutVersion} ` +
+        `no longer current (current: ${current.contentsVersion}, ${current.layoutVersion}) ` +
+        `for layer ${layerName} of document ${docId}`,
     );
-  }
+  };
 
-  await documentService.ensureLayerOnPool(ctx, docId, layerName);
+  // A layer whose text and page order are still the base's searches the
+  // base: the same answer, without opening a session for the layer.
+  const view =
+    manifest.scopes?.content === 'base' && manifest.scopes.layout === 'base'
+      ? undefined
+      : layerName;
   const build = (jobId: WorkerJobId) =>
     wirePack({
       kind: 'search.query' as const,
+      effect: 'read' as const,
       jobId,
       docId,
-      layerName,
+      ...(view !== undefined ? { layerName: view } : {}),
       request: {
-        query: state.query,
-        mode,
-        ...(state.startPage !== undefined ? { startPage: state.startPage } : {}),
+        ...state.query,
+        snippets: tier === 'full',
+        ...(state.from !== undefined ? { from: toPageRef(state.from) } : {}),
         ...(state.skip > 0 ? { skip: state.skip } : {}),
-        ...(state.budget !== undefined ? { budget: state.budget } : {}),
+        ...(state.limit !== undefined ? { limit: state.limit } : {}),
       },
     });
-  const result = await documentService.readOnPool(
-    ctx,
+  const slice = await readAtPins({
+    documentService,
+    reply,
     docId,
-    layerName,
-    build,
-    abortSignalFromRequest(req),
-  );
-  if (result.tag !== 'search.query') {
-    throw new EngineError(
-      EngineErrorCode.WireFormat,
-      `unexpected search.query payload: ${result.tag}`,
-    );
-  }
+    layerName: view,
+    assertCurrent,
+    read: async () => {
+      const result = await documentService.readOnPool(
+        ctx,
+        docId,
+        view,
+        build,
+        abortSignalOf(reply),
+      );
+      if (result.tag !== 'search.query') {
+        throw new EngineError(
+          EngineErrorCode.WireFormat,
+          `unexpected search.query payload: ${result.tag}`,
+        );
+      }
+      return result.slice;
+    },
+    token: state.pin && { kind: 'search', pin: state.pin },
+  });
 
   versioned ? setImmutableCache(reply) : setNoStore(reply);
-  const slice = result.slice;
+  // A cursor names this server's own engine value: the next slice is this
+  // server's to answer.
+  const cursorPin = {
+    engine: await documentService.engineValues.of('search'),
+    shape: SHAPES.search,
+  };
   return {
     ...slice,
     // The worker's session cursor never crosses the wire — continuation
-    // is a deterministic next TOKEN (same epoch, advanced position).
+    // is a deterministic next token (same pins, advanced position).
     nextCursor:
       slice.nextCursor === null
         ? null
         : encodeSearchToken({
-            epoch,
+            pin: cursorPin,
+            contentsVersion: manifest.contentsVersion,
+            layoutVersion: manifest.layoutVersion,
             query: state.query,
-            ...(state.startPage !== undefined ? { startPage: state.startPage } : {}),
-            skip: slice.scannedPages,
-            ...(state.budget !== undefined ? { budget: state.budget } : {}),
+            ...(state.from !== undefined ? { from: state.from } : {}),
+            skip: slice.pagesSearched,
+            ...(state.limit !== undefined ? { limit: state.limit } : {}),
           }),
   };
 }
@@ -169,8 +222,9 @@ function rejectQueryParamsOnTokenUrl(query: unknown): void {
 /**
  * Parse the unversioned form's flat query params. Same field vocabulary
  * as the token, except `q` is plain text (the query string already
- * carries arbitrary text safely) and `epoch` is optional — provide it to
- * get the same stale-version rejection the token form has.
+ * carries arbitrary text safely) and the pins (`contentsVersion`,
+ * `layoutVersion`) are optional — provide them to get the same stale-version
+ * rejection the token form has.
  */
 function searchStateFromParams(params: unknown): SearchGetState {
   const p = (params ?? {}) as Record<string, unknown>;
@@ -205,28 +259,32 @@ function searchStateFromParams(params: unknown): SearchGetState {
     throw new EngineError(EngineErrorCode.InvalidArg, 'search param "q" is required');
   }
   // One flat query shape — flags are independent params; semantic
-  // validation (regex dialect, regex+matchDiacritics) happens in the
-  // engine's validateSearchQuery, not here.
+  // validation (regex dialect, regex+matchDiacritics/ignoreWhitespace)
+  // happens in the engine's validateSearchQuery, not here.
   const query: SearchQuery = {
     text: q,
     ...(bool('regex') ? { regex: true } : {}),
     ...(bool('matchCase') ? { matchCase: true } : {}),
     ...(bool('matchDiacritics') ? { matchDiacritics: true } : {}),
     ...(bool('wholeWord') ? { wholeWord: true } : {}),
+    ...(bool('ignoreWhitespace') ? { ignoreWhitespace: true } : {}),
   };
 
-  const maxPages = int('maxPages', 1);
-  const maxMatches = int('maxMatches', 1);
+  const pages = int('limitPages', 1);
+  const matches = int('limitMatches', 1);
   return {
-    ...(str('epoch') !== undefined ? { epoch: str('epoch') } : {}),
+    ...(int('contentsVersion', 1) !== undefined
+      ? { contentsVersion: int('contentsVersion', 1) }
+      : {}),
+    ...(int('layoutVersion', 1) !== undefined ? { layoutVersion: int('layoutVersion', 1) } : {}),
     query,
-    ...(int('startPage', 1) !== undefined ? { startPage: int('startPage', 1) } : {}),
+    ...(int('from', 1) !== undefined ? { from: int('from', 1) } : {}),
     skip: int('skip', 0) ?? 0,
-    ...(maxPages !== undefined || maxMatches !== undefined
+    ...(pages !== undefined || matches !== undefined
       ? {
-          budget: {
-            ...(maxPages !== undefined ? { maxPages } : {}),
-            ...(maxMatches !== undefined ? { maxMatches } : {}),
+          limit: {
+            ...(matches !== undefined ? { matches } : {}),
+            ...(pages !== undefined ? { pages } : {}),
           },
         }
       : {}),

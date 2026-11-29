@@ -21,7 +21,7 @@ import { createValidTestLicenseGate } from '../src/licensing/testing';
 
 /**
  * Step 4 of the auth model: the API token on the doc plane. The hook
- * synthesizes a tenant-mode principal from the DOCUMENT'S OWN tenant,
+ * synthesizes a tenant-mode principal from the document'S own tenant,
  * so every existing guard passes unchanged; mutations flow through the
  * same routes viewers use (audit → SSE → version bumps); encrypted
  * documents unlock per-request via X-Document-Password (base64,
@@ -167,10 +167,10 @@ function highlightDraft(): unknown {
     subtype: 'highlight',
     quadPoints: [
       {
-        p1: { x: 0, y: 0 },
-        p2: { x: 10, y: 0 },
-        p3: { x: 0, y: 10 },
-        p4: { x: 10, y: 10 },
+        upperLeft: { x: 0, y: 0 },
+        upperRight: { x: 10, y: 0 },
+        lowerLeft: { x: 0, y: 10 },
+        lowerRight: { x: 10, y: 10 },
       },
     ],
   };
@@ -199,9 +199,11 @@ describe('API token on the doc plane', () => {
     expect(annotations.status, await annotations.clone().text()).toBe(200);
     expect(annotations.headers.get('cache-control')).toContain('no-store');
     const annotationBody = (await annotations.json()) as {
+      annotations?: unknown[];
       pages?: unknown[];
       auditHead?: number;
     };
+    expect(Array.isArray(annotationBody.annotations)).toBe(true);
     expect(annotationBody.pages).toHaveLength(3);
     expect(annotationBody.auditHead).toEqual(expect.any(Number));
   });
@@ -241,7 +243,7 @@ describe('API token on the doc plane', () => {
 
     // The API token mutates through the same route a viewer would use.
     const create = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/reviews/annotations/pages/1/items`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/reviews/annotations/pages/obj:1/items`,
       {
         method: 'POST',
         headers: apiHeaders({ 'Content-Type': 'application/json' }),
@@ -303,6 +305,43 @@ describe('X-Document-Password (API token only)', () => {
     }
   });
 
+  test('the download, sent without the engine, checks the password as an open does', async () => {
+    const url = `${fx.baseUrl}/v1/docs/${docId}/layers/downloads/download`;
+    const refused = await fetch(url, { headers: apiHeaders() });
+    expect(refused.status).toBe(422);
+    expect(((await refused.json()) as { error?: { code?: string } }).error?.code).toBe(
+      'DocPasswordRequired',
+    );
+
+    const sent = await fetch(url, { headers: apiHeaders(passwordHeader('Test')) });
+    expect(sent.status, await sent.clone().text()).toBe(200);
+    const base = await new FsObjectStore({ root: fx.storageRoot }).get(
+      StorageKeys.basePdf(tenantId, docId),
+    );
+    expect(new Uint8Array(await sent.arrayBuffer())).toEqual(new Uint8Array(base!));
+  });
+
+  test('a download link is made with the password, and downloads without it', async () => {
+    const mint = (headers: Record<string, string>) =>
+      fetch(`${fx.baseUrl}/v1/docs/${docId}/layers/linked/download-link`, {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+    const refused = await mint(apiHeaders());
+    expect(refused.status).toBe(422);
+
+    const made = await mint(apiHeaders(passwordHeader('Test')));
+    expect(made.status, await made.clone().text()).toBe(200);
+    const { url } = (await made.json()) as { url: string };
+    const downloaded = await fetch(url);
+    expect(downloaded.status, await downloaded.clone().text()).toBe(200);
+    const base = await new FsObjectStore({ root: fx.storageRoot }).get(
+      StorageKeys.basePdf(tenantId, docId),
+    );
+    expect(new Uint8Array(await downloaded.arrayBuffer())).toEqual(new Uint8Array(base!));
+  });
+
   test('without the header, an encrypted doc asks for it', async () => {
     const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest`, {
       headers: apiHeaders(),
@@ -318,13 +357,13 @@ describe('X-Document-Password (API token only)', () => {
     const first = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest`, { headers });
     expect(first.status, await first.clone().text()).toBe(200);
 
-    // Regression: the old warm-head path switched back to the JWT-bound
+    // The warm-head path must not switch back to the JWT-bound
     // password-session table, which an API token can never populate.
     const second = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest`, { headers });
     expect(second.status, await second.clone().text()).toBe(200);
 
-    // Layer paths used to assert a JWT session before they reached the
-    // per-request API password.
+    // Layer paths must reach the per-request API password without
+    // asserting a JWT session first.
     const layer = await fetch(`${fx.baseUrl}/v1/docs/${docId}/layers/reviews/manifest`, {
       headers,
     });

@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-viewer",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "The full viewer, delivered: the <embedpdf-viewer> custom element + EmbedPDF.init(). One Preact-compiled artifact of @embedpdf/viewer-chrome with the local wasm engine wired in — the thing the CDN serves and every framework wrapper wraps. Ships DIST only (the preact aliasing happens in THIS package's build), so consumers never compile the chrome.",
+  "description": "A complete PDF viewer for any web page: one element with toolbars, annotations, forms and signatures, with the PDF engine built in.",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",
@@ -12,6 +12,10 @@
       "types": "./dist/doors/local.d.ts",
       "default": "./dist/index.js"
     },
+    "./portable": {
+      "types": "./dist/doors/portable.d.ts",
+      "default": "./dist/portable.js"
+    },
     "./core": {
       "types": "./dist/doors/core.d.ts",
       "default": "./dist/core.js"
@@ -20,6 +24,7 @@
       "types": "./dist/doors/snippet.d.ts",
       "default": "./dist/embedpdf.js"
     },
+    "./strings/en.json": "./dist/strings/en.json",
     "./package.json": "./package.json"
   },
   "files": [
@@ -35,10 +40,38 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
+    "@embedpdf/core-annotation": "workspace:@lofcz/embedpdf-core-annotation@*",
+    "@embedpdf/core-fonts": "workspace:@lofcz/embedpdf-core-fonts@*",
+    "@embedpdf/core-ui": "workspace:@lofcz/embedpdf-core-ui@*",
+    "@embedpdf/default-signature-fonts": "workspace:@lofcz/embedpdf-default-signature-fonts@*",
     "@embedpdf/default-stamps": "workspace:@lofcz/embedpdf-default-stamps@*",
     "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*",
     "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*",
+    "@embedpdf/plugin-actions": "workspace:@lofcz/embedpdf-plugin-actions@*",
+    "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
+    "@embedpdf/plugin-attachment": "workspace:@lofcz/embedpdf-plugin-attachment@*",
+    "@embedpdf/plugin-commands": "workspace:@lofcz/embedpdf-plugin-commands@*",
+    "@embedpdf/plugin-fonts": "workspace:@lofcz/embedpdf-plugin-fonts@*",
+    "@embedpdf/plugin-form": "workspace:@lofcz/embedpdf-plugin-form@*",
+    "@embedpdf/plugin-history": "workspace:@lofcz/embedpdf-plugin-history@*",
+    "@embedpdf/plugin-i18n": "workspace:@lofcz/embedpdf-plugin-i18n@*",
+    "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
+    "@embedpdf/plugin-link": "workspace:@lofcz/embedpdf-plugin-link@*",
+    "@embedpdf/plugin-measurement": "workspace:@lofcz/embedpdf-plugin-measurement@*",
+    "@embedpdf/plugin-metadata": "workspace:@lofcz/embedpdf-plugin-metadata@*",
+    "@embedpdf/plugin-outline": "workspace:@lofcz/embedpdf-plugin-outline@*",
+    "@embedpdf/plugin-page-edit": "workspace:@lofcz/embedpdf-plugin-page-edit@*",
+    "@embedpdf/plugin-redaction": "workspace:@lofcz/embedpdf-plugin-redaction@*",
+    "@embedpdf/plugin-render": "workspace:@lofcz/embedpdf-plugin-render@*",
+    "@embedpdf/plugin-search": "workspace:@lofcz/embedpdf-plugin-search@*",
+    "@embedpdf/plugin-selection": "workspace:@lofcz/embedpdf-plugin-selection@*",
+    "@embedpdf/plugin-shell": "workspace:@lofcz/embedpdf-plugin-shell@*",
+    "@embedpdf/plugin-signature": "workspace:@lofcz/embedpdf-plugin-signature@*",
+    "@embedpdf/plugin-stage": "workspace:@lofcz/embedpdf-plugin-stage@*",
+    "@embedpdf/plugin-stamp": "workspace:@lofcz/embedpdf-plugin-stamp@*",
     "@embedpdf/viewer-chrome": "workspace:@lofcz/embedpdf-viewer-chrome@*",
+    "@embedpdf/web": "workspace:@lofcz/embedpdf-web@*",
     "preact": "^10.25.0"
   },
   "devDependencies": {
@@ -59,6 +92,7 @@
   },
   "sideEffects": [
     "./src/kernel/element.ts",
+    "./src/kernel/components.ts",
     "./src/doors/*.ts",
     "./dist/*.js",
     "./dist/**/*.js"

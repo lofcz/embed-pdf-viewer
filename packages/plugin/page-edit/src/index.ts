@@ -1,7 +1,8 @@
 /**
- * @embedpdf/plugin-page-edit — document-scoped, PON-addressed page edits
- * (rotate/move/delete) over the engine DocumentHandle.
- * Standard layout: types.ts · capability.ts · page-edit.plugin.ts.
+ * @embedpdf/plugin-page-edit — document-scoped page edits (rotate, move,
+ * delete, insert, duplicate, extract) over the engine handle, each one change
+ * of the history, and the page selection.
  */
 export { pageEditPlugin } from './page-edit.plugin';
+export { pageEditState, type PageEditState } from './state';
 export * from './contract';

@@ -1,4 +1,5 @@
 import {
+  ANNOTATION_DEFAULTS,
   type Color,
   type FilledStyleDraftFields,
   type GeometryStyleDraftFields,
@@ -10,7 +11,9 @@ import { readBorderStyle } from '../read/annotationReadPrimitives';
 import { borderStyleFromCode, borderStyleToCode } from '../shapeBorderStyle';
 import {
   clearAnnotColor,
+  clearBorderDashPattern,
   setAnnotColor,
+  setAnnotNoColor,
   setAnnotOpacity,
   setBorderDashPattern,
   setBorderStyle,
@@ -22,14 +25,11 @@ export type BorderDraftFields = Pick<
   'strokeWidth' | 'borderStyle' | 'dashArray'
 >;
 
-/**
- * Defaults applied when a draft omits a styling field. Shared by every
- * geometric family (shape/vertex/line/ink) so circle, square, polygon,
- * polyline, line, and ink all default to a 1pt solid red stroke.
- */
-export const DEFAULT_OPACITY = 1;
-export const DEFAULT_STROKE_WIDTH = 1;
-export const DEFAULT_COLOR: Color = { r: 255, g: 0, b: 0 };
+/** The kinds with a stroke of their own: shapes, lines and ink. */
+type StrokedSubtype = 'square' | 'circle' | 'line' | 'polygon' | 'polyline' | 'ink';
+
+/** The kinds with a `/BS` border: the stroked kinds and a free text's box. */
+type BorderedSubtype = StrokedSubtype | 'free-text';
 
 /**
  * Apply the geometry styling (`/C`, `/CA`, `/BS`, dash) from a draft to a
@@ -43,11 +43,22 @@ export function applyGeometryStyleDraft(
   fn: PdfFunctions,
   mem: PdfRuntimeMemory,
   annotPtr: Ptr,
-  draft: GeometryStyleDraftFields,
+  draft: GeometryStyleDraftFields & { subtype: StrokedSubtype },
 ): void {
-  setAnnotColor(fn, annotPtr, draft.color ?? DEFAULT_COLOR);
-  setAnnotOpacity(fn, annotPtr, draft.opacity ?? DEFAULT_OPACITY);
+  // A field left out takes the kind's default (`annotation/defaults.ts`).
+  const defaults = ANNOTATION_DEFAULTS[draft.subtype];
+  writeStrokeColor(fn, annotPtr, draft.color === undefined ? defaults.color : draft.color);
+  setAnnotOpacity(fn, annotPtr, draft.opacity ?? defaults.opacity);
   applyBorderDraft(fn, mem, annotPtr, draft);
+}
+
+/** `/C` of a stroked kind: the stroke's colour, or `[]` for `null`, no stroke. */
+function writeStrokeColor(fn: PdfFunctions, annotPtr: Ptr, color: Color | null): void {
+  if (color === null) {
+    setAnnotNoColor(fn, annotPtr);
+  } else {
+    setAnnotColor(fn, annotPtr, color);
+  }
 }
 
 /**
@@ -60,15 +71,16 @@ export function applyBorderDraft(
   fn: PdfFunctions,
   mem: PdfRuntimeMemory,
   annotPtr: Ptr,
-  draft: BorderDraftFields,
+  draft: BorderDraftFields & { subtype: BorderedSubtype },
 ): void {
+  const defaults = ANNOTATION_DEFAULTS[draft.subtype];
   setBorderStyle(
     fn,
     annotPtr,
-    borderStyleToCode(draft.borderStyle ?? 'solid'),
-    draft.strokeWidth ?? DEFAULT_STROKE_WIDTH,
+    borderStyleToCode(draft.borderStyle ?? defaults.borderStyle),
+    draft.strokeWidth ?? defaults.strokeWidth,
   );
-  if (draft.dashArray !== undefined && draft.dashArray.length > 0) {
+  if (draft.dashArray != null && draft.dashArray.length > 0) {
     setBorderDashPattern(fn, mem, annotPtr, draft.dashArray);
   }
 }
@@ -86,7 +98,7 @@ export function applyGeometryStylePatch(
   patch: GeometryStyleDraftFields,
 ): void {
   if (patch.color !== undefined) {
-    setAnnotColor(fn, annotPtr, patch.color);
+    writeStrokeColor(fn, annotPtr, patch.color);
   }
   if (patch.opacity !== undefined) {
     setAnnotOpacity(fn, annotPtr, patch.opacity);
@@ -113,7 +125,9 @@ export function applyBorderPatch(
     const width = patch.strokeWidth ?? current.width;
     setBorderStyle(fn, annotPtr, borderStyleToCode(style), width);
   }
-  if (patch.dashArray !== undefined && patch.dashArray.length > 0) {
+  if (patch.dashArray === null || patch.dashArray?.length === 0) {
+    clearBorderDashPattern(fn, annotPtr);
+  } else if (patch.dashArray !== undefined) {
     setBorderDashPattern(fn, mem, annotPtr, patch.dashArray);
   }
 }
@@ -127,7 +141,7 @@ export function applyFilledStyleDraft(
   fn: PdfFunctions,
   mem: PdfRuntimeMemory,
   annotPtr: Ptr,
-  draft: FilledStyleDraftFields,
+  draft: FilledStyleDraftFields & { subtype: Exclude<StrokedSubtype, 'ink'> },
 ): void {
   const interior = draft.interiorColor ?? null;
   if (interior === null) {

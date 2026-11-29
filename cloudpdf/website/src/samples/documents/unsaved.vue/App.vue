@@ -1,0 +1,34 @@
+<script setup lang="ts">
+import { DocumentGate, Viewer } from '@embedpdf/vue/runtime';
+import type { OpenInput } from '@embedpdf/vue/runtime';
+import { Stage, stagePlugin } from '@embedpdf/vue/stage';
+import { RenderLayer, renderPlugin } from '@embedpdf/vue/render';
+import { metadataPlugin } from '@embedpdf/vue/metadata';
+import { cloudEngine } from '@cloudpdf/engine';
+import ChangeLog from './ChangeLog.vue';
+import TitleBar from './TitleBar.vue';
+
+import '../unsaved.css';
+
+const engine = cloudEngine();
+const plugins = [stagePlugin(), renderPlugin(), metadataPlugin()];
+
+const welcome: OpenInput = { kind: 'grant', grant: 'shr_gvpJcG1ULUMon19C0D1wODSY' };
+</script>
+
+<template>
+  <Viewer
+    :engine="engine"
+    :plugins="plugins"
+    :initial-documents="[{ source: welcome, name: 'welcome.pdf' }]"
+  >
+    <DocumentGate>
+      <template #fallback><p class="loading">Opening…</p></template>
+      <TitleBar />
+      <ChangeLog />
+      <Stage class="stage">
+        <template #page><RenderLayer /></template>
+      </Stage>
+    </DocumentGate>
+  </Viewer>
+</template>

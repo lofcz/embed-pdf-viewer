@@ -1,11 +1,25 @@
+import { encodePageKey, type PageRef } from '../identity/PageRef';
+import type { TokenPin } from './cachedReads';
 import type { ModificationLevel } from '../signature/types';
-import { SIGNATURE_POLICY_VERSION } from '../signature/protection';
-import type { AnalysisToken } from './tokens';
+import {
+  PAGE_PRINT_FAMILIES,
+  PAGE_RENDER_FAMILIES,
+  PAGE_THUMBNAIL_FAMILIES,
+  type PagePrintTier,
+  type PageRenderFamily,
+} from './renderFamilies';
+import type {
+  AnalysisToken,
+  AnnotationsExportToken,
+  FontsToken,
+  FormExportToken,
+  OutlineToken,
+} from './tokens';
 /**
  * Single source of truth for cloud HTTP paths. Both @cloudpdf/engine and
  * @cloudpdf/server import these so they cannot drift.
  *
- * **URL layout convention (paths v2)**
+ * **URL layout convention**
  *
  * Each resource type lives at its own distinct path prefix. This
  * lets prefix-matching CDNs (Bunny, Cloud CDN, Azure FD) enforce
@@ -17,28 +31,38 @@ import type { AnalysisToken } from './tokens';
  *   /v1/docs/{id}                                       — doc root
  *   /v1/docs/{id}/manifest@{ver}                        — doc-level read
  *   /v1/docs/{id}/render/pages/{N}/data@{ver}                — render is its own prefix
+ *   /v1/docs/{id}/render/{annotations,fields,all}/pages/{N}/data@{ver} — and each picture family
+ *   /v1/docs/{id}/render/thumbnail/…/pages/{N}/data@{ver}  — and each family's thumbnails
+ *   /v1/docs/{id}/render/{print,print-high}/…/pages/{N}/data@{ver}  — and each print tier of each
  *   /v1/docs/{id}/text/pages/{N}/data@{ver}                  — text is its own prefix
  *   /v1/docs/{id}/geometry/pages/{N}/data@{ver}              — geometry is its own prefix
  *   /v1/docs/{id}/layers/{L}/manifest@{ver}
  *   /v1/docs/{id}/layers/{L}/metadata@{ver}
+ *   /v1/docs/{id}/layers/{L}/metadata/custom@{ver}                — the Info dict's own keys
  *   /v1/docs/{id}/layers/{L}/render/pages/{N}/data@{ver}
  *   /v1/docs/{id}/layers/{L}/text/pages/{N}/data@{ver}
  *   /v1/docs/{id}/layers/{L}/geometry/pages/{N}/data@{ver}
  *   /v1/docs/{id}/layers/{L}/annotations/pages/{N}/items@{ver}    — collection (read)
  *   /v1/docs/{id}/layers/{L}/annotations/pages/{N}/items          — collection (create)
  *   /v1/docs/{id}/layers/{L}/annotations/pages/{N}/items/{key}    — member
- *   /v1/docs/{id}/layers/{L}/annotations/pages/{N}/items/move     — batch reorder
- *   /v1/docs/{id}/layers/{L}/pages/move                           — batch page reorder
- *   /v1/docs/{id}/layers/{L}/pages/rotate                         — batch absolute rotation
- *   /v1/docs/{id}/layers/{L}/pages/delete                         — batch page delete
- *   /v1/docs/{id}/layers/{L}/form                                 — reconciled snapshot (read)
+ *   /v1/docs/{id}/layers/{L}/annotations/pages/{N}/items/reorder  — stacking order
+ *   /v1/docs/{id}/form@{ver}                                      — the form: fields + widget rows (read)
+ *   /v1/docs/{id}/form/pages/{N}/appearances@{ver}                — a page's widget images (read)
+ *   /v1/docs/{id}/layers/{L}/form@{ver}
+ *   /v1/docs/{id}/layers/{L}/form/pages/{N}/appearances@{ver}
+ *   /v1/docs/{id}/layers/{L}/form                                 — the form, current (read)
+ *   /v1/docs/{id}/layers/{L}/form/widgets/{N}/{key}               — a widget's place and look (patch)
+ *   /v1/docs/{id}/layers/{L}/form/widgets/{N}/reorder             — the widgets' stacking order
  *   /v1/docs/{id}/layers/{L}/form/fields                          — field collection (create)
  *   /v1/docs/{id}/layers/{L}/form/fields/{key}                    — field member (read/patch/delete)
  *   /v1/docs/{id}/layers/{L}/form/fields/{key}/value              — value write (fill)
  *   /v1/docs/{id}/layers/{L}/form/fields/{key}/reset              — reset to /DV (fill)
  *   /v1/docs/{id}/layers/{L}/form/fields/{key}/widgets            — adopt a widget (attach)
  *   /v1/docs/{id}/layers/{L}/form/fields/{key}/widgets/detach     — release a widget
- *   /v1/docs/{id}/layers/{L}/form/data                            — FDF/XFDF export (GET) / import (POST)
+ *   /v1/docs/{id}/layers/{L}/form/export@{token}                  — form bundle export (GET)
+ *   /v1/docs/{id}/layers/{L}/form/export                          — form bundle export by body (POST)
+ *   /v1/docs/{id}/layers/{L}/form/import                          — design import (multipart POST)
+ *   /v1/docs/{id}/layers/{L}/form/import-values                   — values import (multipart POST)
  *   /v1/docs/{id}/layers/{L}/form/repair                          — durable reconciliation
  *   /v1/docs/{id}/layers/{L}/download@{ver}
  *
@@ -53,15 +77,22 @@ import {
   encodeAnnotationAppearancesRenderToken,
   encodeAnnotationToken,
   encodeAnnotationsAllToken,
+  encodeAnnotationsExportToken,
+  encodeFormExportToken,
   encodeAttachmentsToken,
   encodeContentToken,
   encodeDocToken,
   encodeDownloadToken,
+  encodeFormToken,
   encodeLayoutToken,
   encodeMetadataToken,
+  encodeOutlineToken,
+  encodeFontsToken,
   encodeRenderToken,
   encodeTokenText,
+  encodeWidgetAppearancesRenderToken,
   type DownloadToken,
+  type LayoutToken,
   type TokenInput,
 } from './tokens';
 
@@ -74,7 +105,7 @@ export const wirePaths = {
    * against the token like every layer route — the grant is
    * layer-scoped in substance: CDN coverage, scopes, and the client's
    * binding all carry the layer). Path-addressed so the affinity tier —
-   * the `X-CloudPDF-Doc` header derivation AND the chart's uri-mode
+   * the `X-CloudPDF-Doc` header derivation and the chart's uri-mode
    * regex — pins the session bootstrap to the document's pod from the
    * very first request. Default-layer callers spell `layers/default/`,
    * same as every other layer route.
@@ -82,9 +113,16 @@ export const wirePaths = {
   access: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/access`,
 
-  /** Deprecated alias (docId in the BODY) — served for one prerelease
+  /** Deprecated alias (docId in the body) — served for one prerelease
    *  cycle so pre-rename clients keep working; remove after. */
   accessLegacy: '/v1/access',
+
+  /**
+   * POST `{ count }`: hand the caller's editing session `count` more object
+   * numbers at once (at most 1,000), for a large paste.
+   */
+  objectNumbers: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/object-numbers`,
 
   /**
    * GET: open the document referenced by the doc-scoped JWT and
@@ -109,8 +147,8 @@ export const wirePaths = {
    * returns 404 — the SDK refetches `/head` to learn the new
    * version, then re-requests the manifest at the new URL.
    */
-  docManifest: (docId: string, docVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/manifest@${encodeDocToken(docVersion)}`,
+  docManifest: (docId: string, docVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/manifest@${encodeDocToken(docVersion, pin)}`,
 
   /**
    * GET: full layer manifest at a specific layer document version.
@@ -118,8 +156,8 @@ export const wirePaths = {
    * once a layer row exists, `layers.doc_version` and `layer_pages`
    * drive the response.
    */
-  layerManifest: (docId: string, layerName: string, docVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/manifest@${encodeDocToken(docVersion)}`,
+  layerManifest: (docId: string, layerName: string, docVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/manifest@${encodeDocToken(docVersion, pin)}`,
 
   /**
    * GET: page-geometry list for the whole layer at a specific
@@ -129,16 +167,16 @@ export const wirePaths = {
    * transparent retry walks `/head` -> `/manifest@docVersion=N` to learn
    * the new `layoutVersion`.
    */
-  layerLayout: (docId: string, layerName: string, layoutVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/layout@${encodeLayoutToken(layoutVersion)}`,
+  layerLayout: (docId: string, layerName: string, token: LayoutToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/layout@${encodeLayoutToken(token)}`,
 
   /**
-   * Immutable BASE page-geometry list (plane-scope model): the shared-URL
+   * Immutable base page-geometry list (plane-scope model): the shared-URL
    * variant a layout-inheriting layer resolves at — every visitor's page
-   * list is ONE CDN object served from the base worker session.
+   * list is one CDN object served from the base worker session.
    */
-  docLayout: (docId: string, layoutVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layout@${encodeLayoutToken(layoutVersion)}`,
+  docLayout: (docId: string, token: LayoutToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layout@${encodeLayoutToken(token)}`,
 
   layerLayoutCurrent: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/layout`,
@@ -151,36 +189,66 @@ export const wirePaths = {
    * transparent retry walks `/head` -> `/manifest@docVersion=N` to learn
    * the new `metadataVersion`.
    */
-  layerMetadata: (docId: string, layerName: string, metadataVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/metadata@${encodeMetadataToken(metadataVersion)}`,
+  layerMetadata: (docId: string, layerName: string, metadataVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/metadata@${encodeMetadataToken(metadataVersion, pin)}`,
 
   layerMetadataCurrent: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/metadata`,
 
-  /** Immutable BASE metadata (plane-scope model): the shared-URL variant a
+  /** Immutable base metadata (plane-scope model): the shared-URL variant a
    *  metadata-inheriting layer resolves at. */
-  docMetadata: (docId: string, metadataVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/metadata@${encodeMetadataToken(metadataVersion)}`,
+  docMetadata: (docId: string, metadataVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/metadata@${encodeMetadataToken(metadataVersion, pin)}`,
+
+  /**
+   * GET: the Info dict's custom keys for the layer at a specific
+   * `metadataVersion` — the same version pointer as `layerMetadata`, since
+   * both halves live in one dict. Content-addressed like it.
+   */
+  layerCustomMetadata: (docId: string, layerName: string, metadataVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/metadata/custom@${encodeMetadataToken(metadataVersion, pin)}`,
+
+  layerCustomMetadataCurrent: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/metadata/custom`,
+
+  /** Immutable base custom keys: the shared-URL twin of `layerCustomMetadata`. */
+  docCustomMetadata: (docId: string, metadataVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/metadata/custom@${encodeMetadataToken(metadataVersion, pin)}`,
+
+  /**
+   * GET: the layer's outline at its `outlineVersion` and `layoutVersion`
+   * (the outline is read in page space). Content-addressed: a stale pin 404s
+   * and the client refreshes its manifest.
+   */
+  layerOutline: (docId: string, layerName: string, token: OutlineToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/outline@${encodeOutlineToken(token)}`,
+
+  layerOutlineCurrent: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/outline`,
+
+  /** Immutable base outline: the shared-URL twin an outline-inheriting layer resolves at. */
+  docOutline: (docId: string, token: OutlineToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/outline@${encodeOutlineToken(token)}`,
 
   /** Immutable catalog-owned actions, independently pinned in the manifest. */
-  layerActions: (docId: string, layerName: string, actionsVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/actions@${encodeActionsToken(actionsVersion)}`,
+  layerActions: (docId: string, layerName: string, actionsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/actions@${encodeActionsToken(actionsVersion, pin)}`,
 
-  /** Immutable BASE catalog actions (plane-scope model): the shared-URL
+  /** Immutable base catalog actions (plane-scope model): the shared-URL
    *  variant an actions-inheriting layer resolves at. */
-  docActions: (docId: string, actionsVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/actions@${encodeActionsToken(actionsVersion)}`,
+  docActions: (docId: string, actionsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/actions@${encodeActionsToken(actionsVersion, pin)}`,
 
   // ---------------------------------------------------------------------
   // Digital signatures. Layer reads pin `docVersion` (a signature is a
   // layer state change like any other edit); version-scoped reads are
-  // content-addressed by the base sha and immutable forever. The RESOURCE
+  // content-addressed by the base sha and immutable forever. The resource
   // comes before the sha so each family keeps its own CDN prefix.
   // ---------------------------------------------------------------------
 
   /** Immutable layer signature snapshot (base signatures + the layer's fields + protection). */
-  layerSignatures: (docId: string, layerName: string, docVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures@${encodeDocToken(docVersion)}`,
+  layerSignatures: (docId: string, layerName: string, docVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures@${encodeDocToken(docVersion, pin)}`,
   layerSignaturesCurrent: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures`,
   /** Immutable: the layer's working copy judged against the base, pinned by `docVersion`. */
@@ -188,6 +256,17 @@ export const wirePaths = {
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures/analysis@${encodeAnalysisToken(token)}`,
   layerSignaturesAnalysisCurrent: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures/analysis`,
+  /** Immutable: the validation data the layer's file holds, pinned by `docVersion`. */
+  layerSignaturesValidationInfo: (
+    docId: string,
+    layerName: string,
+    docVersion: number,
+    pin: TokenPin,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures/validation-info@${encodeDocToken(docVersion, pin)}`,
+  /** GET the current form, or POST (JSON, each entry as base64) to store more. */
+  layerSignaturesValidationInfoCurrent: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures/validation-info`,
   /** POST (multipart envelope): author and seal a signing candidate. */
   layerSignaturesPrepare: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures/prepare`,
@@ -195,34 +274,53 @@ export const wirePaths = {
   layerSignatureComplete: (docId: string, layerName: string, signingId: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures/${encodeURIComponent(signingId)}/complete`,
   /** DELETE: discard a pending signing. */
-  layerSignatureAbort: (docId: string, layerName: string, signingId: string) =>
+  layerSignatureCancel: (docId: string, layerName: string, signingId: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/signatures/${encodeURIComponent(signingId)}`,
 
-  /** The document's base versions, oldest first (grows; never cached). */
-  docVersions: (docId: string) => `/v1/docs/${encodeURIComponent(docId)}/versions`,
-  /** Immutable: the signature snapshot of one base version. */
-  docVersionSignatures: (docId: string, sha256: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/versions/signatures/${sha256}`,
-  /** Immutable: a signed field's DER `/Contents` in one base version (`application/pkcs7-signature`). */
-  docVersionSignatureContents: (docId: string, sha256: string, fieldName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/versions/signatures/${sha256}/${encodeTokenText(fieldName)}/contents`,
-  /** Immutable: the digest of a signed field's `/ByteRange` in one base version. */
-  docVersionSignatureDigest: (
+  /** A layer's versions, oldest first: the upload, then its signatures' (grows; never cached). */
+  layerVersions: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/versions`,
+  /**
+   * The signature snapshot of one of a layer's versions. With `engine`, the server's
+   * `signatures` engine value (`/head`), the answer can be cached.
+   */
+  layerVersionSignatures: (docId: string, layerName: string, sha256: string, engine?: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/versions/signatures/${sha256}` +
+    (engine === undefined ? '' : `?engine=${encodeURIComponent(engine)}`),
+  /** Immutable: a signed field's DER `/Contents` in one of a layer's versions (`application/pkcs7-signature`). */
+  layerVersionSignatureContents: (
     docId: string,
+    layerName: string,
+    sha256: string,
+    fieldName: string,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/versions/signatures/${sha256}/${encodeTokenText(fieldName)}/contents`,
+  /** Immutable: the digest of a signed field's `/ByteRange` in one of a layer's versions. */
+  layerVersionSignatureDigest: (
+    docId: string,
+    layerName: string,
     sha256: string,
     fieldName: string,
     algorithm: 'sha1' | 'sha256' | 'sha384' | 'sha512',
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/versions/signatures/${sha256}/${encodeTokenText(fieldName)}/digest/${algorithm}`,
-  /** Immutable: history between two revisions of one base version. */
-  docVersionAnalysis: (docId: string, sha256: string, query: AnalysisQueryInput) =>
-    `/v1/docs/${encodeURIComponent(docId)}/versions/analysis/${sha256}?${analysisQueryString(query)}`,
-  /** Immutable: the bytes of one base version. */
-  docVersionDownload: (docId: string, sha256: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/versions/download/${sha256}`,
-  /** Immutable: the byte prefix `[0, end)` of revision `index` of one base version. */
-  docVersionRevision: (docId: string, sha256: string, index: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/versions/revisions/${sha256}/${index}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/versions/signatures/${sha256}/${encodeTokenText(fieldName)}/digest/${algorithm}`,
+  /**
+   * History between two revisions of one of a layer's versions. With `engine` in the query,
+   * the server's `analysis` engine value, the answer can be cached.
+   */
+  layerVersionAnalysis: (
+    docId: string,
+    layerName: string,
+    sha256: string,
+    query: AnalysisQueryInput,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/versions/analysis/${sha256}?${analysisQueryString(query)}`,
+  /** Immutable: the bytes of one of a layer's versions. */
+  layerVersionDownload: (docId: string, layerName: string, sha256: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/versions/download/${sha256}`,
+  /** Immutable: the byte prefix `[0, end)` of revision `index` of one of a layer's versions. */
+  layerVersionRevision: (docId: string, layerName: string, sha256: string, index: number) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/versions/revisions/${sha256}/${index}`,
 
   /** POST (multipart envelope): draw a PDF page into an unsigned signature field's widgets. */
   layerFormFieldSignatureAppearance: (docId: string, layerName: string, fieldKey: string) =>
@@ -232,30 +330,64 @@ export const wirePaths = {
   layerMetadataUpdate: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/metadata`,
 
-  /**
-   * Immutable BASE /EmbeddedFiles listing: the shared-URL variant an
-   * attachments-undiverged layer resolves at — every visitor's sidebar list
-   * is ONE CDN object served from the base worker session.
-   */
-  docAttachments: (docId: string, attachmentsVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/attachments@${encodeAttachmentsToken(attachmentsVersion)}`,
+  /** POST: set and remove the Info dict's custom keys for the layer. */
+  layerCustomMetadataUpdate: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/metadata/custom`,
 
-  /** Immutable BASE decoded bytes of one embedded file (twin of
+  /**
+   * GET: the fonts that can be named in the layer (`doc.fonts.list()`), at
+   * its `fontsVersion` and the server's fonts' fingerprint. Content-addressed:
+   * a stale pin, or another server's fonts, 404s and the client refreshes its
+   * manifest.
+   */
+  layerFonts: (docId: string, layerName: string, token: FontsToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/fonts@${encodeFontsToken(token)}`,
+
+  layerFontsCurrent: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/fonts`,
+
+  /** Immutable base font list: the shared-URL twin a layer resolves at while it draws what the base does. */
+  docFonts: (docId: string, token: FontsToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/fonts@${encodeFontsToken(token)}`,
+
+  /** POST: the fonts a write would draw each run in (`doc.fonts.resolve()`), a read with a body. */
+  layerFontsResolve: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/fonts/resolve`,
+
+  /** GET: a program's facts (`doc.fonts.getProgram()`), content-addressed by its display hash. */
+  layerFontProgram: (docId: string, layerName: string, displaySha256: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/font-programs/${encodeURIComponent(displaySha256)}`,
+
+  /**
+   * GET: a program's bytes (`doc.fonts.downloadProgram()`), for a token that
+   * may write text in the document. Private: never cached on a shared CDN.
+   */
+  layerFontProgramFile: (docId: string, layerName: string, displaySha256: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/font-program-files/${encodeURIComponent(displaySha256)}`,
+
+  /**
+   * GET: a served server font's bytes, one URL for every document, so a
+   * browser keeps one copy. Any valid token; private.
+   */
+  fontProgramFile: (displaySha256: string) =>
+    `/v1/font-program-files/${encodeURIComponent(displaySha256)}`,
+
+  /**
+   * Immutable base /EmbeddedFiles listing: the shared-URL variant an
+   * attachments-undiverged layer resolves at — every visitor's sidebar list
+   * is one CDN object served from the base worker session.
+   */
+  docAttachments: (docId: string, attachmentsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/attachments@${encodeAttachmentsToken(attachmentsVersion, pin)}`,
+
+  /** Immutable base decoded bytes of one embedded file (twin of
    *  `layerAttachmentFile` — same capability tier split). */
-  docAttachmentFile: (docId: string, key: string, attachmentsVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/attachment-files/${encodeTokenText(key)}/data@${encodeAttachmentsToken(attachmentsVersion)}`,
+  docAttachmentFile: (docId: string, key: string, attachmentsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/attachment-files/${encodeTokenText(key)}/data@${encodeAttachmentsToken(attachmentsVersion, pin)}`,
 
   /** Immutable /EmbeddedFiles listing, pinned by `attachmentsVersion`. */
-  layerAttachments: (docId: string, layerName: string, attachmentsVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachments@${encodeAttachmentsToken(attachmentsVersion)}`,
-
-  /** POST: create a document-level embedded file (multipart mutation envelope). */
-  layerAttachmentsCollection: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachments`,
-
-  /** DELETE: remove a document-level embedded file by name-tree key. */
-  layerAttachmentItem: (docId: string, layerName: string, key: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachments/${encodeTokenText(key)}`,
+  layerAttachments: (docId: string, layerName: string, attachmentsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachments@${encodeAttachmentsToken(attachmentsVersion, pin)}`,
 
   /**
    * Immutable decoded bytes of one document-level embedded file. Lives
@@ -268,32 +400,35 @@ export const wirePaths = {
     layerName: string,
     key: string,
     attachmentsVersion: number,
+    pin: TokenPin,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachment-files/${encodeTokenText(key)}/data@${encodeAttachmentsToken(attachmentsVersion)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachment-files/${encodeTokenText(key)}/data@${encodeAttachmentsToken(attachmentsVersion, pin)}`,
 
   /** Immutable decoded bytes of a FileAttachment annotation's embedded file. */
   layerAnnotationFile: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    page: PageRef,
     annotKey: string,
     attachmentsVersion: number,
+    pin: TokenPin,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachment-files/pages/${pageObjectNumber}/items/${encodeURIComponent(annotKey)}/data@${encodeAttachmentsToken(attachmentsVersion)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/attachment-files/pages/${encodeURIComponent(encodePageKey(page))}/items/${encodeURIComponent(annotKey)}/data@${encodeAttachmentsToken(attachmentsVersion, pin)}`,
 
   /**
-   * Immutable BASE bytes of a FileAttachment annotation's embedded file
+   * Immutable base bytes of a FileAttachment annotation's embedded file
    * (plane-scope model). Depends on the `annotations` plane (the annotation
-   * exists in this view) AND the `attachments` plane (the pin); the origin
+   * exists in this view) and the `attachments` plane (the pin); the origin
    * guard requires both inherited.
    */
   docAnnotationFile: (
     docId: string,
-    pageObjectNumber: number,
+    page: PageRef,
     annotKey: string,
     attachmentsVersion: number,
+    pin: TokenPin,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/attachment-files/pages/${pageObjectNumber}/items/${encodeURIComponent(annotKey)}/data@${encodeAttachmentsToken(attachmentsVersion)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/attachment-files/pages/${encodeURIComponent(encodePageKey(page))}/items/${encodeURIComponent(annotKey)}/data@${encodeAttachmentsToken(attachmentsVersion, pin)}`,
 
   /**
    * GET: full plain-text extraction for a single page at a specific
@@ -302,98 +437,158 @@ export const wirePaths = {
    * retry walks `/head` → `/manifest@docVersion=N` to learn the new
    * `contentVersion`.
    */
-  docPageText: (docId: string, pageObjectNumber: number, contentVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/text/pages/${pageObjectNumber}/data@${encodeContentToken(contentVersion)}`,
+  docPageText: (docId: string, page: PageRef, contentVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/text/pages/${encodeURIComponent(encodePageKey(page))}/data@${encodeContentToken(contentVersion, pin)}`,
 
   layerPageText: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    page: PageRef,
     contentVersion: number,
+    pin: TokenPin,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/text/pages/${pageObjectNumber}/data@${encodeContentToken(contentVersion)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/text/pages/${encodeURIComponent(encodePageKey(page))}/data@${encodeContentToken(contentVersion, pin)}`,
 
-  layerPageTextCurrent: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/text/pages/${pageObjectNumber}/data`,
+  layerPageTextCurrent: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/text/pages/${encodeURIComponent(encodePageKey(page))}/data`,
 
-  docPageGeometry: (docId: string, pageObjectNumber: number, contentVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/geometry/pages/${pageObjectNumber}/data@${encodeContentToken(contentVersion)}`,
+  docPageGeometry: (docId: string, page: PageRef, contentVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/geometry/pages/${encodeURIComponent(encodePageKey(page))}/data@${encodeContentToken(contentVersion, pin)}`,
 
-  docPageGeometryCurrent: (docId: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/geometry/pages/${pageObjectNumber}/data`,
-
-  docPageRender: (docId: string, pageObjectNumber: number, token: TokenInput) =>
-    `/v1/docs/${encodeURIComponent(docId)}/render/pages/${pageObjectNumber}/data@${encodeRenderToken(token)}`,
-
-  docPageRenderCurrent: (docId: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/render/pages/${pageObjectNumber}/data`,
+  docPageGeometryCurrent: (docId: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/geometry/pages/${encodeURIComponent(encodePageKey(page))}/data`,
 
   /**
-   * Immutable BASE annotated render (plane-scope model). Its OWN path family,
-   * not a token flag under `/render/pages/`: an annotated render depends on
-   * `content + annotations`, an annotation-free one on `content` alone, and
-   * edge grants are prefix-scoped — the prefix law says a path's prefix must
-   * identify its full plane-dependency set. Annotatedness is therefore
-   * PATH-ONLY (the token/path law): the wire token has no
-   * `includeAnnotations` key at all; the annotated family's token carries
-   * `annotationVersion`, the free family's cannot.
+   * A page picture of one family (`PAGE_RENDER_FAMILIES`). The family is a
+   * path of its own, never a token field: each depends on its own planes and
+   * needs its own rights, and an edge grant sees only prefixes. Its token
+   * carries the family's pins.
    */
-  docPageRenderAnnotated: (docId: string, pageObjectNumber: number, token: TokenInput) =>
-    `/v1/docs/${encodeURIComponent(docId)}/render/annotated/pages/${pageObjectNumber}/data@${encodeRenderToken(token)}`,
+  docPageRender: (docId: string, family: PageRenderFamily, page: PageRef, token: TokenInput) =>
+    `/v1/docs/${encodeURIComponent(docId)}/${PAGE_RENDER_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data@${encodeRenderToken(token)}`,
+
+  docPageRenderCurrent: (docId: string, family: PageRenderFamily, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/${PAGE_RENDER_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data`,
+
+  /**
+   * A print picture (`PAGE_PRINT_FAMILIES`): a family printed at a tier. The
+   * tier is a right, so it is in the path like the family; the token carries
+   * the family's pins and the image format, nothing that sizes the picture.
+   */
+  docPagePrint: (
+    docId: string,
+    tier: PagePrintTier,
+    family: PageRenderFamily,
+    page: PageRef,
+    token: TokenInput,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/${PAGE_PRINT_FAMILIES[tier][family].path}/${encodeURIComponent(encodePageKey(page))}/data@${encodeRenderToken(token)}`,
+
+  docPagePrintCurrent: (
+    docId: string,
+    tier: PagePrintTier,
+    family: PageRenderFamily,
+    page: PageRef,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/${PAGE_PRINT_FAMILIES[tier][family].path}/${encodeURIComponent(encodePageKey(page))}/data`,
+
+  /**
+   * A thumbnail (`PAGE_THUMBNAIL_FAMILIES`): a family as a small picture of
+   * the whole page. A thumbnail is its own right, so it is in the path like the
+   * family; the token carries the family's pins and the image format, nothing
+   * that sizes the picture.
+   */
+  docPageThumbnail: (docId: string, family: PageRenderFamily, page: PageRef, token: TokenInput) =>
+    `/v1/docs/${encodeURIComponent(docId)}/${PAGE_THUMBNAIL_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data@${encodeRenderToken(token)}`,
+
+  docPageThumbnailCurrent: (docId: string, family: PageRenderFamily, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/${PAGE_THUMBNAIL_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data`,
 
   layerPageGeometry: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    page: PageRef,
     contentVersion: number,
+    pin: TokenPin,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/geometry/pages/${pageObjectNumber}/data@${encodeContentToken(contentVersion)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/geometry/pages/${encodeURIComponent(encodePageKey(page))}/data@${encodeContentToken(contentVersion, pin)}`,
 
-  layerPageGeometryCurrent: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/geometry/pages/${pageObjectNumber}/data`,
+  layerPageGeometryCurrent: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/geometry/pages/${encodeURIComponent(encodePageKey(page))}/data`,
 
   layerPageRender: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    family: PageRenderFamily,
+    page: PageRef,
     token: TokenInput,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/render/pages/${pageObjectNumber}/data@${encodeRenderToken(token)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/${PAGE_RENDER_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data@${encodeRenderToken(token)}`,
 
-  layerPageRenderCurrent: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/render/pages/${pageObjectNumber}/data`,
-
-  /** Layer twin of `docPageRenderAnnotated` — the grammar is uniform:
-   *  annotatedness is path-only at BOTH tiers. */
-  layerPageRenderAnnotated: (
+  layerPageRenderCurrent: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    family: PageRenderFamily,
+    page: PageRef,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/${PAGE_RENDER_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data`,
+
+  /** Layer twin of `docPageThumbnail`. */
+  layerPageThumbnail: (
+    docId: string,
+    layerName: string,
+    family: PageRenderFamily,
+    page: PageRef,
     token: TokenInput,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/render/annotated/pages/${pageObjectNumber}/data@${encodeRenderToken(token)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/${PAGE_THUMBNAIL_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data@${encodeRenderToken(token)}`,
 
-  layerPageRenderAnnotatedCurrent: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/render/annotated/pages/${pageObjectNumber}/data`,
+  layerPageThumbnailCurrent: (
+    docId: string,
+    layerName: string,
+    family: PageRenderFamily,
+    page: PageRef,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/${PAGE_THUMBNAIL_FAMILIES[family].path}/${encodeURIComponent(encodePageKey(page))}/data`,
+
+  /** Layer twin of `docPagePrint`. */
+  layerPagePrint: (
+    docId: string,
+    layerName: string,
+    tier: PagePrintTier,
+    family: PageRenderFamily,
+    page: PageRef,
+    token: TokenInput,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/${PAGE_PRINT_FAMILIES[tier][family].path}/${encodeURIComponent(encodePageKey(page))}/data@${encodeRenderToken(token)}`,
+
+  layerPagePrintCurrent: (
+    docId: string,
+    layerName: string,
+    tier: PagePrintTier,
+    family: PageRenderFamily,
+    page: PageRef,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/${PAGE_PRINT_FAMILIES[tier][family].path}/${encodeURIComponent(encodePageKey(page))}/data`,
 
   /**
-   * Immutable BASE annotation list for a single page (plane-scope model):
+   * Immutable base annotation list for a single page (plane-scope model):
    * the shared-URL variant an annotations-inheriting layer resolves at — a
-   * base's own annotations (weak-identity ones included) are simply visible
-   * through every pristine layer, so 1,000 visitors' sidebars are ONE CDN
+   * base's own annotations (inline ones included) are simply visible
+   * through every pristine layer, so 1,000 visitors' sidebars are one CDN
    * object served from the base worker session.
    */
-  docPageAnnotations: (docId: string, pageObjectNumber: number, annotationVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/annotations/pages/${pageObjectNumber}/items@${encodeAnnotationToken(annotationVersion)}`,
+  docPageAnnotations: (docId: string, page: PageRef, annotationVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items@${encodeAnnotationToken(annotationVersion, pin)}`,
 
-  /** Immutable BASE whole-document annotation listing (bulk hydration). */
-  docAnnotationsAll: (docId: string, annotationsVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/annotations/items@${encodeAnnotationsAllToken(annotationsVersion)}`,
+  /** Immutable base whole-document annotation listing (bulk hydration). */
+  docAnnotationsAll: (docId: string, annotationsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/annotations/items@${encodeAnnotationsAllToken(annotationsVersion, pin)}`,
 
-  /** Immutable BASE appearance batch (twin of
+  /** Immutable base appearance batch (twin of
    *  `layerPageAnnotationAppearances` — same `annotations` plane gate). */
-  docPageAnnotationAppearances: (docId: string, pageObjectNumber: number, token: TokenInput) =>
-    `/v1/docs/${encodeURIComponent(docId)}/annotations/pages/${pageObjectNumber}/appearances@${encodeAnnotationAppearancesRenderToken(token)}`,
+  docPageAnnotationAppearances: (docId: string, page: PageRef, token: TokenInput) =>
+    `/v1/docs/${encodeURIComponent(docId)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/appearances@${encodeAnnotationAppearancesRenderToken(token)}`,
 
   /**
    * GET: full annotation list for a single page at a specific
@@ -404,17 +599,47 @@ export const wirePaths = {
   layerPageAnnotations: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    page: PageRef,
     annotationVersion: number,
+    pin: TokenPin,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/items@${encodeAnnotationToken(annotationVersion)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items@${encodeAnnotationToken(annotationVersion, pin)}`,
 
-  /** Immutable LAYER whole-document annotation listing (bulk hydration). */
-  layerAnnotationsAll: (docId: string, layerName: string, annotationsVersion: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/items@${encodeAnnotationsAllToken(annotationsVersion)}`,
+  /** Immutable base annotation export: a bundle as multipart, needing
+   *  `doc.annotate.read` and `doc.download`. */
+  docAnnotationsExport: (docId: string, token: AnnotationsExportToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/annotations/export@${encodeAnnotationsExportToken(token)}`,
 
-  layerPageAnnotationsCurrent: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/items`,
+  /** Immutable layer annotation export (twin of `docAnnotationsExport`). */
+  layerAnnotationsExport: (docId: string, layerName: string, token: AnnotationsExportToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/export@${encodeAnnotationsExportToken(token)}`,
+
+  /**
+   * A layer annotation export whose selection a URL can't carry (position
+   * refs, long ref lists): a POST of the pins and the selection, not cached.
+   */
+  layerAnnotationsExportRequest: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/export`,
+
+  /** A layer's changes: user actions, each its ops in one transaction, or an undo (`doc.apply`). */
+  layerChanges: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/changes`,
+
+  /** A bundle's annotations, created in the layer as one change (`doc.annotations.import`). */
+  layerAnnotationsImport: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/import`,
+
+  /** Immutable layer whole-document annotation listing (bulk hydration). */
+  layerAnnotationsAll: (
+    docId: string,
+    layerName: string,
+    annotationsVersion: number,
+    pin: TokenPin,
+  ) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/items@${encodeAnnotationsAllToken(annotationsVersion, pin)}`,
+
+  layerPageAnnotationsCurrent: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items`,
 
   /**
    * GET: batch-rendered annotation appearance bitmaps for a single page as a
@@ -426,50 +651,93 @@ export const wirePaths = {
    * Content-addressed via the appearance render token (`annotationVersion`
    * plus render options like scale/format); CDN may cache forever. Appearance
    * pixels depend only on the annotation `/AP` stream, so `contentVersion` is
-   * deliberately NOT part of the key.
+   * deliberately not part of the key.
    */
   layerPageAnnotationAppearances: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    page: PageRef,
     token: TokenInput,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/appearances@${encodeAnnotationAppearancesRenderToken(token)}`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/appearances@${encodeAnnotationAppearancesRenderToken(token)}`,
 
-  layerPageAnnotationAppearancesCurrent: (
+  layerPageAnnotationAppearancesCurrent: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/appearances`,
+
+  layerPageAnnotationsCreate: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items`,
+
+  layerAnnotationByKey: (docId: string, layerName: string, page: PageRef, key: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items/${encodeURIComponent(key)}`,
+
+  /** GET: an annotation's `appearance` resource, its drawing as a one-page
+   *  PDF — a derived read (application/pdf, no-store), gated like pages/extract. */
+  layerAnnotationAppearanceResource: (
     docId: string,
     layerName: string,
-    pageObjectNumber: number,
+    page: PageRef,
+    key: string,
   ) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/appearances`,
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items/${encodeURIComponent(key)}/resources/appearance`,
 
-  layerPageAnnotationsCreate: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/items`,
-
-  layerAnnotationByKey: (docId: string, layerName: string, pageObjectNumber: number, key: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/items/${encodeURIComponent(key)}`,
-
-  layerPageAnnotationsMove: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/items/move`,
+  layerPageAnnotationsReorder: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items/reorder`,
   /** POST: flatten a chosen set of the page's annotations into its content
    *  (a content + annotation mutation of that page). */
-  layerPageAnnotationsFlatten: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/items/flatten`,
+  layerPageAnnotationsFlatten: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items/flatten`,
   /** POST: the chosen annotations' appearances as one single-page PDF — a
    *  derived read (application/pdf, no-store), gated like pages/extract. */
-  layerPageAnnotationsAppearance: (docId: string, layerName: string, pageObjectNumber: number) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${pageObjectNumber}/items/appearance`,
+  layerPageAnnotationsAppearance: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/annotations/pages/${encodeURIComponent(encodePageKey(page))}/items/appearance`,
 
   /**
-   * GET: the reconciled form snapshot (field tree + widget joins) for the
-   * layer's CURRENT state. Forms are document-scoped (one AcroForm per
-   * document), so there is no per-page collection and — unlike annotations —
-   * no content-addressed `@version` variant: the snapshot is always served
-   * `no-store`. Mutation results carry the per-page `cacheDelta` that keeps
-   * annotation/render caches coherent when widget appearances change.
+   * Immutable base form: the fields, every widget row, the calculation
+   * order (`doc.forms.list()`), at the document's `formsVersion`. Needs
+   * `doc.forms.read`, under its own prefix, so the CDN signs it apart from
+   * the annotations.
    */
-  layerForm: (docId: string, layerName: string) =>
+  docForm: (docId: string, formsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/form@${encodeFormToken(formsVersion, pin)}`,
+
+  /** Immutable layer form (twin of `docForm`). */
+  layerForm: (docId: string, layerName: string, formsVersion: number, pin: TokenPin) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form@${encodeFormToken(formsVersion, pin)}`,
+
+  /** GET: the layer's form as it is now — for API callers, served `no-store`. */
+  layerFormCurrent: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form`,
+
+  /**
+   * Immutable base batch of a page's widget images, every mode and state, as
+   * `multipart/form-data` (`page.forms.renderAppearances()`), keyed by the
+   * page's `widgetVersion`.
+   */
+  docPageFormAppearances: (docId: string, page: PageRef, token: TokenInput) =>
+    `/v1/docs/${encodeURIComponent(docId)}/form/pages/${encodeURIComponent(encodePageKey(page))}/appearances@${encodeWidgetAppearancesRenderToken(token)}`,
+
+  /** Immutable layer twin of `docPageFormAppearances`. */
+  layerPageFormAppearances: (docId: string, layerName: string, page: PageRef, token: TokenInput) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/pages/${encodeURIComponent(encodePageKey(page))}/appearances@${encodeWidgetAppearancesRenderToken(token)}`,
+
+  layerPageFormAppearancesCurrent: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/pages/${encodeURIComponent(encodePageKey(page))}/appearances`,
+
+  /**
+   * PATCH: a widget's place and look (`doc.forms.updateWidget`). `key` is
+   * the widget's annotation key. Not under `form/pages/`, which the CDN
+   * signs for reads.
+   */
+  /** POST: the form's calculation order (`doc.forms.reorderCalculations`). */
+  layerFormCalculationsReorder: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/calculations/reorder`,
+
+  /** POST: the stacking order of a page's widgets (`doc.forms.reorderWidgets`). */
+  layerFormWidgetsReorder: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/widgets/${encodeURIComponent(encodePageKey(page))}/reorder`,
+
+  layerFormWidget: (docId: string, layerName: string, page: PageRef, key: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/widgets/${encodeURIComponent(encodePageKey(page))}/${encodeURIComponent(key)}`,
 
   /** POST: create a field (optionally with styled widget placements). */
   layerFormFields: (docId: string, layerName: string) =>
@@ -487,11 +755,11 @@ export const wirePaths = {
   layerFormFieldValue: (docId: string, layerName: string, fieldKey: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/fields/${encodeURIComponent(fieldKey)}/value`,
 
-  /** POST: reset the field to /DV (or clear). Empty body. */
-  layerFormFieldReset: (docId: string, layerName: string, fieldKey: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/fields/${encodeURIComponent(fieldKey)}/reset`,
+  /** POST: reset fields to /DV (or clear): `{ refs? }`, the whole form without `refs`. */
+  layerFormReset: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/reset`,
 
-  /** POST: adopt an inert widget annotation (`{ widget, onState? }`). */
+  /** POST: add a widget to the field, the body its placement (`WidgetPlacement`). */
   layerFormFieldWidgets: (docId: string, layerName: string, fieldKey: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/fields/${encodeURIComponent(fieldKey)}/widgets`,
 
@@ -504,24 +772,33 @@ export const wirePaths = {
   layerFormFieldWidgetsDetach: (docId: string, layerName: string, fieldKey: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/fields/${encodeURIComponent(fieldKey)}/widgets/detach`,
 
-  /**
-   * GET: serialized form data (`?format=fdf|xfdf`, default `xfdf`).
-   * POST: import an FDF/XFDF payload (raw bytes body; format sniffed
-   * server-side unless `?format=` pins it).
-   */
-  layerFormData: (docId: string, layerName: string, format?: 'fdf' | 'xfdf') =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/data${format ? `?format=${format}` : ''}`,
+  /** Immutable base form export: a bundle as multipart, needing `doc.forms.read` and `doc.download`. */
+  docFormExport: (docId: string, token: FormExportToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/form/export@${encodeFormExportToken(token)}`,
+
+  /** Immutable layer form export (twin of `docFormExport`). */
+  layerFormExport: (docId: string, layerName: string, token: FormExportToken) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/export@${encodeFormExportToken(token)}`,
+
+  /** A layer form export whose selection a URL can't carry: a POST of the pins and the selection, not cached. */
+  layerFormExportRequest: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/export`,
+
+  /** A bundle's design, created in the layer as one change (`doc.forms.import`). */
+  layerFormImport: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/import`,
+
+  /** A bundle's values, written in the layer as one change (`doc.forms.importValues`). */
+  layerFormImportValues: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/import-values`,
 
   /** POST: durable reconciliation (`{ bakeAppearances? }`). */
   layerFormRepair: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/repair`,
 
-  layerFormEffects: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/form/effects`,
-
   /**
    * GET: one budgeted search slice, versioned form. The token
-   * (`encodeSearchToken`) IS the cache key: content epoch + query +
+   * (`encodeSearchToken`) is the cache key: content epoch + query +
    * position. Immutable; CDN may cache forever. Mode is the path — rects
    * and full are separate resources so permission tiers never share
    * cache entries (`'rects'` needs `doc.text.search`; `'full'` also
@@ -535,7 +812,7 @@ export const wirePaths = {
 
   /**
    * GET: unversioned form — same fields as flat query params (`q` as
-   * plain text), served from the CURRENT content, always `no-store`.
+   * plain text), served from the current content, always `no-store`.
    * The debug/simple-client variant; the SDK uses the versioned form.
    */
   layerSearchRectsCurrent: (docId: string, layerName: string) =>
@@ -544,15 +821,12 @@ export const wirePaths = {
   layerSearchFullCurrent: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/search/full/data`,
 
-  layerPagesMove: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/move`,
+  layerPageViewports: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/${encodeURIComponent(encodePageKey(page))}/viewports`,
+  layerPageScale: (docId: string, layerName: string, page: PageRef) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/${encodeURIComponent(encodePageKey(page))}/scale`,
 
-  layerPagesRotate: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/rotate`,
-
-  layerPagesDelete: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/delete`,
-  /** POST: register/rename a `/Names /Pages` entry — a page-STRUCTURE
+  /** POST: register/rename a `/Names /Pages` entry — a page-structure
    *  mutation (docVersion + layoutVersion advance; reads ride `/layout`). */
   layerPagesNames: (docId: string, layerName: string) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/names`,
@@ -564,19 +838,8 @@ export const wirePaths = {
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/flatten`,
 
   /**
-   * POST (multipart mutation envelope): copy every page of the `source`
-   * resource part (a standalone PDF) in at the body's `destIndex`.
-   */
-  layerPagesInsert: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/insert`,
-
-  /** POST (plain JSON): create blank pages — pages.insert minus the bytes. */
-  layerPagesInsertBlank: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/pages/insert-blank`,
-
-  /**
    * POST (plain JSON → `application/pdf` bytes): export the listed pages,
-   * in caller order, as a standalone PDF. A READ over the current layer
+   * in caller order, as a standalone PDF. A read over the current layer
    * state (gated like /download), so it is a POST only for its body —
    * nothing mutates and no event is published.
    */
@@ -595,22 +858,9 @@ export const wirePaths = {
   layerDownloadVersioned: (docId: string, layerName: string, token: DownloadToken) =>
     `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/download@${encodeDownloadToken(token)}`,
 
-  /**
-   * Weak-annotation-sessions: pluralized in v2 so the collection
-   * lives at `/weak-annotation-sessions` and members at
-   * `/weak-annotation-sessions/{sessionId}` — REST-conventional.
-   */
-  layerWeakAnnotationSession: (docId: string, layerName: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/weak-annotation-sessions`,
-
-  layerWeakAnnotationSessionHeartbeat: (docId: string, layerName: string, sessionId: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/weak-annotation-sessions/${encodeURIComponent(sessionId)}/heartbeat`,
-
-  layerWeakAnnotationSessionPages: (docId: string, layerName: string, sessionId: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/weak-annotation-sessions/${encodeURIComponent(sessionId)}/pages`,
-
-  layerWeakAnnotationSessionRelease: (docId: string, layerName: string, sessionId: string) =>
-    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/weak-annotation-sessions/${encodeURIComponent(sessionId)}`,
+  /** POST: a short-lived URL that downloads the layer's current PDF without an Authorization header. */
+  layerDownloadLink: (docId: string, layerName: string) =>
+    `/v1/docs/${encodeURIComponent(docId)}/layers/${encodeURIComponent(layerName)}/download-link`,
 
   /**
    * POST: pre-warm the doc cache + worker open before any user
@@ -620,7 +870,7 @@ export const wirePaths = {
 } as const;
 
 /**
- * Fastify-style templates for the PLAIN (unversioned) doc-plane routes —
+ * Fastify-style templates for the plain (unversioned) doc-plane routes —
  * the backend-callable subset that the `@cloudpdf/contract` contract
  * documents. The immutable `@{version}` variants above remain viewer
  * protocol and are deliberately absent. These templates are the single
@@ -635,6 +885,8 @@ export interface AnalysisQueryInput {
   until?: number;
   exploratoryLevel?: ModificationLevel;
   detail?: 'summary' | 'full';
+  /** The server's `analysis` engine value (`/head`): with it the answer can be cached. */
+  engine?: string;
 }
 
 export function analysisQueryString(query: AnalysisQueryInput): string {
@@ -645,52 +897,73 @@ export function analysisQueryString(query: AnalysisQueryInput): string {
   if (query.until !== undefined) params.set('until', String(query.until));
   if (query.exploratoryLevel !== undefined) params.set('level', query.exploratoryLevel);
   if (query.detail !== undefined) params.set('detail', query.detail);
-  // The judging policy version: a cache key on the immutable version URL, so
-  // a policy bump never serves a verdict judged the old way.
-  params.set('policy', String(SIGNATURE_POLICY_VERSION));
+  // What the server computes the answer with, as a token names it: a version never changes,
+  // but the rules that judge it can.
+  if (query.engine !== undefined) params.set('engine', query.engine);
   return params.toString();
 }
 
 export const wireTemplates = {
   docHead: '/v1/docs/:docId/head',
   layerManifest: '/v1/docs/:docId/layers/:layerName/manifest',
+  layerChanges: '/v1/docs/:docId/layers/:layerName/changes',
   layerMetadata: '/v1/docs/:docId/layers/:layerName/metadata',
-  layerRenderPage: '/v1/docs/:docId/layers/:layerName/render/pages/:pon/data',
-  layerTextPage: '/v1/docs/:docId/layers/:layerName/text/pages/:pon/data',
+  layerCustomMetadata: '/v1/docs/:docId/layers/:layerName/metadata/custom',
+  layerOutline: '/v1/docs/:docId/layers/:layerName/outline',
+  layerFonts: '/v1/docs/:docId/layers/:layerName/fonts',
+  layerFontsResolve: '/v1/docs/:docId/layers/:layerName/fonts/resolve',
+  layerFontProgram: '/v1/docs/:docId/layers/:layerName/font-programs/:displaySha256',
+  layerFontProgramFile: '/v1/docs/:docId/layers/:layerName/font-program-files/:displaySha256',
+  layerAttachments: '/v1/docs/:docId/layers/:layerName/attachments',
+  layerAttachmentFile: '/v1/docs/:docId/layers/:layerName/attachment-files/:fileKey/data',
+  layerRenderPage: '/v1/docs/:docId/layers/:layerName/render/pages/:pageKey/data',
+  layerTextPage: '/v1/docs/:docId/layers/:layerName/text/pages/:pageKey/data',
   layerAnnotationItemsAll: '/v1/docs/:docId/layers/:layerName/annotations/items',
-  layerAnnotationItems: '/v1/docs/:docId/layers/:layerName/annotations/pages/:pon/items',
-  layerAnnotationItem: '/v1/docs/:docId/layers/:layerName/annotations/pages/:pon/items/:annotKey',
+  layerAnnotationItems: '/v1/docs/:docId/layers/:layerName/annotations/pages/:pageKey/items',
+  layerAnnotationItem:
+    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pageKey/items/:annotationKey',
+  layerAnnotationItemsReorder:
+    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pageKey/items/reorder',
   layerAnnotationItemsFlatten:
-    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pon/items/flatten',
+    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pageKey/items/flatten',
   layerAnnotationItemsAppearance:
-    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pon/items/appearance',
+    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pageKey/items/appearance',
+  layerAnnotationItemAppearanceResource:
+    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pageKey/items/:annotationKey/resources/appearance',
+  layerAnnotationItemFileResource:
+    '/v1/docs/:docId/layers/:layerName/annotations/pages/:pageKey/items/:annotationKey/resources/file',
   layerForm: '/v1/docs/:docId/layers/:layerName/form',
+  layerFormWidget: '/v1/docs/:docId/layers/:layerName/form/widgets/:pageKey/:annotationKey',
+  layerFormWidgetsReorder: '/v1/docs/:docId/layers/:layerName/form/widgets/:pageKey/reorder',
+  layerFormCalculationsReorder: '/v1/docs/:docId/layers/:layerName/form/calculations/reorder',
   layerFormFieldValue: '/v1/docs/:docId/layers/:layerName/form/fields/:fieldKey/value',
-  layerFormFieldReset: '/v1/docs/:docId/layers/:layerName/form/fields/:fieldKey/reset',
+  layerFormReset: '/v1/docs/:docId/layers/:layerName/form/reset',
   layerFormFieldSignatureAppearance:
     '/v1/docs/:docId/layers/:layerName/form/fields/:fieldKey/signature-appearance',
-  layerFormData: '/v1/docs/:docId/layers/:layerName/form/data',
-  layerPagesMove: '/v1/docs/:docId/layers/:layerName/pages/move',
-  layerPagesRotate: '/v1/docs/:docId/layers/:layerName/pages/rotate',
-  layerPagesDelete: '/v1/docs/:docId/layers/:layerName/pages/delete',
+  layerFormImport: '/v1/docs/:docId/layers/:layerName/form/import',
+  layerFormImportValues: '/v1/docs/:docId/layers/:layerName/form/import-values',
+  layerPageViewports: '/v1/docs/:docId/layers/:layerName/pages/:pageKey/viewports',
+  layerPageScale: '/v1/docs/:docId/layers/:layerName/pages/:pageKey/scale',
   layerPagesNames: '/v1/docs/:docId/layers/:layerName/pages/names',
   layerPagesNamesDelete: '/v1/docs/:docId/layers/:layerName/pages/names/delete',
   layerPagesFlatten: '/v1/docs/:docId/layers/:layerName/pages/flatten',
-  layerPagesInsert: '/v1/docs/:docId/layers/:layerName/pages/insert',
-  layerPagesInsertBlank: '/v1/docs/:docId/layers/:layerName/pages/insert-blank',
   layerPagesExtract: '/v1/docs/:docId/layers/:layerName/pages/extract',
   layerRedactionsApply: '/v1/docs/:docId/layers/:layerName/redactions/apply',
   layerDownload: '/v1/docs/:docId/layers/:layerName/download',
+  layerDownloadLink: '/v1/docs/:docId/layers/:layerName/download-link',
   layerSignatures: '/v1/docs/:docId/layers/:layerName/signatures',
   layerSignaturesAnalysis: '/v1/docs/:docId/layers/:layerName/signatures/analysis',
+  layerSignaturesValidationInfo: '/v1/docs/:docId/layers/:layerName/signatures/validation-info',
   layerSignaturesPrepare: '/v1/docs/:docId/layers/:layerName/signatures/prepare',
   layerSignatureComplete: '/v1/docs/:docId/layers/:layerName/signatures/:signingId/complete',
-  layerSignatureAbort: '/v1/docs/:docId/layers/:layerName/signatures/:signingId',
-  docVersions: '/v1/docs/:docId/versions',
-  docVersionSignatures: '/v1/docs/:docId/versions/signatures/:sha',
-  docVersionSignatureContents: '/v1/docs/:docId/versions/signatures/:sha/:fieldKey/contents',
-  docVersionSignatureDigest: '/v1/docs/:docId/versions/signatures/:sha/:fieldKey/digest/:algorithm',
-  docVersionAnalysis: '/v1/docs/:docId/versions/analysis/:sha',
-  docVersionDownload: '/v1/docs/:docId/versions/download/:sha',
-  docVersionRevision: '/v1/docs/:docId/versions/revisions/:sha/:index',
+  layerSignatureCancel: '/v1/docs/:docId/layers/:layerName/signatures/:signingId',
+  layerVersions: '/v1/docs/:docId/layers/:layerName/versions',
+  layerVersionSignatures: '/v1/docs/:docId/layers/:layerName/versions/signatures/:sha256',
+  layerVersionSignatureContents:
+    '/v1/docs/:docId/layers/:layerName/versions/signatures/:sha256/:fieldKey/contents',
+  layerVersionSignatureDigest:
+    '/v1/docs/:docId/layers/:layerName/versions/signatures/:sha256/:fieldKey/digest/:algorithm',
+  layerVersionAnalysis: '/v1/docs/:docId/layers/:layerName/versions/analysis/:sha256',
+  layerVersionDownload: '/v1/docs/:docId/layers/:layerName/versions/download/:sha256',
+  layerVersionRevision: '/v1/docs/:docId/layers/:layerName/versions/revisions/:sha256/:index',
 } as const;

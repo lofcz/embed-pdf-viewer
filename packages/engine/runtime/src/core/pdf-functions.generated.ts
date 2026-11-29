@@ -1,15 +1,17 @@
-/* AUTO-GENERATED - DO NOT EDIT BY HAND. */
+/* Auto-generated - do not edit by hand. */
 import type { Ptr } from './pdf-runtime-module';
 
 export interface PdfFunctions {
   EPDF_CheckPasswordPermissions: (arg0: Ptr, arg1: string, arg2: Ptr, arg3: Ptr, arg4: Ptr, arg5: Ptr) => boolean;
+  EPDF_DigestBuffer: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: Ptr) => boolean;
   EPDF_FreeBuffer: (arg0: Ptr) => void;
+  EPDF_GetDecodedImageBytes: () => number;
   EPDF_GetMetaKeyCount: (arg0: Ptr, arg1: boolean) => number;
   EPDF_GetMetaKeyName: (arg0: Ptr, arg1: number, arg2: boolean, arg3: Ptr, arg4: number) => number;
   EPDF_GetMetaTrapped: (arg0: Ptr) => number;
   EPDF_GetPageBoxByIndex: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr) => boolean;
-  EPDF_GetPageRotationByIndex: (arg0: Ptr, arg1: number) => number;
-  EPDF_GetPageSizeByIndexNormalized: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDF_GetPageRotateByIndex: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDF_GetPageTabOrderByIndex: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
   EPDF_GetPageUserUnitByIndex: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDF_HasMetaText: (arg0: Ptr, arg1: string) => boolean;
   EPDF_InitThread: () => void;
@@ -22,13 +24,16 @@ export interface PdfFunctions {
   EPDF_PNG_EncodeRGBA: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number, arg5: Ptr) => number;
   EPDF_ReleaseBaseDocument: (arg0: Ptr) => void;
   EPDF_RemoveEncryption: (arg0: Ptr) => boolean;
-  EPDF_RenderAnnotBitmap: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number, arg4: Ptr, arg5: number) => boolean;
-  EPDF_RenderAnnotBitmapUnrotated: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number, arg4: Ptr, arg5: number) => boolean;
+  EPDF_RenderAnnotBitmap: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number, arg4: string, arg5: Ptr, arg6: number) => boolean;
+  EPDF_RenderAnnotBitmapUnrotated: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number, arg4: string, arg5: number, arg6: Ptr, arg7: Ptr, arg8: number) => boolean;
+  EPDF_RenderPage_Continue: (arg0: Ptr, arg1: number) => number;
+  EPDF_RenderPageBitmapWithMatrix_Start: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr, arg4: number, arg5: number) => number;
   EPDF_SaveAsCopyEx: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr) => boolean;
   EPDF_SaveDocumentToOwnedBuffer: (arg0: Ptr, arg1: number, arg2: Ptr) => Ptr;
   EPDF_SaveDocumentToOwnedBufferEx: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: Ptr) => Ptr;
   EPDF_SaveDocumentToOwnedBufferWithVersion: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => Ptr;
   EPDF_SetBaseDocumentSha256: (arg0: Ptr, arg1: Ptr) => void;
+  EPDF_SetDecodedImageBudget: (arg0: number) => void;
   EPDF_SetEncryption: (arg0: Ptr, arg1: string, arg2: string, arg3: number) => boolean;
   EPDF_SetMetaText: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   EPDF_SetMetaTrapped: (arg0: Ptr, arg1: number) => boolean;
@@ -38,9 +43,14 @@ export interface PdfFunctions {
   EPDFAction_CloseModel: (arg0: Ptr) => void;
   EPDFAction_CreateGoTo: (arg0: Ptr, arg1: Ptr) => Ptr;
   EPDFAction_CreateGoToNamed: (arg0: Ptr, arg1: string) => Ptr;
+  EPDFAction_CreateHide: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: boolean) => Ptr;
+  EPDFAction_CreateJavaScript: (arg0: Ptr, arg1: Ptr) => Ptr;
   EPDFAction_CreateLaunch: (arg0: Ptr, arg1: Ptr) => Ptr;
+  EPDFAction_CreateNamed: (arg0: Ptr, arg1: string) => Ptr;
   EPDFAction_CreateRemoteGoToByName: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => Ptr;
   EPDFAction_CreateRemoteGoToDest: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => Ptr;
+  EPDFAction_CreateResetForm: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: boolean) => Ptr;
+  EPDFAction_CreateSubmitForm: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number, arg4: number) => Ptr;
   EPDFAction_CreateURI: (arg0: Ptr, arg1: string) => Ptr;
   EPDFAction_GetNextAt: (arg0: Ptr, arg1: number, arg2: number) => number;
   EPDFAction_GetNextCount: (arg0: Ptr, arg1: number) => number;
@@ -66,20 +76,28 @@ export interface PdfFunctions {
   EPDFAction_IsComplete: (arg0: Ptr) => boolean;
   EPDFAction_LoadModel: (arg0: Ptr) => Ptr;
   EPDFAction_NodeHasJavaScript: (arg0: Ptr, arg1: number) => boolean;
-  EPDFAnnot_ApplyRedaction: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
+  EPDFAction_SetNext: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => boolean;
+  EPDFAnnot_AddMeasure: (arg0: Ptr) => Ptr;
   EPDFAnnot_ClearBorderEffect: (arg0: Ptr) => boolean;
   EPDFAnnot_ClearColor: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_ClearEmbedMetadata: (arg0: Ptr) => boolean;
   EPDFAnnot_ClearEmbedMetadataKey: (arg0: Ptr, arg1: string) => boolean;
   EPDFAnnot_ClearMKColor: (arg0: Ptr, arg1: number) => boolean;
+  EPDFAnnot_ClearMKIcon: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_ClearRectangleDifferences: (arg0: Ptr) => boolean;
+  EPDFAnnot_ExportAppearance: (arg0: Ptr, arg1: number, arg2: Ptr) => Ptr;
   EPDFAnnot_GenerateAppearance: (arg0: Ptr) => boolean;
   EPDFAnnot_GenerateAppearanceWithBlend: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_GenerateFormFieldAP: (arg0: Ptr) => boolean;
   EPDFAnnot_GetActionModel: (arg0: Ptr, arg1: number) => Ptr;
   EPDFAnnot_GetAPMatrix: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDFAnnot_GetAppearanceState: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFAnnot_GetAppearanceStateCount: (arg0: Ptr, arg1: number) => number;
+  EPDFAnnot_GetAppearanceStateName: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
+  EPDFAnnot_GetAppearanceTransform: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
   EPDFAnnot_GetAvailableAppearanceModes: (arg0: Ptr) => number;
   EPDFAnnot_GetBlendMode: (arg0: Ptr) => number;
+  EPDFAnnot_GetBooleanValue: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   EPDFAnnot_GetBorderDashPattern: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFAnnot_GetBorderDashPatternCount: (arg0: Ptr) => number;
   EPDFAnnot_GetBorderEffect: (arg0: Ptr, arg1: Ptr) => boolean;
@@ -88,14 +106,26 @@ export interface PdfFunctions {
   EPDFAnnot_GetCalloutLineCount: (arg0: Ptr) => number;
   EPDFAnnot_GetColor: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: Ptr) => boolean;
   EPDFAnnot_GetDefaultAppearance: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr, arg4: Ptr, arg5: Ptr) => boolean;
+  EPDFAnnot_GetDefaultAppearanceFontFace: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr, arg4: Ptr) => number;
+  EPDFAnnot_GetDefaultAppearanceFontPostScriptName: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFAnnot_GetDrawing: (arg0: Ptr) => number;
+  EPDFAnnot_GetDrawingRect: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDFAnnot_GetEmbedMetadataBoolean: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   EPDFAnnot_GetEmbedMetadataJSON: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFAnnot_GetEmbedMetadataNumber: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   EPDFAnnot_GetEmbedMetadataRect: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   EPDFAnnot_GetEmbedMetadataString: (arg0: Ptr, arg1: string, arg2: Ptr, arg3: number) => number;
+  EPDFAnnot_GetFileAttachmentForWrite: (arg0: Ptr) => Ptr;
   EPDFAnnot_GetIntent: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFAnnot_GetLineCaption: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => boolean;
   EPDFAnnot_GetLineEndings: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
+  EPDFAnnot_GetLineLeader: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => boolean;
+  EPDFAnnot_GetMeasure: (arg0: Ptr) => Ptr;
   EPDFAnnot_GetMKColor: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: Ptr) => boolean;
+  EPDFAnnot_GetMKIcon: (arg0: Ptr, arg1: number) => number;
+  EPDFAnnot_GetMKRotation: (arg0: Ptr) => number;
+  EPDFAnnot_GetMKText: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFAnnot_GetMKTextPosition: (arg0: Ptr) => number;
   EPDFAnnot_GetName: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFAnnot_GetObjectNumber: (arg0: Ptr) => number;
   EPDFAnnot_GetOpacity: (arg0: Ptr, arg1: Ptr) => boolean;
@@ -107,86 +137,121 @@ export interface PdfFunctions {
   EPDFAnnot_GetRichContent: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFAnnot_GetRichTextJSON: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFAnnot_GetRotate: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFAnnot_GetShapeCaption: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => boolean;
+  EPDFAnnot_GetStructurePosition: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFAnnot_GetTextAlignment: (arg0: Ptr) => number;
   EPDFAnnot_HasAppearanceStream: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_HasEmbedMetadata: (arg0: Ptr) => boolean;
+  EPDFAnnot_HasMKIcon: (arg0: Ptr, arg1: number) => boolean;
+  EPDFAnnot_IsValid: (arg0: Ptr) => boolean;
   EPDFAnnot_RemoveAction: (arg0: Ptr) => boolean;
   EPDFAnnot_RemoveDest: (arg0: Ptr) => boolean;
   EPDFAnnot_RemoveKey: (arg0: Ptr, arg1: string) => boolean;
+  EPDFAnnot_RemoveMeasure: (arg0: Ptr) => boolean;
   EPDFAnnot_SetAction: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFAnnot_SetAPMatrix: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDFAnnot_SetAppearanceFromPage: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
+  EPDFAnnot_SetBooleanValue: (arg0: Ptr, arg1: string, arg2: boolean) => boolean;
   EPDFAnnot_SetBorderDashPattern: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFAnnot_SetBorderEffect: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_SetBorderStyle: (arg0: Ptr, arg1: number, arg2: number) => boolean;
   EPDFAnnot_SetCalloutLine: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFAnnot_SetColor: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number) => boolean;
   EPDFAnnot_SetDefaultAppearance: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number) => boolean;
+  EPDFAnnot_SetDefaultAppearanceDocumentFont: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number) => boolean;
   EPDFAnnot_SetDefaultAppearanceRegisteredFont: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number) => boolean;
+  EPDFAnnot_SetDrawing: (arg0: Ptr, arg1: number, arg2: number) => boolean;
   EPDFAnnot_SetEmbedMetadataBoolean: (arg0: Ptr, arg1: string, arg2: boolean) => boolean;
   EPDFAnnot_SetEmbedMetadataJSON: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFAnnot_SetEmbedMetadataNumber: (arg0: Ptr, arg1: string, arg2: number) => boolean;
   EPDFAnnot_SetEmbedMetadataRect: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   EPDFAnnot_SetEmbedMetadataString: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
+  EPDFAnnot_SetEventAction: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDFAnnot_SetIntent: (arg0: Ptr, arg1: string) => boolean;
   EPDFAnnot_SetLine: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
+  EPDFAnnot_SetLineCaption: (arg0: Ptr, arg1: boolean, arg2: number, arg3: Ptr) => boolean;
   EPDFAnnot_SetLineEndings: (arg0: Ptr, arg1: number, arg2: number) => boolean;
+  EPDFAnnot_SetLineLeader: (arg0: Ptr, arg1: number, arg2: number, arg3: number) => boolean;
   EPDFAnnot_SetLinkedAnnot: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   EPDFAnnot_SetMKColor: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number) => boolean;
+  EPDFAnnot_SetMKIcon: (arg0: Ptr, arg1: number, arg2: number) => boolean;
+  EPDFAnnot_SetMKRotation: (arg0: Ptr, arg1: number) => boolean;
+  EPDFAnnot_SetMKText: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDFAnnot_SetMKTextPosition: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_SetName: (arg0: Ptr, arg1: string) => boolean;
+  EPDFAnnot_SetNoColor: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_SetNumberValue: (arg0: Ptr, arg1: string, arg2: number) => boolean;
   EPDFAnnot_SetOpacity: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_SetOverlayText: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFAnnot_SetOverlayTextRepeat: (arg0: Ptr, arg1: boolean) => boolean;
   EPDFAnnot_SetRect: (arg0: Ptr, arg1: Ptr) => boolean;
-  EPDFAnnot_SetRectangleDifferences: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number) => boolean;
   EPDFAnnot_SetReplyType: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_SetRichTextJSON: (arg0: Ptr, arg1: string) => boolean;
   EPDFAnnot_SetRichTextXHTML: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFAnnot_SetRotate: (arg0: Ptr, arg1: number) => boolean;
+  EPDFAnnot_SetShapeCaption: (arg0: Ptr, arg1: boolean, arg2: Ptr) => boolean;
+  EPDFAnnot_SetStampOpacity: (arg0: Ptr, arg1: number, arg2: number) => boolean;
+  EPDFAnnot_SetSubtype: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_SetTextAlignment: (arg0: Ptr, arg1: number) => boolean;
   EPDFAnnot_SetVertices: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFAnnot_UpdateAppearanceToRect: (arg0: Ptr, arg1: number) => boolean;
+  EPDFAttachment_ExportCanonicalToOwnedBuffer: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => Ptr;
+  EPDFAttachment_ExportRawToOwnedBuffer: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => Ptr;
   EPDFAttachment_ExtractFile: (arg0: Ptr, arg1: Ptr, arg2: bigint, arg3: Ptr, arg4: Ptr) => boolean;
   EPDFAttachment_ExtractFileToOwnedBuffer: (arg0: Ptr, arg1: bigint, arg2: Ptr, arg3: Ptr, arg4: Ptr) => boolean;
   EPDFAttachment_GetDescription: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFAttachment_GetIntegerValue: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
+  EPDFAttachment_ImportRaw: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFAttachment_SetDescription: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFAttachment_SetName: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFAttachment_SetSubtype: (arg0: Ptr, arg1: string) => boolean;
-  EPDFBookmark_AppendChild: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => Ptr;
-  EPDFBookmark_Clear: (arg0: Ptr) => boolean;
-  EPDFBookmark_ClearTarget: (arg0: Ptr) => boolean;
-  EPDFBookmark_Create: (arg0: Ptr, arg1: Ptr) => Ptr;
-  EPDFBookmark_Delete: (arg0: Ptr, arg1: Ptr) => boolean;
-  EPDFBookmark_InsertAfter: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => Ptr;
-  EPDFBookmark_SetAction: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
-  EPDFBookmark_SetDest: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
-  EPDFBookmark_SetTitle: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFCatalog_GetLanguage: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFCatalog_GetMetadata: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFCatalog_SetMetadata: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFDest_CreateRemoteView: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => Ptr;
   EPDFDest_CreateRemoteXYZ: (arg0: Ptr, arg1: number, arg2: boolean, arg3: number, arg4: boolean, arg5: number, arg6: boolean, arg7: number) => Ptr;
   EPDFDest_CreateView: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => Ptr;
+  EPDFDest_CreateViewByObjectNumber: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => Ptr;
   EPDFDest_CreateXYZ: (arg0: Ptr, arg1: boolean, arg2: number, arg3: boolean, arg4: number, arg5: boolean, arg6: number) => Ptr;
+  EPDFDest_CreateXYZByObjectNumber: (arg0: Ptr, arg1: number, arg2: boolean, arg3: number, arg4: boolean, arg5: number, arg6: boolean, arg7: number) => Ptr;
   EPDFDest_GetPageObjectNumber: (arg0: Ptr, arg1: Ptr) => number;
+  EPDFDest_GetViewNullParams: (arg0: Ptr) => number;
+  EPDFDoc_CanonicalDrawing: (arg0: Ptr, arg1: number) => Ptr;
+  EPDFDoc_ClearMissingCharacters: (arg0: Ptr) => void;
   EPDFDoc_ClearPagePieceInfoEntry: (arg0: Ptr, arg1: number, arg2: string) => boolean;
   EPDFDoc_ClearPagePieceInfoKey: (arg0: Ptr, arg1: number, arg2: string, arg3: string, arg4: Ptr) => boolean;
   EPDFDoc_ClearPieceInfoEntry: (arg0: Ptr, arg1: string) => boolean;
   EPDFDoc_ClearPieceInfoKey: (arg0: Ptr, arg1: string, arg2: string, arg3: Ptr) => boolean;
   EPDFDoc_CompareRevisions: (arg0: Ptr, arg1: Ptr) => Ptr;
+  EPDFDoc_CountMissingCharacters: (arg0: Ptr) => number;
   EPDFDoc_DeletePageByObjectNumber: (arg0: Ptr, arg1: number) => boolean;
+  EPDFDoc_ExportDictCanonicalToOwnedBuffer: (arg0: Ptr, arg1: number, arg2: string, arg3: string, arg4: Ptr) => Ptr;
+  EPDFDoc_ExportDictRawToOwnedBuffer: (arg0: Ptr, arg1: number, arg2: string, arg3: Ptr) => Ptr;
+  EPDFDoc_ExportDrawing: (arg0: Ptr, arg1: number) => Ptr;
+  EPDFDoc_ExportPagesFlattened: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: number, arg4: number) => Ptr;
   EPDFDoc_GetAdditionalActionModel: (arg0: Ptr, arg1: number) => Ptr;
   EPDFDoc_GetAttachmentIndexByKey: (arg0: Ptr, arg1: Ptr) => number;
   EPDFDoc_GetAttachmentKey: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
   EPDFDoc_GetBaseBytesSize: (arg0: Ptr) => bigint;
+  EPDFDoc_GetDrawings: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFDoc_GetFontDisplayProgramCoverage: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => number;
+  EPDFDoc_GetFontDisplayProgramData: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => number;
   EPDFDoc_GetFontEmbeddingPolicy: (arg0: Ptr) => number;
+  EPDFDoc_GetFontProgramData: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFDoc_GetFontsFingerprint: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFDoc_GetImportFieldRoots: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFDoc_GetLastModified: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFDoc_GetLoadedBytesSize: (arg0: Ptr) => bigint;
+  EPDFDoc_GetLoadedObjectValue: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr, arg5: Ptr) => number;
+  EPDFDoc_GetMissingCharacter: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
   EPDFDoc_GetNamedJavaScriptActionModel: (arg0: Ptr, arg1: number) => Ptr;
   EPDFDoc_GetNamedPageAt: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number, arg5: Ptr, arg6: Ptr) => number;
   EPDFDoc_GetNamedPageCount: (arg0: Ptr, arg1: number) => number;
   EPDFDoc_GetOpenActionDest: (arg0: Ptr) => Ptr;
   EPDFDoc_GetOpenActionModel: (arg0: Ptr) => Ptr;
   EPDFDoc_GetPageActionModel: (arg0: Ptr, arg1: number, arg2: number) => Ptr;
+  EPDFDoc_GetPageLabelSectionAt: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr, arg5: Ptr, arg6: Ptr) => number;
+  EPDFDoc_GetPageLabelSectionCount: (arg0: Ptr) => number;
   EPDFDoc_GetPageLastModified: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
   EPDFDoc_GetPageObjectNumberByIndex: (arg0: Ptr, arg1: number) => number;
   EPDFDoc_GetPagePieceInfoBoolean: (arg0: Ptr, arg1: number, arg2: string, arg3: string, arg4: Ptr) => boolean;
@@ -219,6 +284,9 @@ export interface PdfFunctions {
   EPDFDoc_GetTypographicFeatures: (arg0: Ptr) => boolean;
   EPDFDoc_HasPagePieceInfoEntry: (arg0: Ptr, arg1: number, arg2: string) => boolean;
   EPDFDoc_HasPieceInfoEntry: (arg0: Ptr, arg1: string) => boolean;
+  EPDFDoc_ImportDictRaw: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
+  EPDFDoc_ImportDrawing: (arg0: Ptr, arg1: Ptr) => number;
+  EPDFDoc_ImportPages: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number, arg4: number, arg5: Ptr) => boolean;
   EPDFDoc_LoadPageByObjectNumber: (arg0: Ptr, arg1: number) => Ptr;
   EPDFDoc_LoadPageByObjectNumberNormalized: (arg0: Ptr, arg1: number) => Ptr;
   EPDFDoc_OpenBaseOverlay: (arg0: Ptr, arg1: Ptr, arg2: number) => Ptr;
@@ -227,8 +295,10 @@ export interface PdfFunctions {
   EPDFDoc_ReadLoadedBytes: (arg0: Ptr, arg1: bigint, arg2: Ptr, arg3: number) => number;
   EPDFDoc_RemoveNamedPage: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFDoc_RemoveNamedPagesForPage: (arg0: Ptr, arg1: number) => number;
+  EPDFDoc_ResolveFonts: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr, arg4: Ptr, arg5: Ptr, arg6: Ptr, arg7: Ptr) => Ptr;
   EPDFDoc_SetFontEmbeddingPolicy: (arg0: Ptr, arg1: number) => boolean;
   EPDFDoc_SetNamedPage: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
+  EPDFDoc_SetPageLabelSections: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr, arg4: Ptr, arg5: number) => boolean;
   EPDFDoc_SetPagePieceInfoBoolean: (arg0: Ptr, arg1: number, arg2: string, arg3: string, arg4: boolean, arg5: Ptr) => boolean;
   EPDFDoc_SetPagePieceInfoName: (arg0: Ptr, arg1: number, arg2: string, arg3: string, arg4: string, arg5: Ptr) => boolean;
   EPDFDoc_SetPagePieceInfoNumber: (arg0: Ptr, arg1: number, arg2: string, arg3: string, arg4: number, arg5: Ptr) => boolean;
@@ -241,13 +311,25 @@ export interface PdfFunctions {
   EPDFDoc_SetPieceInfoString: (arg0: Ptr, arg1: string, arg2: string, arg3: Ptr, arg4: Ptr) => boolean;
   EPDFDoc_SetPieceInfoStringArray: (arg0: Ptr, arg1: string, arg2: string, arg3: Ptr, arg4: number, arg5: Ptr) => boolean;
   EPDFDoc_SetTypographicFeatures: (arg0: Ptr, arg1: boolean) => boolean;
+  EPDFDoc_StartLoadPageByObjectNumber: (arg0: Ptr, arg1: number, arg2: boolean) => Ptr;
   EPDFDocument_ClearEmbedMetadata: (arg0: Ptr) => boolean;
-  EPDFFont_AddFallbackFont: (arg0: number) => boolean;
+  EPDFDss_Add: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFDss_GetCount: (arg0: Ptr, arg1: number) => number;
+  EPDFDss_GetData: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
+  EPDFFont_AddFallbackFont: (arg0: number, arg1: number) => boolean;
   EPDFFont_AuthorizeEditing: (arg0: number) => boolean;
   EPDFFont_ClearFallbackFonts: () => void;
   EPDFFont_ClearRegisteredFonts: () => void;
+  EPDFFont_GetCoverage: (arg0: number, arg1: Ptr, arg2: number) => number;
   EPDFFont_GetEmbeddingPermission: (arg0: number) => number;
+  EPDFFont_GetFallbackOrder: (arg0: number, arg1: boolean, arg2: Ptr, arg3: number) => number;
   EPDFFont_GetFamilyName: (arg0: number, arg1: Ptr, arg2: number) => number;
+  EPDFFont_GetLastResortFont: () => number;
+  EPDFFont_GetMetrics: (arg0: number, arg1: Ptr, arg2: Ptr) => boolean;
+  EPDFFont_GetPostScriptName: (arg0: number, arg1: Ptr, arg2: number) => number;
+  EPDFFont_GetProgramData: (arg0: number, arg1: Ptr, arg2: number) => number;
+  EPDFFont_GetProgramFormat: (arg0: number) => number;
+  EPDFFont_GetProgramHash: (arg0: number, arg1: Ptr) => boolean;
   EPDFFont_GetWeight: (arg0: number) => number;
   EPDFFont_IsEditingAuthorized: (arg0: number) => boolean;
   EPDFFont_IsInstanced: (arg0: number) => boolean;
@@ -255,7 +337,39 @@ export interface PdfFunctions {
   EPDFFont_RegisterFont: (arg0: string, arg1: number, arg2: number, arg3: Ptr) => number;
   EPDFFont_RegisterMemFont: (arg0: string, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFFont_RegisterMemFont64: (arg0: string, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
-  EPDFForm_AttachWidget: (arg0: Ptr, arg1: number, arg2: number, arg3: string) => boolean;
+  EPDFFont_SetLastResortFont: (arg0: number) => boolean;
+  EPDFFontFaces_Close: (arg0: Ptr) => void;
+  EPDFFontFaces_Count: (arg0: Ptr) => number;
+  EPDFFontFaces_CountPrograms: (arg0: Ptr, arg1: number) => number;
+  EPDFFontFaces_GetFamily: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFFontFaces_GetProgramDisplayHash: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr) => boolean;
+  EPDFFontFaces_GetProgramEmbedded: (arg0: Ptr, arg1: number, arg2: number) => number;
+  EPDFFontFaces_GetProgramEmbeddingPermission: (arg0: Ptr, arg1: number, arg2: number) => number;
+  EPDFFontFaces_GetProgramFormat: (arg0: Ptr, arg1: number, arg2: number) => number;
+  EPDFFontFaces_GetProgramHash: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr) => boolean;
+  EPDFFontFaces_GetProgramMetrics: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: Ptr) => boolean;
+  EPDFFontFaces_GetProgramObjNum: (arg0: Ptr, arg1: number, arg2: number) => number;
+  EPDFFontFaces_GetProgramPostScriptName: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
+  EPDFFontFaces_GetWeight: (arg0: Ptr, arg1: number) => number;
+  EPDFFontFaces_IsItalic: (arg0: Ptr, arg1: number) => boolean;
+  EPDFFontFaces_Load: (arg0: Ptr) => Ptr;
+  EPDFFontFaces_ProgramMapsUnicode: (arg0: Ptr, arg1: number, arg2: number) => boolean;
+  EPDFFontResolution_Close: (arg0: Ptr) => void;
+  EPDFFontResolution_CountMissingCharacters: (arg0: Ptr) => number;
+  EPDFFontResolution_GetBaseFontName: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFFontResolution_GetFallbacks: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFFontResolution_GetFamily: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFFontResolution_GetMissingCharacter: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFFontResolution_GetProgramDisplayHash: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDFFontResolution_GetProgramObjNum: (arg0: Ptr, arg1: number) => number;
+  EPDFFontResolution_GetRegisteredFont: (arg0: Ptr, arg1: number) => number;
+  EPDFFontResolution_GetSource: (arg0: Ptr, arg1: number) => number;
+  EPDFFontResolution_GetWeight: (arg0: Ptr, arg1: number) => number;
+  EPDFFontResolution_IsDegraded: (arg0: Ptr, arg1: number) => boolean;
+  EPDFFontResolution_IsItalic: (arg0: Ptr, arg1: number) => boolean;
+  EPDFForm_AttachWidget: (arg0: Ptr, arg1: number, arg2: number, arg3: string, arg4: number) => boolean;
+  EPDFForm_ClearFieldEmbedMetadata: (arg0: Ptr, arg1: number) => boolean;
+  EPDFForm_ClearFieldEmbedMetadataKey: (arg0: Ptr, arg1: number, arg2: string) => boolean;
   EPDFForm_CloseModel: (arg0: Ptr) => void;
   EPDFForm_CountCalculationOrder: (arg0: Ptr) => number;
   EPDFForm_CountFieldDefaultValues: (arg0: Ptr, arg1: number) => number;
@@ -263,16 +377,21 @@ export interface PdfFunctions {
   EPDFForm_CountFields: (arg0: Ptr) => number;
   EPDFForm_CountFieldValues: (arg0: Ptr, arg1: number) => number;
   EPDFForm_CountFieldWidgets: (arg0: Ptr, arg1: number) => number;
-  EPDFForm_CreateField: (arg0: Ptr, arg1: number, arg2: Ptr) => number;
+  EPDFForm_CreateField: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
   EPDFForm_DeleteField: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr) => boolean;
   EPDFForm_DetachWidget: (arg0: Ptr, arg1: number, arg2: number) => boolean;
   EPDFForm_ExportFDF: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr, arg4: number) => number;
+  EPDFForm_ExportFieldRawToOwnedBuffer: (arg0: Ptr, arg1: number, arg2: Ptr) => Ptr;
   EPDFForm_ExportXFDF: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetCalculationOrderFieldIndex: (arg0: Ptr, arg1: number) => number;
   EPDFForm_GetFieldActionModel: (arg0: Ptr, arg1: number, arg2: number) => Ptr;
   EPDFForm_GetFieldAlternateName: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
   EPDFForm_GetFieldDefaultValueAt: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetFieldDefaultValueKind: (arg0: Ptr, arg1: number) => number;
+  EPDFForm_GetFieldEmbedMetadataBoolean: (arg0: Ptr, arg1: number, arg2: string, arg3: Ptr) => boolean;
+  EPDFForm_GetFieldEmbedMetadataJSON: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFForm_GetFieldEmbedMetadataNumber: (arg0: Ptr, arg1: number, arg2: string, arg3: Ptr) => boolean;
+  EPDFForm_GetFieldEmbedMetadataString: (arg0: Ptr, arg1: number, arg2: string, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetFieldFamily: (arg0: Ptr, arg1: number) => number;
   EPDFForm_GetFieldFlags: (arg0: Ptr, arg1: number) => number;
   EPDFForm_GetFieldIndexByObjNum: (arg0: Ptr, arg1: number) => number;
@@ -284,44 +403,60 @@ export interface PdfFunctions {
   EPDFForm_GetFieldOptionLabel: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetFieldOptionValue: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetFieldOrigin: (arg0: Ptr, arg1: number) => number;
+  EPDFForm_GetFieldPartialName: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFForm_GetFieldTopIndex: (arg0: Ptr, arg1: number) => number;
   EPDFForm_GetFieldValueAt: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetFieldValueKind: (arg0: Ptr, arg1: number) => number;
   EPDFForm_GetFieldWidgetExportValue: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetFieldWidgetObjNum: (arg0: Ptr, arg1: number, arg2: number) => number;
   EPDFForm_GetFieldWidgetOnState: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => number;
   EPDFForm_GetFieldWidgetPageObjNum: (arg0: Ptr, arg1: number, arg2: number) => number;
+  EPDFForm_GetFieldWidgetRect: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr) => boolean;
   EPDFForm_GetFormKind: (arg0: Ptr) => number;
   EPDFForm_GetNeedAppearances: (arg0: Ptr) => boolean;
-  EPDFForm_ImportFDF: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr) => boolean;
-  EPDFForm_ImportXFDF: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr) => boolean;
+  EPDFForm_HasFieldEmbedMetadata: (arg0: Ptr, arg1: number) => boolean;
+  EPDFForm_ImportFieldRaw: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFForm_IsFieldOptionSelected: (arg0: Ptr, arg1: number, arg2: number) => boolean;
   EPDFForm_IsFieldWidgetChecked: (arg0: Ptr, arg1: number, arg2: number) => boolean;
   EPDFForm_LoadModel: (arg0: Ptr) => Ptr;
-  EPDFForm_RemoveFieldDefaultValue: (arg0: Ptr, arg1: number) => boolean;
+  EPDFForm_RedrawFieldWidgets: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr) => boolean;
   EPDFForm_Repair: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
-  EPDFForm_ResetField: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr) => boolean;
-  EPDFForm_SetChoiceValues: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr, arg5: number, arg6: Ptr) => boolean;
+  EPDFForm_SetCalculationOrder: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   EPDFForm_SetFieldAlternateName: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDFForm_SetFieldAppearanceText: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: number, arg5: Ptr) => boolean;
-  EPDFForm_SetFieldDefaultToggle: (arg0: Ptr, arg1: number, arg2: string) => boolean;
-  EPDFForm_SetFieldDefaultValues: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => boolean;
+  EPDFForm_SetFieldDefaultValue: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => boolean;
   EPDFForm_SetFieldDisplay: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number, arg5: Ptr) => boolean;
+  EPDFForm_SetFieldEmbedMetadataBoolean: (arg0: Ptr, arg1: number, arg2: string, arg3: boolean) => boolean;
+  EPDFForm_SetFieldEmbedMetadataJSON: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDFForm_SetFieldEmbedMetadataNumber: (arg0: Ptr, arg1: number, arg2: string, arg3: number) => boolean;
+  EPDFForm_SetFieldEmbedMetadataString: (arg0: Ptr, arg1: number, arg2: string, arg3: Ptr) => boolean;
+  EPDFForm_SetFieldEventAction: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr) => boolean;
   EPDFForm_SetFieldFlags: (arg0: Ptr, arg1: number, arg2: number, arg3: number) => boolean;
   EPDFForm_SetFieldMappingName: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDFForm_SetFieldMaxLen: (arg0: Ptr, arg1: number, arg2: number) => boolean;
   EPDFForm_SetFieldName: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDFForm_SetFieldOptions: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: number) => boolean;
-  EPDFForm_SetTextValue: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: number, arg5: Ptr) => boolean;
-  EPDFForm_SetToggle: (arg0: Ptr, arg1: number, arg2: string, arg3: Ptr, arg4: number, arg5: Ptr) => boolean;
+  EPDFForm_SetFieldSelectedIndices: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => boolean;
+  EPDFForm_SetFieldValue: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number) => boolean;
+  EPDFForm_SetFieldWidgetsChecked: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr, arg5: number, arg6: Ptr) => boolean;
   EPDFImageObj_SetJpeg: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: number) => boolean;
   EPDFImageObj_SetPng: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: number) => boolean;
+  EPDFLayer_AbortTransaction: (arg0: Ptr) => boolean;
+  EPDFLayer_BeginTransaction: (arg0: Ptr) => boolean;
+  EPDFLayer_CommitTransaction: (arg0: Ptr) => boolean;
   EPDFLayer_GetBaseDocument: (arg0: Ptr) => Ptr;
   EPDFLayer_GetBaseSha256: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFLayer_GetBirthName: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr) => boolean;
+  EPDFLayer_GetBirthObjectNumber: (arg0: Ptr, arg1: number, arg2: number) => number;
+  EPDFLayer_GetLastObjectNumber: (arg0: Ptr) => number;
   EPDFLayer_GetPromotedObjectCount: (arg0: Ptr) => number;
+  EPDFLayer_IsInTransaction: (arg0: Ptr) => boolean;
   EPDFLayer_IsObjectPromoted: (arg0: Ptr, arg1: number) => boolean;
+  EPDFLayer_IsPagePromoted: (arg0: Ptr, arg1: number) => boolean;
   EPDFLayer_OpenLayer: (arg0: Ptr, arg1: Ptr, arg2: string, arg3: Ptr) => Ptr;
   EPDFLayer_OpenLayerArtifact: (arg0: Ptr, arg1: Ptr, arg2: string, arg3: Ptr) => Ptr;
   EPDFLayer_OpenLayerArtifactFromPath: (arg0: Ptr, arg1: Ptr, arg2: string, arg3: Ptr) => Ptr;
+  EPDFLayer_RaiseLastObjectNumber: (arg0: Ptr, arg1: number) => boolean;
   EPDFLayer_SaveDelta: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
   EPDFLayer_SaveDeltaEx: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => boolean;
   EPDFLayer_SaveDeltaToOwnedBuffer: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => Ptr;
@@ -330,8 +465,33 @@ export interface PdfFunctions {
   EPDFLayer_SaveLayerArtifactEx: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => boolean;
   EPDFLayer_SaveLayerArtifactToOwnedBuffer: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => Ptr;
   EPDFLayer_SaveLayerArtifactToOwnedBufferEx: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => Ptr;
+  EPDFMeasure_AddFormat: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => Ptr;
+  EPDFMeasure_CountFormats: (arg0: Ptr, arg1: number) => number;
+  EPDFMeasure_GetCYX: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFMeasure_GetFormat: (arg0: Ptr, arg1: number, arg2: number) => Ptr;
+  EPDFMeasure_GetOrigin: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFMeasure_GetRatio: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFMeasure_GetSubtype: (arg0: Ptr) => number;
+  EPDFMeasure_RemoveFormats: (arg0: Ptr, arg1: number) => boolean;
+  EPDFMeasure_SetCYX: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFMeasure_SetOrigin: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFMeasure_SetRatio: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFNamedDest_Remove: (arg0: Ptr, arg1: string) => boolean;
   EPDFNamedDest_SetDest: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
+  EPDFNumberFormat_GetConversion: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFNumberFormat_GetFixedDenominator: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFNumberFormat_GetFraction: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFNumberFormat_GetLabelPosition: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFNumberFormat_GetPrecision: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFNumberFormat_GetText: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => number;
+  EPDFNumberFormat_GetUnit: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFNumberFormat_SetConversion: (arg0: Ptr, arg1: number) => boolean;
+  EPDFNumberFormat_SetFixedDenominator: (arg0: Ptr, arg1: boolean) => boolean;
+  EPDFNumberFormat_SetFraction: (arg0: Ptr, arg1: number) => boolean;
+  EPDFNumberFormat_SetLabelPosition: (arg0: Ptr, arg1: number) => boolean;
+  EPDFNumberFormat_SetPrecision: (arg0: Ptr, arg1: number) => boolean;
+  EPDFNumberFormat_SetText: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDFNumberFormat_SetUnit: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFObjectDiff_Close: (arg0: Ptr) => void;
   EPDFObjectDiff_GetCount: (arg0: Ptr) => number;
   EPDFObjectDiff_GetEntry: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: Ptr, arg5: Ptr, arg6: Ptr, arg7: Ptr) => boolean;
@@ -340,21 +500,57 @@ export interface PdfFunctions {
   EPDFObjectDiff_GetReferrerCount: (arg0: Ptr, arg1: number, arg2: number) => number;
   EPDFObjectDiff_GetRevisionHealth: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr, arg4: Ptr) => boolean;
   EPDFObjectDiff_GetValue: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr, arg4: number, arg5: Ptr) => number;
-  EPDFPage_ApplyRedactions: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFOutline_CreateItem: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: Ptr) => number;
+  EPDFOutline_DeleteItem: (arg0: Ptr, arg1: number) => boolean;
+  EPDFOutline_ExportItemRawToOwnedBuffer: (arg0: Ptr, arg1: number, arg2: Ptr) => Ptr;
+  EPDFOutline_GetItem: (arg0: Ptr, arg1: number) => Ptr;
+  EPDFOutline_GetObjectNumber: (arg0: Ptr) => number;
+  EPDFOutline_ImportItemRaw: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
+  EPDFOutline_MoveItem: (arg0: Ptr, arg1: number, arg2: number, arg3: number) => boolean;
+  EPDFOutline_SetAction: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDFOutline_SetColor: (arg0: Ptr, arg1: number, arg2: boolean, arg3: number, arg4: number, arg5: number) => boolean;
+  EPDFOutline_SetOpen: (arg0: Ptr, arg1: number, arg2: boolean) => boolean;
+  EPDFOutline_SetStyle: (arg0: Ptr, arg1: number, arg2: number) => boolean;
+  EPDFOutline_SetTitle: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
+  EPDFPage_AddViewport: (arg0: Ptr, arg1: Ptr) => Ptr;
+  EPDFPage_AddViewportRaw: (arg0: Ptr, arg1: number, arg2: Ptr) => Ptr;
+  EPDFPage_ApplyRedactions: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr) => boolean;
+  EPDFPage_ContinueLoad: (arg0: Ptr, arg1: number) => number;
+  EPDFPage_CountViewports: (arg0: Ptr) => number;
+  EPDFPage_CountViewportsRaw: (arg0: Ptr, arg1: number) => number;
   EPDFPage_CreateAnnot: (arg0: Ptr, arg1: number) => Ptr;
+  EPDFPage_CreateAnnotRaw: (arg0: Ptr, arg1: number, arg2: number, arg3: number) => Ptr;
   EPDFPage_ExportAnnotationsAsDocument: (arg0: Ptr, arg1: Ptr, arg2: number) => Ptr;
+  EPDFPage_ExportAnnotsRawToOwnedBuffer: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: Ptr) => Ptr;
+  EPDFPage_ExportRawToOwnedBuffer: (arg0: Ptr, arg1: number, arg2: Ptr) => Ptr;
+  EPDFPage_FindViewport: (arg0: Ptr, arg1: Ptr) => number;
   EPDFPage_Flatten: (arg0: Ptr, arg1: number) => number;
   EPDFPage_FlattenAnnotations: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: number, arg4: Ptr) => number;
   EPDFPage_GetAnnotByName: (arg0: Ptr, arg1: Ptr) => Ptr;
   EPDFPage_GetAnnotByObjectNumber: (arg0: Ptr, arg1: number) => Ptr;
   EPDFPage_GetAnnotCountRaw: (arg0: Ptr, arg1: number) => number;
+  EPDFPage_GetAnnotIndexByNameRaw: (arg0: Ptr, arg1: number, arg2: Ptr) => number;
+  EPDFPage_GetAnnotIndexByObjectNumberRaw: (arg0: Ptr, arg1: number, arg2: number) => number;
   EPDFPage_GetAnnotRaw: (arg0: Ptr, arg1: number, arg2: number) => Ptr;
   EPDFPage_GetObjectNumber: (arg0: Ptr) => number;
+  EPDFPage_GetParsedSize: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFPage_GetViewport: (arg0: Ptr, arg1: number) => Ptr;
+  EPDFPage_GetViewportRaw: (arg0: Ptr, arg1: number, arg2: number) => Ptr;
+  EPDFPage_ImportAnnotsRaw: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number) => boolean;
+  EPDFPage_ImportRaw: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
+  EPDFPage_InsertBlankRaw: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number) => boolean;
+  EPDFPage_IsContentCurrent: (arg0: Ptr) => boolean;
+  EPDFPage_IsValid: (arg0: Ptr) => boolean;
   EPDFPage_MoveAnnots: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: number) => boolean;
+  EPDFPage_MoveAnnotsRaw: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: number, arg4: number) => boolean;
+  EPDFPage_PromoteInlineAnnotsRaw: (arg0: Ptr, arg1: number) => number;
   EPDFPage_RemoveAnnot: (arg0: Ptr, arg1: number) => boolean;
   EPDFPage_RemoveAnnotByName: (arg0: Ptr, arg1: Ptr) => boolean;
   EPDFPage_RemoveAnnotByObjectNumber: (arg0: Ptr, arg1: number) => boolean;
   EPDFPage_RemoveAnnotRaw: (arg0: Ptr, arg1: number, arg2: number) => boolean;
+  EPDFPage_RemoveViewport: (arg0: Ptr, arg1: number) => boolean;
+  EPDFPage_RemoveViewportRaw: (arg0: Ptr, arg1: number, arg2: number) => boolean;
+  EPDFPage_ResetRenderCache: (arg0: Ptr) => boolean;
   EPDFSig_CloseModel: (arg0: Ptr) => void;
   EPDFSig_Count: (arg0: Ptr) => number;
   EPDFSig_DigestByteRange: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr, arg4: Ptr) => boolean;
@@ -398,9 +594,18 @@ export interface PdfFunctions {
   EPDFSig_WriteContents: (arg0: Ptr, arg1: bigint, arg2: bigint, arg3: bigint, arg4: Ptr, arg5: number) => boolean;
   EPDFText_GetCharGeometry: (arg0: Ptr, arg1: number, arg2: Ptr) => boolean;
   EPDFText_GetCharToTextMap: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFText_GetPageGeometry: (arg0: Ptr, arg1: number, arg2: number, arg3: Ptr) => number;
   EPDFText_GetTextFull: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   EPDFText_RedactInQuads: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: boolean, arg4: boolean) => boolean;
   EPDFText_RedactInRect: (arg0: Ptr, arg1: Ptr, arg2: boolean, arg3: boolean) => boolean;
+  EPDFViewport_AddMeasure: (arg0: Ptr) => Ptr;
+  EPDFViewport_Close: (arg0: Ptr) => void;
+  EPDFViewport_GetBBox: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFViewport_GetMeasure: (arg0: Ptr) => Ptr;
+  EPDFViewport_GetName: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  EPDFViewport_RemoveMeasure: (arg0: Ptr) => boolean;
+  EPDFViewport_SetBBox: (arg0: Ptr, arg1: Ptr) => boolean;
+  EPDFViewport_SetName: (arg0: Ptr, arg1: Ptr) => boolean;
   FORM_CanRedo: (arg0: Ptr, arg1: Ptr) => boolean;
   FORM_CanUndo: (arg0: Ptr, arg1: Ptr) => boolean;
   FORM_DoDocumentAAction: (arg0: Ptr, arg1: number) => void;
@@ -411,6 +616,7 @@ export interface PdfFunctions {
   FORM_GetFocusedAnnot: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
   FORM_GetFocusedText: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => number;
   FORM_GetSelectedText: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => number;
+  FORM_GetTextDirection: (arg0: Ptr, arg1: Ptr) => number;
   FORM_IsIndexSelected: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   FORM_OnAfterLoadPage: (arg0: Ptr, arg1: Ptr) => void;
   FORM_OnBeforeClosePage: (arg0: Ptr, arg1: Ptr) => void;
@@ -431,6 +637,7 @@ export interface PdfFunctions {
   FORM_SelectAllText: (arg0: Ptr, arg1: Ptr) => boolean;
   FORM_SetFocusedAnnot: (arg0: Ptr, arg1: Ptr) => boolean;
   FORM_SetIndexSelected: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: boolean) => boolean;
+  FORM_SetTextDirection: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   FORM_Undo: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDF_AddInstalledFont: (arg0: Ptr, arg1: Ptr, arg2: number) => void;
   FPDF_CloseDocument: (arg0: Ptr) => void;
@@ -521,6 +728,7 @@ export interface PdfFunctions {
   FPDF_StructElement_GetAttributeCount: (arg0: Ptr) => number;
   FPDF_StructElement_GetChildAtIndex: (arg0: Ptr, arg1: number) => Ptr;
   FPDF_StructElement_GetChildMarkedContentID: (arg0: Ptr, arg1: number) => number;
+  FPDF_StructElement_GetExpansion: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDF_StructElement_GetID: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDF_StructElement_GetLang: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDF_StructElement_GetMarkedContentID: (arg0: Ptr) => number;
@@ -528,6 +736,7 @@ export interface PdfFunctions {
   FPDF_StructElement_GetMarkedContentIdCount: (arg0: Ptr) => number;
   FPDF_StructElement_GetObjType: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDF_StructElement_GetParent: (arg0: Ptr) => Ptr;
+  FPDF_StructElement_GetRawType: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDF_StructElement_GetStringAttribute: (arg0: Ptr, arg1: string, arg2: Ptr, arg3: number) => number;
   FPDF_StructElement_GetTitle: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDF_StructElement_GetType: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
@@ -606,12 +815,15 @@ export interface PdfFunctions {
   FPDFAnnot_SetStringValue: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   FPDFAnnot_SetURI: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDFAnnot_UpdateObject: (arg0: Ptr, arg1: Ptr) => boolean;
+  FPDFAttachment_GetAFRelationship: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
+  FPDFAttachment_GetDescription: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDFAttachment_GetFile: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: Ptr) => boolean;
   FPDFAttachment_GetName: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDFAttachment_GetStringValue: (arg0: Ptr, arg1: string, arg2: Ptr, arg3: number) => number;
   FPDFAttachment_GetSubtype: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDFAttachment_GetValueType: (arg0: Ptr, arg1: string) => number;
   FPDFAttachment_HasKey: (arg0: Ptr, arg1: string) => boolean;
+  FPDFAttachment_SetDescription: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDFAttachment_SetFile: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => boolean;
   FPDFAttachment_SetStringValue: (arg0: Ptr, arg1: string, arg2: Ptr) => boolean;
   FPDFAvail_Create: (arg0: Ptr, arg1: Ptr) => Ptr;
@@ -633,10 +845,12 @@ export interface PdfFunctions {
   FPDFBitmap_GetWidth: (arg0: Ptr) => number;
   FPDFBookmark_Find: (arg0: Ptr, arg1: Ptr) => Ptr;
   FPDFBookmark_GetAction: (arg0: Ptr) => Ptr;
+  FPDFBookmark_GetColor: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr) => boolean;
   FPDFBookmark_GetCount: (arg0: Ptr) => number;
   FPDFBookmark_GetDest: (arg0: Ptr, arg1: Ptr) => Ptr;
   FPDFBookmark_GetFirstChild: (arg0: Ptr, arg1: Ptr) => Ptr;
   FPDFBookmark_GetNextSibling: (arg0: Ptr, arg1: Ptr) => Ptr;
+  FPDFBookmark_GetStyle: (arg0: Ptr) => number;
   FPDFBookmark_GetTitle: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDFCatalog_GetLanguage: (arg0: Ptr, arg1: Ptr, arg2: number) => number;
   FPDFCatalog_IsTagged: (arg0: Ptr) => boolean;
@@ -728,7 +942,7 @@ export interface PdfFunctions {
   FPDFPage_HasFormFieldAtPoint: (arg0: Ptr, arg1: Ptr, arg2: number, arg3: number) => number;
   FPDFPage_HasTransparency: (arg0: Ptr) => boolean;
   FPDFPage_InsertClipPath: (arg0: Ptr, arg1: Ptr) => void;
-  FPDFPage_InsertObject: (arg0: Ptr, arg1: Ptr) => void;
+  FPDFPage_InsertObject: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDFPage_InsertObjectAtIndex: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   FPDFPage_New: (arg0: Ptr, arg1: number, arg2: number, arg3: number) => Ptr;
   FPDFPage_RemoveAnnot: (arg0: Ptr, arg1: number) => boolean;
@@ -741,6 +955,7 @@ export interface PdfFunctions {
   FPDFPage_SetTrimBox: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number) => void;
   FPDFPage_TransformAnnots: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number, arg6: number) => void;
   FPDFPage_TransFormWithClip: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
+  FPDFPageObj_AddExistingMark: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDFPageObj_AddMark: (arg0: Ptr, arg1: string) => Ptr;
   FPDFPageObj_CountMarks: (arg0: Ptr) => number;
   FPDFPageObj_CreateNewPath: (arg0: number, arg1: number) => Ptr;
@@ -759,6 +974,8 @@ export interface PdfFunctions {
   FPDFPageObj_GetMark: (arg0: Ptr, arg1: number) => Ptr;
   FPDFPageObj_GetMarkedContentID: (arg0: Ptr) => number;
   FPDFPageObj_GetMatrix: (arg0: Ptr, arg1: Ptr) => boolean;
+  FPDFPageObj_GetRenderedFillPattern: (arg0: Ptr, arg1: Ptr) => Ptr;
+  FPDFPageObj_GetRenderedStrokePattern: (arg0: Ptr, arg1: Ptr) => Ptr;
   FPDFPageObj_GetRotatedBounds: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDFPageObj_GetStrokeColor: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: Ptr, arg4: Ptr) => boolean;
   FPDFPageObj_GetStrokeWidth: (arg0: Ptr, arg1: Ptr) => boolean;
@@ -796,6 +1013,7 @@ export interface PdfFunctions {
   FPDFPath_BezierTo: (arg0: Ptr, arg1: number, arg2: number, arg3: number, arg4: number, arg5: number, arg6: number) => boolean;
   FPDFPath_Close: (arg0: Ptr) => boolean;
   FPDFPath_CountSegments: (arg0: Ptr) => number;
+  FPDFPath_GetBezierControlPoints: (arg0: Ptr, arg1: number, arg2: Ptr, arg3: Ptr) => boolean;
   FPDFPath_GetDrawMode: (arg0: Ptr, arg1: Ptr, arg2: Ptr) => boolean;
   FPDFPath_GetPathSegment: (arg0: Ptr, arg1: number) => Ptr;
   FPDFPath_LineTo: (arg0: Ptr, arg1: number, arg2: number) => boolean;
@@ -845,12 +1063,14 @@ export interface PdfFunctions {
   FPDFText_LoadPage: (arg0: Ptr) => Ptr;
   FPDFText_LoadStandardFont: (arg0: Ptr, arg1: string) => Ptr;
   FPDFText_SetCharcodes: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
+  FPDFText_SetPositions: (arg0: Ptr, arg1: Ptr, arg2: number) => boolean;
   FPDFText_SetText: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDFTextObj_GetFont: (arg0: Ptr) => Ptr;
   FPDFTextObj_GetFontSize: (arg0: Ptr, arg1: Ptr) => boolean;
   FPDFTextObj_GetRenderedBitmap: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => Ptr;
   FPDFTextObj_GetText: (arg0: Ptr, arg1: Ptr, arg2: Ptr, arg3: number) => number;
   FPDFTextObj_GetTextRenderMode: (arg0: Ptr) => number;
+  FPDFTextObj_SetFontSize: (arg0: Ptr, arg1: number) => boolean;
   FPDFTextObj_SetTextRenderMode: (arg0: Ptr, arg1: number) => boolean;
 }
 
@@ -871,855 +1091,1104 @@ export interface PdfFunctionSignature {
   readonly result: PdfFunctionAbiSlot | null;
 }
 
-export const pdfFunctionSignatures = {
-  EPDF_CheckPasswordPermissions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_FreeBuffer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  EPDF_GetMetaKeyCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDF_GetMetaKeyName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDF_GetMetaTrapped: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDF_GetPageBoxByIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_GetPageRotationByIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDF_GetPageSizeByIndexNormalized: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_GetPageUserUnitByIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_HasMetaText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_InitThread: { params: [], result: null },
-  EPDF_IsEncrypted: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_IsOwnerUnlocked: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_LoadBaseDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDF_LoadMemBaseDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDF_LoadMemBaseDocument64: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDF_LoadPageNormalized: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDF_PNG_EncodeRGBA: { params: [{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDF_ReleaseBaseDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  EPDF_RemoveEncryption: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_RenderAnnotBitmap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_RenderAnnotBitmapUnrotated: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_SaveAsCopyEx: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_SaveDocumentToOwnedBuffer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDF_SaveDocumentToOwnedBufferEx: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDF_SaveDocumentToOwnedBufferWithVersion: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDF_SetBaseDocumentSha256: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}}], result: null },
-  EPDF_SetEncryption: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_SetMetaText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_SetMetaTrapped: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_SetRuntimeOwnerPermissions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDF_ShutdownThread: { params: [], result: null },
-  EPDF_UnlockOwnerPermissions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAction_CloseModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  EPDFAction_CreateGoTo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_CreateGoToNamed: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_CreateLaunch: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_CreateRemoteGoToByName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_CreateRemoteGoToDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_CreateURI: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_GetNextAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNextCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_GetNodeFilePath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeHideFlag: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAction_GetNodeJavaScript: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeResetForm: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAction_GetNodeSubmitForm: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAction_GetNodeSubmitFormCharSet: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeSubmitFormURL: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeSubtype: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeTargetCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeTargetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeTargetObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAction_GetNodeType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeURI: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetNodeURIIsMap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAction_GetRootNode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_GetWarningFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAction_IsComplete: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAction_LoadModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAction_NodeHasJavaScript: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_ApplyRedaction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_ClearBorderEffect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_ClearColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_ClearEmbedMetadata: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_ClearEmbedMetadataKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_ClearMKColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_ClearRectangleDifferences: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GenerateAppearance: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GenerateAppearanceWithBlend: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GenerateFormFieldAP: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetActionModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFAnnot_GetAPMatrix: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetAvailableAppearanceModes: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetBlendMode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetBorderDashPattern: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetBorderDashPatternCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetBorderEffect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetBorderStyle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetCalloutLine: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetCalloutLineCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetDefaultAppearance: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetEmbedMetadataBoolean: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetEmbedMetadataJSON: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetEmbedMetadataNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetEmbedMetadataRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetEmbedMetadataString: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetIntent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetLineEndings: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetMKColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetOpacity: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetOverlayText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetOverlayTextRepeat: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetRectangleDifferences: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetReplyType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetRichContent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetRichTextJSON: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_GetRotate: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_GetTextAlignment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAnnot_HasAppearanceStream: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_HasEmbedMetadata: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_RemoveAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_RemoveDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_RemoveKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetAPMatrix: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetAppearanceFromPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetBorderDashPattern: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetBorderEffect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetBorderStyle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetCalloutLine: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetDefaultAppearance: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetDefaultAppearanceRegisteredFont: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetEmbedMetadataBoolean: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetEmbedMetadataJSON: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetEmbedMetadataNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetEmbedMetadataRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetEmbedMetadataString: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetIntent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetLine: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetLineEndings: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetLinkedAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetMKColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetNumberValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetOpacity: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetOverlayText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetOverlayTextRepeat: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetRectangleDifferences: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetReplyType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetRichTextJSON: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetRichTextXHTML: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetRotate: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetTextAlignment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_SetVertices: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAnnot_UpdateAppearanceToRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAttachment_ExtractFile: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAttachment_ExtractFileToOwnedBuffer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAttachment_GetDescription: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFAttachment_GetIntegerValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAttachment_SetDescription: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFAttachment_SetSubtype: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFBookmark_AppendChild: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFBookmark_Clear: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFBookmark_ClearTarget: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFBookmark_Create: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFBookmark_Delete: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFBookmark_InsertAfter: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFBookmark_SetAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFBookmark_SetDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFBookmark_SetTitle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFCatalog_GetLanguage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDest_CreateRemoteView: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDest_CreateRemoteXYZ: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDest_CreateView: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDest_CreateXYZ: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDest_GetPageObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_ClearPagePieceInfoEntry: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_ClearPagePieceInfoKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_ClearPieceInfoEntry: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_ClearPieceInfoKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_CompareRevisions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_DeletePageByObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_GetAdditionalActionModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_GetAttachmentIndexByKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetAttachmentKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetBaseBytesSize: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}} },
-  EPDFDoc_GetFontEmbeddingPolicy: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetLastModified: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetLoadedBytesSize: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}} },
-  EPDFDoc_GetNamedJavaScriptActionModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_GetNamedPageAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetNamedPageCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetOpenActionDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_GetOpenActionModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_GetPageActionModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_GetPageLastModified: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPageObjectNumberByIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoBoolean: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_GetPagePieceInfoEntryAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoEntryCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoKeyAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoKeyCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoLastModified: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_GetPagePieceInfoString: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoStringArrayAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoStringArrayCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPagePieceInfoValueType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoBoolean: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_GetPieceInfoEntryAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoEntryCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoKeyAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoKeyCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoLastModified: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_GetPieceInfoString: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoStringArrayAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoStringArrayCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetPieceInfoValueType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetRevision: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_GetRevisionCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_GetStructureObjectNumbers: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_GetTypographicFeatures: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_HasPagePieceInfoEntry: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_HasPieceInfoEntry: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_LoadPageByObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_LoadPageByObjectNumberNormalized: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_OpenBaseOverlay: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_OpenBaseOverlayFromPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_OpenRevision: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFDoc_ReadLoadedBytes: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_RemoveNamedPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_RemoveNamedPagesForPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFDoc_SetFontEmbeddingPolicy: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetNamedPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPagePieceInfoBoolean: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPagePieceInfoName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPagePieceInfoNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPagePieceInfoString: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPagePieceInfoStringArray: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPageRotationByObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPieceInfoBoolean: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPieceInfoName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPieceInfoNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPieceInfoString: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetPieceInfoStringArray: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDoc_SetTypographicFeatures: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFDocument_ClearEmbedMetadata: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFFont_AddFallbackFont: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFFont_AuthorizeEditing: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFFont_ClearFallbackFonts: { params: [], result: null },
-  EPDFFont_ClearRegisteredFonts: { params: [], result: null },
-  EPDFFont_GetEmbeddingPermission: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFFont_GetFamilyName: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFFont_GetWeight: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFFont_IsEditingAuthorized: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFFont_IsInstanced: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFFont_IsItalic: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFFont_RegisterFont: { params: [{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFFont_RegisterMemFont: { params: [{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFFont_RegisterMemFont64: { params: [{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_AttachWidget: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_CloseModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  EPDFForm_CountCalculationOrder: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_CountFieldDefaultValues: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_CountFieldOptions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_CountFields: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_CountFieldValues: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_CountFieldWidgets: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_CreateField: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_DeleteField: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_DetachWidget: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_ExportFDF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_ExportXFDF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetCalculationOrderFieldIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldActionModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFForm_GetFieldAlternateName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldDefaultValueAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldDefaultValueKind: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldFamily: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldIndexByObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldIndexForWidget: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldMappingName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldMaxLen: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldOptionLabel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldOptionValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldOrigin: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldValueAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldValueKind: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldWidgetExportValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldWidgetObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldWidgetOnState: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFieldWidgetPageObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetFormKind: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFForm_GetNeedAppearances: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_ImportFDF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_ImportXFDF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_IsFieldOptionSelected: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_IsFieldWidgetChecked: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_LoadModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFForm_RemoveFieldDefaultValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_Repair: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_ResetField: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetChoiceValues: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldAlternateName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldAppearanceText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldDefaultToggle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldDefaultValues: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldDisplay: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldMappingName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldMaxLen: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetFieldOptions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetTextValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFForm_SetToggle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFImageObj_SetJpeg: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFImageObj_SetPng: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFLayer_GetBaseDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFLayer_GetBaseSha256: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFLayer_GetPromotedObjectCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFLayer_IsObjectPromoted: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFLayer_OpenLayer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFLayer_OpenLayerArtifact: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFLayer_OpenLayerArtifactFromPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFLayer_SaveDelta: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFLayer_SaveDeltaEx: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFLayer_SaveDeltaToOwnedBuffer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFLayer_SaveDeltaToOwnedBufferEx: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFLayer_SaveLayerArtifact: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFLayer_SaveLayerArtifactEx: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFLayer_SaveLayerArtifactToOwnedBuffer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFLayer_SaveLayerArtifactToOwnedBufferEx: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFNamedDest_Remove: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFNamedDest_SetDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFObjectDiff_Close: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  EPDFObjectDiff_GetCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFObjectDiff_GetEntry: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFObjectDiff_GetReadStatus: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFObjectDiff_GetReferrer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFObjectDiff_GetReferrerCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFObjectDiff_GetRevisionHealth: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFObjectDiff_GetValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFPage_ApplyRedactions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFPage_CreateAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFPage_ExportAnnotationsAsDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFPage_Flatten: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFPage_FlattenAnnotations: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFPage_GetAnnotByName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFPage_GetAnnotByObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFPage_GetAnnotCountRaw: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFPage_GetAnnotRaw: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFPage_GetObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFPage_MoveAnnots: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFPage_RemoveAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFPage_RemoveAnnotByName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFPage_RemoveAnnotByObjectNumber: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFPage_RemoveAnnotRaw: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_CloseModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  EPDFSig_Count: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_DigestByteRange: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_DigestFileRange: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_GetByteRange: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_GetContents: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetCoverage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetDocMDPPermission: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetFieldMDPAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetFieldName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetFieldNameAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetFieldNameCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetFieldObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetIndexByFieldObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetKind: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetLockAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetLockPermission: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetRevisionIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetSeedValueFilter: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetSeedValueListAt: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetSeedValueListCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetSeedValueMDP: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetSeedValuePresentFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetSeedValueRequiredFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetSeedValueVersion: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetString: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetValueObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetWidgetObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_GetWidgetPageObjNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_HasSeedValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_IsCatalogCertification: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_IsRevisionChainValid: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_IsSigned: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_LoadModel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFSig_Prepare: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFSig_SaveCandidate: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_SaveCandidateToOwnedBuffer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  EPDFSig_Seal: { params: [{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_SealSpan: { params: [{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_SetFieldLock: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFSig_WriteContents: { params: [{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFText_GetCharGeometry: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFText_GetCharToTextMap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFText_GetTextFull: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  EPDFText_RedactInQuads: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  EPDFText_RedactInRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_CanRedo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_CanUndo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_DoDocumentAAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FORM_DoDocumentJSAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FORM_DoDocumentOpenAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FORM_DoPageAAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FORM_ForceToKillFocus: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_GetFocusedAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_GetFocusedText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FORM_GetSelectedText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FORM_IsIndexSelected: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnAfterLoadPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FORM_OnBeforeClosePage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FORM_OnChar: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnFocus: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnKeyDown: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnKeyUp: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnLButtonDoubleClick: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnLButtonDown: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnLButtonUp: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnMouseMove: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnMouseWheel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnRButtonDown: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_OnRButtonUp: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_Redo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_ReplaceAndKeepSelection: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FORM_ReplaceSelection: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FORM_SelectAllText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_SetFocusedAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_SetIndexSelected: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FORM_Undo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_AddInstalledFont: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDF_CloseDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_ClosePage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_CloseXObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_CopyViewerPreferences: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_CountNamedDests: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_CreateClipPath: { params: [{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_CreateNewDocument: { params: [], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_DestroyClipPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_DestroyLibrary: { params: [], result: null },
-  FPDF_DeviceToPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_DocumentHasValidCrossReferenceTable: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_FFLDraw: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDF_FreeDefaultSystemFontInfo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_GetDefaultSystemFontInfo: { params: [], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_GetDefaultTTFMap: { params: [], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_GetDefaultTTFMapCount: { params: [], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetDefaultTTFMapEntry: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_GetDocPermissions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetDocUserPermissions: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetFileIdentifier: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetFileVersion: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_GetFormType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetLastError: { params: [], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetMetaText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetNamedDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_GetNamedDestByName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_GetPageAAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_GetPageBoundingBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_GetPageCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetPageHeight: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}} },
-  FPDF_GetPageHeightF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}} },
-  FPDF_GetPageLabel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetPageSizeByIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetPageSizeByIndexF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_GetPageWidth: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}} },
-  FPDF_GetPageWidthF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}} },
-  FPDF_GetSecurityHandlerRevision: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetSignatureCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetSignatureObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_GetTrailerEnds: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetXFAPacketContent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_GetXFAPacketCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_GetXFAPacketName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_ImportNPagesToOne: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_ImportPages: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_ImportPagesByIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_InitLibrary: { params: [], result: null },
-  FPDF_InitLibraryWithConfig: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_LoadCustomDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_LoadDocument: { params: [{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_LoadMemDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_LoadMemDocument64: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_LoadPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_LoadXFA: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_MovePages: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_NewFormObjectFromXObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_NewXObjectFromPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_PageToDevice: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_RemoveFormFieldHighlight: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_RenderPage_Close: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_RenderPage_Continue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_RenderPageBitmap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDF_RenderPageBitmap_Start: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_RenderPageBitmapWithColorScheme_Start: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_RenderPageBitmapWithMatrix: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDF_SaveAsCopy: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_SaveWithVersion: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_SetFormFieldHighlightAlpha: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDF_SetFormFieldHighlightColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDF_SetSandBoxPolicy: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: null },
-  FPDF_SetSystemFontInfo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_StructElement_Attr_CountChildren: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_Attr_GetBlobValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_StructElement_Attr_GetBooleanValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_StructElement_Attr_GetChildAtIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_StructElement_Attr_GetCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_Attr_GetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_StructElement_Attr_GetNumberValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_StructElement_Attr_GetStringValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDF_StructElement_Attr_GetType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_Attr_GetValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_StructElement_CountChildren: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetActualText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetAltText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetAttributeAtIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_StructElement_GetAttributeCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetChildAtIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_StructElement_GetChildMarkedContentID: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetID: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetLang: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetMarkedContentID: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetMarkedContentIdAtIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetMarkedContentIdCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetObjType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetParent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_StructElement_GetStringAttribute: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetTitle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructElement_GetType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructTree_Close: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDF_StructTree_CountChildren: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_StructTree_GetChildAtIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_StructTree_GetForPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_VIEWERREF_GetDuplex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_VIEWERREF_GetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_VIEWERREF_GetNumCopies: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_VIEWERREF_GetPrintPageRange: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDF_VIEWERREF_GetPrintPageRangeCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_VIEWERREF_GetPrintPageRangeElement: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDF_VIEWERREF_GetPrintScaling: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAction_GetDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAction_GetFilePath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAction_GetType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAction_GetURIPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_AddFileAttachment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAnnot_AddInkStroke: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_AppendAttachmentPoints: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_AppendObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_CountAttachmentPoints: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetAP: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetAttachmentPoints: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetBorder: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetFileAttachment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAnnot_GetFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFocusableSubtypes: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetFocusableSubtypesCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFontColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetFontSize: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetFormAdditionalActionJavaScript: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormControlCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormControlIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormFieldAlternateName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormFieldAtPoint: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAnnot_GetFormFieldExportValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormFieldFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormFieldName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormFieldType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetFormFieldValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetInkListCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetInkListPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetLine: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetLink: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAnnot_GetLinkedAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAnnot_GetNumberValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAnnot_GetObjectCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetOptionCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetOptionLabel: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_GetStringValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetSubtype: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetValueType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_GetVertices: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAnnot_HasAttachmentPoints: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_HasKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_IsChecked: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_IsObjectSupportedSubtype: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_IsOptionSelected: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_IsSupportedSubtype: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_RemoveInkList: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_RemoveObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetAP: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetAttachmentPoints: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetBorder: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetFocusableSubtypes: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetFontColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetFormFieldFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetStringValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_SetURI: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAnnot_UpdateObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAttachment_GetFile: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAttachment_GetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAttachment_GetStringValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAttachment_GetSubtype: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAttachment_GetValueType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAttachment_HasKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAttachment_SetFile: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAttachment_SetStringValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFAvail_Create: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAvail_Destroy: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFAvail_GetDocument: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFAvail_GetFirstPageNum: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAvail_IsDocAvail: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAvail_IsFormAvail: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAvail_IsLinearized: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFAvail_IsPageAvail: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFBitmap_Create: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBitmap_CreateEx: { params: [{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBitmap_Destroy: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFBitmap_FillRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFBitmap_GetBuffer: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBitmap_GetFormat: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFBitmap_GetHeight: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFBitmap_GetStride: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFBitmap_GetWidth: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFBookmark_Find: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBookmark_GetAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBookmark_GetCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFBookmark_GetDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBookmark_GetFirstChild: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBookmark_GetNextSibling: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFBookmark_GetTitle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFCatalog_GetLanguage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFCatalog_IsTagged: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFCatalog_SetLanguage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFClipPath_CountPaths: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFClipPath_CountPathSegments: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFClipPath_GetPathSegment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFDest_GetDestPageIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFDest_GetLocationInPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFDest_GetView: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFDoc_AddAttachment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFDoc_CloseJavaScriptAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFDoc_DeleteAttachment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFDOC_ExitFormFillEnvironment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFDoc_GetAttachment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFDoc_GetAttachmentCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFDoc_GetJavaScriptAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFDoc_GetJavaScriptActionCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFDoc_GetPageMode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFDOC_InitFormFillEnvironment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFFont_Close: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFFont_GetAscent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFFont_GetBaseFontName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFFont_GetDescent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFFont_GetFamilyName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFFont_GetFlags: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFFont_GetFontData: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFFont_GetGlyphPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFFont_GetGlyphWidth: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFFont_GetIsEmbedded: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFFont_GetItalicAngle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFFont_GetWeight: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFFormObj_CountObjects: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFFormObj_GetObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFFormObj_RemoveObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFGlyphPath_CountGlyphSegments: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFGlyphPath_GetGlyphPathSegment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFImageObj_GetBitmap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFImageObj_GetIccProfileDataDecoded: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFImageObj_GetImageDataDecoded: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFImageObj_GetImageDataRaw: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFImageObj_GetImageFilter: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFImageObj_GetImageFilterCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFImageObj_GetImageMetadata: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFImageObj_GetImagePixelSize: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFImageObj_GetRenderedBitmap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFImageObj_LoadJpegFile: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFImageObj_LoadJpegFileInline: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFImageObj_SetBitmap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFImageObj_SetMatrix: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFJavaScriptAction_GetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFJavaScriptAction_GetScript: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFLink_CloseWebLinks: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFLink_CountQuadPoints: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFLink_CountRects: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFLink_CountWebLinks: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFLink_Enumerate: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFLink_GetAction: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFLink_GetAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFLink_GetAnnotRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFLink_GetDest: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFLink_GetLinkAtPoint: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFLink_GetLinkZOrderAtPoint: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFLink_GetQuadPoints: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFLink_GetRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFLink_GetTextRange: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFLink_GetURL: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFLink_LoadWebLinks: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPage_CloseAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFPage_CountObjects: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_CreateAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPage_Delete: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDFPage_Flatten: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_FormFieldZOrderAtPoint: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_GenerateContent: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_GetAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPage_GetAnnotCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_GetAnnotIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_GetArtBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_GetBleedBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_GetCropBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_GetDecodedThumbnailData: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_GetMediaBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_GetObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPage_GetRawThumbnailData: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_GetRotation: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_GetThumbnailAsBitmap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPage_GetTrimBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_HasFormFieldAtPoint: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPage_HasTransparency: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_InsertClipPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFPage_InsertObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFPage_InsertObjectAtIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_New: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPage_RemoveAnnot: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_RemoveObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPage_SetArtBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: null },
-  FPDFPage_SetBleedBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: null },
-  FPDFPage_SetCropBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: null },
-  FPDFPage_SetMediaBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: null },
-  FPDFPage_SetRotation: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: null },
-  FPDFPage_SetTrimBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: null },
-  FPDFPage_TransformAnnots: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: null },
-  FPDFPage_TransFormWithClip: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_AddMark: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_CountMarks: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObj_CreateNewPath: { params: [{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_CreateNewRect: { params: [{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_CreateTextObj: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_Destroy: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFPageObj_GetBounds: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetClipPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_GetDashArray: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetDashCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObj_GetDashPhase: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetFillColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetIsActive: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetLineCap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObj_GetLineJoin: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObj_GetMark: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_GetMarkedContentID: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObj_GetMatrix: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetRotatedBounds: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetStrokeColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetStrokeWidth: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_GetType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObj_HasTransparency: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_NewImageObj: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_NewTextObj: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPageObj_RemoveMark: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetBlendMode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: null },
-  FPDFPageObj_SetDashArray: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetDashPhase: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetFillColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetIsActive: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetLineCap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetLineJoin: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetMatrix: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetStrokeColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_SetStrokeWidth: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObj_Transform: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: null },
-  FPDFPageObj_TransformClipPath: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: null },
-  FPDFPageObj_TransformF: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_CountParams: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObjMark_GetName: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_GetParamBlobValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_GetParamFloatValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_GetParamIntValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_GetParamKey: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_GetParamStringValue: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_GetParamValueType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPageObjMark_RemoveParam: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_SetBlobParam: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_SetFloatParam: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_SetIntParam: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPageObjMark_SetStringParam: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPath_BezierTo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPath_Close: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPath_CountSegments: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFPath_GetDrawMode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPath_GetPathSegment: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFPath_LineTo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPath_MoveTo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPath_SetDrawMode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPathSegment_GetClose: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPathSegment_GetPoint: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFPathSegment_GetType: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFSignatureObj_GetByteRange: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFSignatureObj_GetContents: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFSignatureObj_GetDocMDPPermission: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFSignatureObj_GetReason: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFSignatureObj_GetSubFilter: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFSignatureObj_GetTime: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_ClosePage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFText_CountChars: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_CountRects: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_FindClose: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: null },
-  FPDFText_FindNext: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_FindPrev: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_FindStart: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFText_GetBoundedText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetCharAngle: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}} },
-  FPDFText_GetCharBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_GetCharIndexAtPos: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},{"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetCharIndexFromTextIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetCharOrigin: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_GetFillColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_GetFontInfo: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetFontSize: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}} },
-  FPDFText_GetFontWeight: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetLooseCharBox: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_GetMatrix: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_GetRect: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_GetSchCount: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetSchResultIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetStrokeColor: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_GetText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetTextIndexFromCharIndex: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_GetTextObject: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFText_GetUnicode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_HasUnicodeMapError: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_IsGenerated: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_IsHyphen: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFText_LoadCidType2Font: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFText_LoadFont: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},{"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFText_LoadPage: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFText_LoadStandardFont: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFText_SetCharcodes: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFText_SetText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFTextObj_GetFont: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFTextObj_GetFontSize: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-  FPDFTextObj_GetRenderedBitmap: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}}], result: {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}} },
-  FPDFTextObj_GetText: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFTextObj_GetTextRenderMode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}}], result: {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}} },
-  FPDFTextObj_SetTextRenderMode: { params: [{"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},{"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}}], result: {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}} },
-} as const;
+/** Every distinct parameter or result slot, referred to by index below. */
+const SLOTS: readonly PdfFunctionAbiSlot[] = [
+  {"ts":"boolean","wasm":{"kind":"bool","cwrap":"boolean"},"native":{"kind":"bool","cwrap":"boolean"}},
+  {"ts":"Ptr","wasm":{"kind":"pointer","cwrap":"number"},"native":{"kind":"pointer","cwrap":"bigint"}},
+  {"ts":"string","wasm":{"kind":"cstring","cwrap":"string"},"native":{"kind":"cstring","cwrap":"string"}},
+  {"ts":"number","wasm":{"kind":"i32","cwrap":"number"},"native":{"kind":"i32","cwrap":"number"}},
+  {"ts":"Ptr","wasm":{"kind":"cstring","cwrap":"number"},"native":{"kind":"cstring","cwrap":"bigint"}},
+  {"ts":"number","wasm":{"kind":"f32","cwrap":"number"},"native":{"kind":"f32","cwrap":"number"}},
+  {"ts":"Ptr","wasm":{"kind":"utf16ptr","cwrap":"number"},"native":{"kind":"utf16ptr","cwrap":"bigint"}},
+  {"ts":"bigint","wasm":{"kind":"i64","cwrap":"bigint"},"native":{"kind":"i64","cwrap":"bigint"}},
+  {"ts":"number","wasm":{"kind":"f64","cwrap":"number"},"native":{"kind":"f64","cwrap":"number"}},
+];
+
+/** One function per line: its name, its result slot (`-` for void), its parameter slots. */
+const TABLE = `
+EPDF_CheckPasswordPermissions 0 1 2 1 1 1 1
+EPDF_DigestBuffer 0 1 3 3 4 1
+EPDF_FreeBuffer - 1
+EPDF_GetDecodedImageBytes 3
+EPDF_GetMetaKeyCount 3 1 0
+EPDF_GetMetaKeyName 3 1 3 0 1 3
+EPDF_GetMetaTrapped 3 1
+EPDF_GetPageBoxByIndex 0 1 3 3 1
+EPDF_GetPageRotateByIndex 0 1 3 1
+EPDF_GetPageTabOrderByIndex 3 1 3 1 3
+EPDF_GetPageUserUnitByIndex 0 1 3 1
+EPDF_HasMetaText 0 1 2
+EPDF_InitThread -
+EPDF_IsEncrypted 0 1
+EPDF_IsOwnerUnlocked 0 1
+EPDF_LoadBaseDocument 1 1 2
+EPDF_LoadMemBaseDocument 1 1 3 2
+EPDF_LoadMemBaseDocument64 1 1 3 2
+EPDF_LoadPageNormalized 1 1 3 1
+EPDF_PNG_EncodeRGBA 3 4 3 3 3 3 4
+EPDF_ReleaseBaseDocument - 1
+EPDF_RemoveEncryption 0 1
+EPDF_RenderAnnotBitmap 0 1 1 1 3 2 1 3
+EPDF_RenderAnnotBitmapUnrotated 0 1 1 1 3 2 5 1 1 3
+EPDF_RenderPage_Continue 3 1 3
+EPDF_RenderPageBitmapWithMatrix_Start 3 1 1 1 1 3 3
+EPDF_SaveAsCopyEx 0 1 1 3 1
+EPDF_SaveDocumentToOwnedBuffer 1 1 3 1
+EPDF_SaveDocumentToOwnedBufferEx 1 1 3 3 1 1
+EPDF_SaveDocumentToOwnedBufferWithVersion 1 1 3 1 3
+EPDF_SetBaseDocumentSha256 - 1 4
+EPDF_SetDecodedImageBudget - 3
+EPDF_SetEncryption 0 1 2 2 3
+EPDF_SetMetaText 0 1 2 1
+EPDF_SetMetaTrapped 0 1 3
+EPDF_SetRuntimeOwnerPermissions 0 1 0
+EPDF_ShutdownThread -
+EPDF_UnlockOwnerPermissions 0 1 2
+EPDFAction_CloseModel - 1
+EPDFAction_CreateGoTo 1 1 1
+EPDFAction_CreateGoToNamed 1 1 2
+EPDFAction_CreateHide 1 1 1 3 0
+EPDFAction_CreateJavaScript 1 1 1
+EPDFAction_CreateLaunch 1 1 1
+EPDFAction_CreateNamed 1 1 2
+EPDFAction_CreateRemoteGoToByName 1 1 1 1
+EPDFAction_CreateRemoteGoToDest 1 1 1 1
+EPDFAction_CreateResetForm 1 1 1 3 0
+EPDFAction_CreateSubmitForm 1 1 1 1 3 3
+EPDFAction_CreateURI 1 1 2
+EPDFAction_GetNextAt 3 1 3 3
+EPDFAction_GetNextCount 3 1 3
+EPDFAction_GetNodeCount 3 1
+EPDFAction_GetNodeDest 1 1 1 3
+EPDFAction_GetNodeFilePath 3 1 3 1 3
+EPDFAction_GetNodeHideFlag 0 1 3 1
+EPDFAction_GetNodeJavaScript 3 1 3 6 3
+EPDFAction_GetNodeName 3 1 3 1 3
+EPDFAction_GetNodeResetForm 0 1 3 1 1
+EPDFAction_GetNodeSubmitForm 0 1 3 1 1
+EPDFAction_GetNodeSubmitFormCharSet 3 1 3 1 3
+EPDFAction_GetNodeSubmitFormURL 3 1 3 1 3
+EPDFAction_GetNodeSubtype 3 1 3 4 3
+EPDFAction_GetNodeTargetCount 3 1 3
+EPDFAction_GetNodeTargetName 3 1 3 3 1 3
+EPDFAction_GetNodeTargetObjectNumber 0 1 3 3 1
+EPDFAction_GetNodeType 3 1 3
+EPDFAction_GetNodeURI 3 1 1 3 1 3
+EPDFAction_GetNodeURIIsMap 0 1 3 1
+EPDFAction_GetRootNode 3 1
+EPDFAction_GetWarningFlags 3 1
+EPDFAction_IsComplete 0 1
+EPDFAction_LoadModel 1 1
+EPDFAction_NodeHasJavaScript 0 1 3
+EPDFAction_SetNext 0 1 1 1 3
+EPDFAnnot_AddMeasure 1 1
+EPDFAnnot_ClearBorderEffect 0 1
+EPDFAnnot_ClearColor 0 1 3
+EPDFAnnot_ClearEmbedMetadata 0 1
+EPDFAnnot_ClearEmbedMetadataKey 0 1 2
+EPDFAnnot_ClearMKColor 0 1 3
+EPDFAnnot_ClearMKIcon 0 1 3
+EPDFAnnot_ClearRectangleDifferences 0 1
+EPDFAnnot_ExportAppearance 1 1 5 1
+EPDFAnnot_GenerateAppearance 0 1
+EPDFAnnot_GenerateAppearanceWithBlend 0 1 3
+EPDFAnnot_GenerateFormFieldAP 0 1
+EPDFAnnot_GetActionModel 1 1 3
+EPDFAnnot_GetAPMatrix 0 1 3 1
+EPDFAnnot_GetAppearanceState 3 1 1 3
+EPDFAnnot_GetAppearanceStateCount 3 1 3
+EPDFAnnot_GetAppearanceStateName 3 1 3 3 1 3
+EPDFAnnot_GetAppearanceTransform 0 1 1 1
+EPDFAnnot_GetAvailableAppearanceModes 3 1
+EPDFAnnot_GetBlendMode 3 1
+EPDFAnnot_GetBooleanValue 0 1 2 1
+EPDFAnnot_GetBorderDashPattern 0 1 1 3
+EPDFAnnot_GetBorderDashPatternCount 3 1
+EPDFAnnot_GetBorderEffect 0 1 1
+EPDFAnnot_GetBorderStyle 3 1 1
+EPDFAnnot_GetCalloutLine 3 1 1 3
+EPDFAnnot_GetCalloutLineCount 3 1
+EPDFAnnot_GetColor 0 1 3 1 1 1
+EPDFAnnot_GetDefaultAppearance 0 1 1 1 1 1 1
+EPDFAnnot_GetDefaultAppearanceFontFace 3 1 6 3 1 1
+EPDFAnnot_GetDefaultAppearanceFontPostScriptName 3 1 4 3
+EPDFAnnot_GetDrawing 3 1
+EPDFAnnot_GetDrawingRect 0 1 3 1
+EPDFAnnot_GetEmbedMetadataBoolean 0 1 2 1
+EPDFAnnot_GetEmbedMetadataJSON 3 1 6 3
+EPDFAnnot_GetEmbedMetadataNumber 0 1 2 1
+EPDFAnnot_GetEmbedMetadataRect 0 1 2 1
+EPDFAnnot_GetEmbedMetadataString 3 1 2 6 3
+EPDFAnnot_GetFileAttachmentForWrite 1 1
+EPDFAnnot_GetIntent 3 1 6 3
+EPDFAnnot_GetLineCaption 0 1 1 1 1
+EPDFAnnot_GetLineEndings 0 1 1 1
+EPDFAnnot_GetLineLeader 0 1 1 1 1
+EPDFAnnot_GetMeasure 1 1
+EPDFAnnot_GetMKColor 0 1 3 1 1 1
+EPDFAnnot_GetMKIcon 3 1 3
+EPDFAnnot_GetMKRotation 3 1
+EPDFAnnot_GetMKText 3 1 3 6 3
+EPDFAnnot_GetMKTextPosition 3 1
+EPDFAnnot_GetName 3 1 4 3
+EPDFAnnot_GetObjectNumber 3 1
+EPDFAnnot_GetOpacity 0 1 1
+EPDFAnnot_GetOverlayText 3 1 6 3
+EPDFAnnot_GetOverlayTextRepeat 0 1
+EPDFAnnot_GetRect 0 1 1
+EPDFAnnot_GetRectangleDifferences 0 1 1 1 1 1
+EPDFAnnot_GetReplyType 3 1
+EPDFAnnot_GetRichContent 3 1 6 3
+EPDFAnnot_GetRichTextJSON 3 1 4 3
+EPDFAnnot_GetRotate 0 1 1
+EPDFAnnot_GetShapeCaption 0 1 1 1 1
+EPDFAnnot_GetStructurePosition 3 1 1 3
+EPDFAnnot_GetTextAlignment 3 1
+EPDFAnnot_HasAppearanceStream 0 1 3
+EPDFAnnot_HasEmbedMetadata 0 1
+EPDFAnnot_HasMKIcon 0 1 3
+EPDFAnnot_IsValid 0 1
+EPDFAnnot_RemoveAction 0 1
+EPDFAnnot_RemoveDest 0 1
+EPDFAnnot_RemoveKey 0 1 2
+EPDFAnnot_RemoveMeasure 0 1
+EPDFAnnot_SetAction 0 1 1
+EPDFAnnot_SetAPMatrix 0 1 3 1
+EPDFAnnot_SetAppearanceFromPage 0 1 1 3
+EPDFAnnot_SetBooleanValue 0 1 2 0
+EPDFAnnot_SetBorderDashPattern 0 1 1 3
+EPDFAnnot_SetBorderEffect 0 1 5
+EPDFAnnot_SetBorderStyle 0 1 3 5
+EPDFAnnot_SetCalloutLine 0 1 1 3
+EPDFAnnot_SetColor 0 1 3 3 3 3
+EPDFAnnot_SetDefaultAppearance 0 1 3 5 3 3 3
+EPDFAnnot_SetDefaultAppearanceDocumentFont 0 1 3 5 3 3 3
+EPDFAnnot_SetDefaultAppearanceRegisteredFont 0 1 3 5 3 3 3
+EPDFAnnot_SetDrawing 0 1 3 3
+EPDFAnnot_SetEmbedMetadataBoolean 0 1 2 0
+EPDFAnnot_SetEmbedMetadataJSON 0 1 1
+EPDFAnnot_SetEmbedMetadataNumber 0 1 2 5
+EPDFAnnot_SetEmbedMetadataRect 0 1 2 1
+EPDFAnnot_SetEmbedMetadataString 0 1 2 1
+EPDFAnnot_SetEventAction 0 1 3 1
+EPDFAnnot_SetIntent 0 1 2
+EPDFAnnot_SetLine 0 1 1 1
+EPDFAnnot_SetLineCaption 0 1 0 3 1
+EPDFAnnot_SetLineEndings 0 1 3 3
+EPDFAnnot_SetLineLeader 0 1 5 5 5
+EPDFAnnot_SetLinkedAnnot 0 1 2 1
+EPDFAnnot_SetMKColor 0 1 3 3 3 3
+EPDFAnnot_SetMKIcon 0 1 3 3
+EPDFAnnot_SetMKRotation 0 1 3
+EPDFAnnot_SetMKText 0 1 3 1
+EPDFAnnot_SetMKTextPosition 0 1 3
+EPDFAnnot_SetName 0 1 2
+EPDFAnnot_SetNoColor 0 1 3
+EPDFAnnot_SetNumberValue 0 1 2 5
+EPDFAnnot_SetOpacity 0 1 5
+EPDFAnnot_SetOverlayText 0 1 1
+EPDFAnnot_SetOverlayTextRepeat 0 1 0
+EPDFAnnot_SetRect 0 1 1
+EPDFAnnot_SetReplyType 0 1 3
+EPDFAnnot_SetRichTextJSON 0 1 2
+EPDFAnnot_SetRichTextXHTML 0 1 1
+EPDFAnnot_SetRotate 0 1 5
+EPDFAnnot_SetShapeCaption 0 1 0 1
+EPDFAnnot_SetStampOpacity 0 1 3 5
+EPDFAnnot_SetSubtype 0 1 3
+EPDFAnnot_SetTextAlignment 0 1 3
+EPDFAnnot_SetVertices 0 1 1 3
+EPDFAnnot_UpdateAppearanceToRect 0 1 3
+EPDFAttachment_ExportCanonicalToOwnedBuffer 1 1 1 1
+EPDFAttachment_ExportRawToOwnedBuffer 1 1 1 1
+EPDFAttachment_ExtractFile 0 1 1 7 1 1
+EPDFAttachment_ExtractFileToOwnedBuffer 0 1 7 1 1 1
+EPDFAttachment_GetDescription 3 1 6 3
+EPDFAttachment_GetIntegerValue 0 1 2 1
+EPDFAttachment_ImportRaw 0 1 1 3
+EPDFAttachment_SetDescription 0 1 1
+EPDFAttachment_SetName 0 1 1
+EPDFAttachment_SetSubtype 0 1 2
+EPDFCatalog_GetLanguage 3 1 1 3
+EPDFCatalog_GetMetadata 3 1 1 3
+EPDFCatalog_SetMetadata 0 1 1 3
+EPDFDest_CreateRemoteView 1 1 3 3 1 3
+EPDFDest_CreateRemoteXYZ 1 1 3 0 5 0 5 0 5
+EPDFDest_CreateView 1 1 3 1 3
+EPDFDest_CreateViewByObjectNumber 1 1 3 3 1 3
+EPDFDest_CreateXYZ 1 1 0 5 0 5 0 5
+EPDFDest_CreateXYZByObjectNumber 1 1 3 0 5 0 5 0 5
+EPDFDest_GetPageObjectNumber 3 1 1
+EPDFDest_GetViewNullParams 3 1
+EPDFDoc_CanonicalDrawing 1 1 3
+EPDFDoc_ClearMissingCharacters - 1
+EPDFDoc_ClearPagePieceInfoEntry 0 1 3 2
+EPDFDoc_ClearPagePieceInfoKey 0 1 3 2 2 1
+EPDFDoc_ClearPieceInfoEntry 0 1 2
+EPDFDoc_ClearPieceInfoKey 0 1 2 2 1
+EPDFDoc_CompareRevisions 1 1 1
+EPDFDoc_CountMissingCharacters 3 1
+EPDFDoc_DeletePageByObjectNumber 0 1 3
+EPDFDoc_ExportDictCanonicalToOwnedBuffer 1 1 3 2 2 1
+EPDFDoc_ExportDictRawToOwnedBuffer 1 1 3 2 1
+EPDFDoc_ExportDrawing 1 1 3
+EPDFDoc_ExportPagesFlattened 1 1 1 3 3 3
+EPDFDoc_GetAdditionalActionModel 1 1 3
+EPDFDoc_GetAttachmentIndexByKey 3 1 1
+EPDFDoc_GetAttachmentKey 3 1 3 6 3
+EPDFDoc_GetBaseBytesSize 7 1
+EPDFDoc_GetDrawings 3 1 1 3
+EPDFDoc_GetFontDisplayProgramCoverage 3 1 4 1 3
+EPDFDoc_GetFontDisplayProgramData 3 1 4 1 3
+EPDFDoc_GetFontEmbeddingPolicy 3 1
+EPDFDoc_GetFontProgramData 3 1 3 1 3
+EPDFDoc_GetFontsFingerprint 0 1 4
+EPDFDoc_GetImportFieldRoots 3 1 1 3 1 3
+EPDFDoc_GetLastModified 3 1 6 3
+EPDFDoc_GetLoadedBytesSize 7 1
+EPDFDoc_GetLoadedObjectValue 3 1 3 4 3 1 1
+EPDFDoc_GetMissingCharacter 3 1 3 6 3
+EPDFDoc_GetNamedJavaScriptActionModel 1 1 3
+EPDFDoc_GetNamedPageAt 3 1 3 3 6 3 1 1
+EPDFDoc_GetNamedPageCount 3 1 3
+EPDFDoc_GetOpenActionDest 1 1
+EPDFDoc_GetOpenActionModel 1 1
+EPDFDoc_GetPageActionModel 1 1 3 3
+EPDFDoc_GetPageLabelSectionAt 3 1 3 6 3 1 1 1
+EPDFDoc_GetPageLabelSectionCount 3 1
+EPDFDoc_GetPageLastModified 3 1 3 6 3
+EPDFDoc_GetPageObjectNumberByIndex 3 1 3
+EPDFDoc_GetPagePieceInfoBoolean 0 1 3 2 2 1
+EPDFDoc_GetPagePieceInfoEntryAt 3 1 3 3 4 3
+EPDFDoc_GetPagePieceInfoEntryCount 3 1 3
+EPDFDoc_GetPagePieceInfoKeyAt 3 1 3 2 3 4 3
+EPDFDoc_GetPagePieceInfoKeyCount 3 1 3 2
+EPDFDoc_GetPagePieceInfoLastModified 3 1 3 2 6 3
+EPDFDoc_GetPagePieceInfoName 3 1 3 2 2 4 3
+EPDFDoc_GetPagePieceInfoNumber 0 1 3 2 2 1
+EPDFDoc_GetPagePieceInfoString 3 1 3 2 2 6 3
+EPDFDoc_GetPagePieceInfoStringArrayAt 3 1 3 2 2 3 6 3
+EPDFDoc_GetPagePieceInfoStringArrayCount 3 1 3 2 2
+EPDFDoc_GetPagePieceInfoValueType 3 1 3 2 2
+EPDFDoc_GetPieceInfoBoolean 0 1 2 2 1
+EPDFDoc_GetPieceInfoEntryAt 3 1 3 4 3
+EPDFDoc_GetPieceInfoEntryCount 3 1
+EPDFDoc_GetPieceInfoKeyAt 3 1 2 3 4 3
+EPDFDoc_GetPieceInfoKeyCount 3 1 2
+EPDFDoc_GetPieceInfoLastModified 3 1 2 6 3
+EPDFDoc_GetPieceInfoName 3 1 2 2 4 3
+EPDFDoc_GetPieceInfoNumber 0 1 2 2 1
+EPDFDoc_GetPieceInfoString 3 1 2 2 6 3
+EPDFDoc_GetPieceInfoStringArrayAt 3 1 2 2 3 6 3
+EPDFDoc_GetPieceInfoStringArrayCount 3 1 2 2
+EPDFDoc_GetPieceInfoValueType 3 1 2 2
+EPDFDoc_GetRevision 0 1 3 1 1
+EPDFDoc_GetRevisionCount 3 1
+EPDFDoc_GetStructureObjectNumbers 0 1 1 1 1
+EPDFDoc_GetTypographicFeatures 0 1
+EPDFDoc_HasPagePieceInfoEntry 0 1 3 2
+EPDFDoc_HasPieceInfoEntry 0 1 2
+EPDFDoc_ImportDictRaw 0 1 1 3
+EPDFDoc_ImportDrawing 3 1 1
+EPDFDoc_ImportPages 0 1 1 1 3 3 1
+EPDFDoc_LoadPageByObjectNumber 1 1 3
+EPDFDoc_LoadPageByObjectNumberNormalized 1 1 3
+EPDFDoc_OpenBaseOverlay 1 1 1 3
+EPDFDoc_OpenBaseOverlayFromPath 1 1 4
+EPDFDoc_OpenRevision 1 1 7
+EPDFDoc_ReadLoadedBytes 3 1 7 1 3
+EPDFDoc_RemoveNamedPage 0 1 1
+EPDFDoc_RemoveNamedPagesForPage 3 1 3
+EPDFDoc_ResolveFonts 1 1 1 3 6 6 1 1 1
+EPDFDoc_SetFontEmbeddingPolicy 0 1 3
+EPDFDoc_SetNamedPage 0 1 1 3
+EPDFDoc_SetPageLabelSections 0 1 1 1 1 6 3
+EPDFDoc_SetPagePieceInfoBoolean 0 1 3 2 2 0 1
+EPDFDoc_SetPagePieceInfoName 0 1 3 2 2 2 1
+EPDFDoc_SetPagePieceInfoNumber 0 1 3 2 2 5 1
+EPDFDoc_SetPagePieceInfoString 0 1 3 2 2 1 1
+EPDFDoc_SetPagePieceInfoStringArray 0 1 3 2 2 6 3 1
+EPDFDoc_SetPageRotationByObjectNumber 0 1 3 3
+EPDFDoc_SetPieceInfoBoolean 0 1 2 2 0 1
+EPDFDoc_SetPieceInfoName 0 1 2 2 2 1
+EPDFDoc_SetPieceInfoNumber 0 1 2 2 5 1
+EPDFDoc_SetPieceInfoString 0 1 2 2 1 1
+EPDFDoc_SetPieceInfoStringArray 0 1 2 2 6 3 1
+EPDFDoc_SetTypographicFeatures 0 1 0
+EPDFDoc_StartLoadPageByObjectNumber 1 1 3 0
+EPDFDocument_ClearEmbedMetadata 0 1
+EPDFDss_Add 3 1 3 1 3
+EPDFDss_GetCount 3 1 3
+EPDFDss_GetData 3 1 3 3 1 3
+EPDFFont_AddFallbackFont 0 3 3
+EPDFFont_AuthorizeEditing 0 3
+EPDFFont_ClearFallbackFonts -
+EPDFFont_ClearRegisteredFonts -
+EPDFFont_GetCoverage 3 3 1 3
+EPDFFont_GetEmbeddingPermission 3 3
+EPDFFont_GetFallbackOrder 3 3 0 1 3
+EPDFFont_GetFamilyName 3 3 4 3
+EPDFFont_GetLastResortFont 3
+EPDFFont_GetMetrics 0 3 1 1
+EPDFFont_GetPostScriptName 3 3 4 3
+EPDFFont_GetProgramData 3 3 1 3
+EPDFFont_GetProgramFormat 3 3
+EPDFFont_GetProgramHash 0 3 4
+EPDFFont_GetWeight 3 3
+EPDFFont_IsEditingAuthorized 0 3
+EPDFFont_IsInstanced 0 3
+EPDFFont_IsItalic 0 3
+EPDFFont_RegisterFont 3 2 3 3 1
+EPDFFont_RegisterMemFont 3 2 3 3 1 3
+EPDFFont_RegisterMemFont64 3 2 3 3 1 3
+EPDFFont_SetLastResortFont 0 3
+EPDFFontFaces_Close - 1
+EPDFFontFaces_Count 3 1
+EPDFFontFaces_CountPrograms 3 1 3
+EPDFFontFaces_GetFamily 3 1 3 6 3
+EPDFFontFaces_GetProgramDisplayHash 0 1 3 3 4
+EPDFFontFaces_GetProgramEmbedded 3 1 3 3
+EPDFFontFaces_GetProgramEmbeddingPermission 3 1 3 3
+EPDFFontFaces_GetProgramFormat 3 1 3 3
+EPDFFontFaces_GetProgramHash 0 1 3 3 4
+EPDFFontFaces_GetProgramMetrics 0 1 3 3 1 1
+EPDFFontFaces_GetProgramObjNum 3 1 3 3
+EPDFFontFaces_GetProgramPostScriptName 3 1 3 3 4 3
+EPDFFontFaces_GetWeight 3 1 3
+EPDFFontFaces_IsItalic 0 1 3
+EPDFFontFaces_Load 1 1
+EPDFFontFaces_ProgramMapsUnicode 0 1 3 3
+EPDFFontResolution_Close - 1
+EPDFFontResolution_CountMissingCharacters 3 1
+EPDFFontResolution_GetBaseFontName 3 1 3 4 3
+EPDFFontResolution_GetFallbacks 3 1 3 1 3
+EPDFFontResolution_GetFamily 3 1 3 6 3
+EPDFFontResolution_GetMissingCharacter 3 1 3 6 3
+EPDFFontResolution_GetProgramDisplayHash 0 1 3 4
+EPDFFontResolution_GetProgramObjNum 3 1 3
+EPDFFontResolution_GetRegisteredFont 3 1 3
+EPDFFontResolution_GetSource 3 1 3
+EPDFFontResolution_GetWeight 3 1 3
+EPDFFontResolution_IsDegraded 0 1 3
+EPDFFontResolution_IsItalic 0 1 3
+EPDFForm_AttachWidget 0 1 3 3 2 3
+EPDFForm_ClearFieldEmbedMetadata 0 1 3
+EPDFForm_ClearFieldEmbedMetadataKey 0 1 3 2
+EPDFForm_CloseModel - 1
+EPDFForm_CountCalculationOrder 3 1
+EPDFForm_CountFieldDefaultValues 3 1 3
+EPDFForm_CountFieldOptions 3 1 3
+EPDFForm_CountFields 3 1
+EPDFForm_CountFieldValues 3 1 3
+EPDFForm_CountFieldWidgets 3 1 3
+EPDFForm_CreateField 3 1 3 1 3
+EPDFForm_DeleteField 0 1 3 1 3 1
+EPDFForm_DetachWidget 0 1 3 3
+EPDFForm_ExportFDF 3 1 1 3 1 3
+EPDFForm_ExportFieldRawToOwnedBuffer 1 1 3 1
+EPDFForm_ExportXFDF 3 1 1 3 1 3
+EPDFForm_GetCalculationOrderFieldIndex 3 1 3
+EPDFForm_GetFieldActionModel 1 1 3 3
+EPDFForm_GetFieldAlternateName 3 1 3 6 3
+EPDFForm_GetFieldDefaultValueAt 3 1 3 3 6 3
+EPDFForm_GetFieldDefaultValueKind 3 1 3
+EPDFForm_GetFieldEmbedMetadataBoolean 0 1 3 2 1
+EPDFForm_GetFieldEmbedMetadataJSON 3 1 3 6 3
+EPDFForm_GetFieldEmbedMetadataNumber 0 1 3 2 1
+EPDFForm_GetFieldEmbedMetadataString 3 1 3 2 6 3
+EPDFForm_GetFieldFamily 3 1 3
+EPDFForm_GetFieldFlags 3 1 3
+EPDFForm_GetFieldIndexByObjNum 3 1 3
+EPDFForm_GetFieldIndexForWidget 3 1 3
+EPDFForm_GetFieldMappingName 3 1 3 6 3
+EPDFForm_GetFieldMaxLen 3 1 3
+EPDFForm_GetFieldName 3 1 3 6 3
+EPDFForm_GetFieldObjNum 3 1 3
+EPDFForm_GetFieldOptionLabel 3 1 3 3 6 3
+EPDFForm_GetFieldOptionValue 3 1 3 3 6 3
+EPDFForm_GetFieldOrigin 3 1 3
+EPDFForm_GetFieldPartialName 3 1 3 6 3
+EPDFForm_GetFieldTopIndex 3 1 3
+EPDFForm_GetFieldValueAt 3 1 3 3 6 3
+EPDFForm_GetFieldValueKind 3 1 3
+EPDFForm_GetFieldWidgetExportValue 3 1 3 3 6 3
+EPDFForm_GetFieldWidgetObjNum 3 1 3 3
+EPDFForm_GetFieldWidgetOnState 3 1 3 3 1 3
+EPDFForm_GetFieldWidgetPageObjNum 3 1 3 3
+EPDFForm_GetFieldWidgetRect 0 1 3 3 1
+EPDFForm_GetFormKind 3 1
+EPDFForm_GetNeedAppearances 0 1
+EPDFForm_HasFieldEmbedMetadata 0 1 3
+EPDFForm_ImportFieldRaw 0 1 1 3
+EPDFForm_IsFieldOptionSelected 0 1 3 3
+EPDFForm_IsFieldWidgetChecked 0 1 3 3
+EPDFForm_LoadModel 1 1
+EPDFForm_RedrawFieldWidgets 0 1 3 1 3 1
+EPDFForm_Repair 0 1 3 1
+EPDFForm_SetCalculationOrder 0 1 1 3
+EPDFForm_SetFieldAlternateName 0 1 3 1
+EPDFForm_SetFieldAppearanceText 0 1 3 1 1 3 1
+EPDFForm_SetFieldDefaultValue 0 1 3 3 6 3
+EPDFForm_SetFieldDisplay 0 1 3 3 1 3 1
+EPDFForm_SetFieldEmbedMetadataBoolean 0 1 3 2 0
+EPDFForm_SetFieldEmbedMetadataJSON 0 1 3 1
+EPDFForm_SetFieldEmbedMetadataNumber 0 1 3 2 5
+EPDFForm_SetFieldEmbedMetadataString 0 1 3 2 1
+EPDFForm_SetFieldEventAction 0 1 3 3 1
+EPDFForm_SetFieldFlags 0 1 3 3 3
+EPDFForm_SetFieldMappingName 0 1 3 1
+EPDFForm_SetFieldMaxLen 0 1 3 3
+EPDFForm_SetFieldName 0 1 3 1
+EPDFForm_SetFieldOptions 0 1 3 6 6 3
+EPDFForm_SetFieldSelectedIndices 0 1 3 1 3
+EPDFForm_SetFieldValue 0 1 3 3 6 3
+EPDFForm_SetFieldWidgetsChecked 0 1 3 1 3 1 3 1
+EPDFImageObj_SetJpeg 0 1 3 1 4 3
+EPDFImageObj_SetPng 0 1 3 1 4 3
+EPDFLayer_AbortTransaction 0 1
+EPDFLayer_BeginTransaction 0 1
+EPDFLayer_CommitTransaction 0 1
+EPDFLayer_GetBaseDocument 1 1
+EPDFLayer_GetBaseSha256 0 1 4
+EPDFLayer_GetBirthName 0 1 3 1 1
+EPDFLayer_GetBirthObjectNumber 3 1 3 3
+EPDFLayer_GetLastObjectNumber 3 1
+EPDFLayer_GetPromotedObjectCount 3 1
+EPDFLayer_IsInTransaction 0 1
+EPDFLayer_IsObjectPromoted 0 1 3
+EPDFLayer_IsPagePromoted 0 1 3
+EPDFLayer_OpenLayer 1 1 1 2 1
+EPDFLayer_OpenLayerArtifact 1 1 1 2 1
+EPDFLayer_OpenLayerArtifactFromPath 1 1 4 2 1
+EPDFLayer_RaiseLastObjectNumber 0 1 3
+EPDFLayer_SaveDelta 0 1 1 1
+EPDFLayer_SaveDeltaEx 0 1 1 1 1
+EPDFLayer_SaveDeltaToOwnedBuffer 1 1 1 1
+EPDFLayer_SaveDeltaToOwnedBufferEx 1 1 1 1 1
+EPDFLayer_SaveLayerArtifact 0 1 1 1
+EPDFLayer_SaveLayerArtifactEx 0 1 1 1 1
+EPDFLayer_SaveLayerArtifactToOwnedBuffer 1 1 1 1
+EPDFLayer_SaveLayerArtifactToOwnedBufferEx 1 1 1 1 1
+EPDFMeasure_AddFormat 1 1 3 1 5
+EPDFMeasure_CountFormats 3 1 3
+EPDFMeasure_GetCYX 0 1 1
+EPDFMeasure_GetFormat 1 1 3 3
+EPDFMeasure_GetOrigin 0 1 1
+EPDFMeasure_GetRatio 3 1 6 3
+EPDFMeasure_GetSubtype 3 1
+EPDFMeasure_RemoveFormats 0 1 3
+EPDFMeasure_SetCYX 0 1 1
+EPDFMeasure_SetOrigin 0 1 1
+EPDFMeasure_SetRatio 0 1 1
+EPDFNamedDest_Remove 0 1 2
+EPDFNamedDest_SetDest 0 1 2 1
+EPDFNumberFormat_GetConversion 0 1 1
+EPDFNumberFormat_GetFixedDenominator 0 1 1
+EPDFNumberFormat_GetFraction 0 1 1
+EPDFNumberFormat_GetLabelPosition 0 1 1
+EPDFNumberFormat_GetPrecision 0 1 1
+EPDFNumberFormat_GetText 3 1 3 6 3
+EPDFNumberFormat_GetUnit 3 1 6 3
+EPDFNumberFormat_SetConversion 0 1 5
+EPDFNumberFormat_SetFixedDenominator 0 1 0
+EPDFNumberFormat_SetFraction 0 1 3
+EPDFNumberFormat_SetLabelPosition 0 1 3
+EPDFNumberFormat_SetPrecision 0 1 3
+EPDFNumberFormat_SetText 0 1 3 1
+EPDFNumberFormat_SetUnit 0 1 1
+EPDFObjectDiff_Close - 1
+EPDFObjectDiff_GetCount 3 1
+EPDFObjectDiff_GetEntry 0 1 3 1 1 1 1 1 1
+EPDFObjectDiff_GetReadStatus 3 1 3 3
+EPDFObjectDiff_GetReferrer 3 1 3 3 3 1 4 3
+EPDFObjectDiff_GetReferrerCount 3 1 3 3
+EPDFObjectDiff_GetRevisionHealth 0 1 3 1 1 1
+EPDFObjectDiff_GetValue 3 1 3 3 4 3 1
+EPDFOutline_CreateItem 3 1 3 3 3 1
+EPDFOutline_DeleteItem 0 1 3
+EPDFOutline_ExportItemRawToOwnedBuffer 1 1 3 1
+EPDFOutline_GetItem 1 1 3
+EPDFOutline_GetObjectNumber 3 1
+EPDFOutline_ImportItemRaw 0 1 1 3
+EPDFOutline_MoveItem 0 1 3 3 3
+EPDFOutline_SetAction 0 1 3 1
+EPDFOutline_SetColor 0 1 3 0 5 5 5
+EPDFOutline_SetOpen 0 1 3 0
+EPDFOutline_SetStyle 0 1 3 3
+EPDFOutline_SetTitle 0 1 3 1
+EPDFPage_AddViewport 1 1 1
+EPDFPage_AddViewportRaw 1 1 3 1
+EPDFPage_ApplyRedactions 0 1 1 3 1
+EPDFPage_ContinueLoad 3 1 3
+EPDFPage_CountViewports 3 1
+EPDFPage_CountViewportsRaw 3 1 3
+EPDFPage_CreateAnnot 1 1 3
+EPDFPage_CreateAnnotRaw 1 1 3 3 3
+EPDFPage_ExportAnnotationsAsDocument 1 1 1 3
+EPDFPage_ExportAnnotsRawToOwnedBuffer 1 1 3 1 3 1
+EPDFPage_ExportRawToOwnedBuffer 1 1 3 1
+EPDFPage_FindViewport 3 1 1
+EPDFPage_Flatten 3 1 3
+EPDFPage_FlattenAnnotations 3 1 1 3 3 1
+EPDFPage_GetAnnotByName 1 1 1
+EPDFPage_GetAnnotByObjectNumber 1 1 3
+EPDFPage_GetAnnotCountRaw 3 1 3
+EPDFPage_GetAnnotIndexByNameRaw 3 1 3 1
+EPDFPage_GetAnnotIndexByObjectNumberRaw 3 1 3 3
+EPDFPage_GetAnnotRaw 1 1 3 3
+EPDFPage_GetObjectNumber 3 1
+EPDFPage_GetParsedSize 0 1 1
+EPDFPage_GetViewport 1 1 3
+EPDFPage_GetViewportRaw 1 1 3 3
+EPDFPage_ImportAnnotsRaw 0 1 3 1 3
+EPDFPage_ImportRaw 0 1 1 3
+EPDFPage_InsertBlankRaw 0 1 3 8 8 3
+EPDFPage_IsContentCurrent 0 1
+EPDFPage_IsValid 0 1
+EPDFPage_MoveAnnots 0 1 1 3 3
+EPDFPage_MoveAnnotsRaw 0 1 3 1 3 3
+EPDFPage_PromoteInlineAnnotsRaw 3 1 3
+EPDFPage_RemoveAnnot 0 1 3
+EPDFPage_RemoveAnnotByName 0 1 1
+EPDFPage_RemoveAnnotByObjectNumber 0 1 3
+EPDFPage_RemoveAnnotRaw 0 1 3 3
+EPDFPage_RemoveViewport 0 1 3
+EPDFPage_RemoveViewportRaw 0 1 3 3
+EPDFPage_ResetRenderCache 0 1
+EPDFSig_CloseModel - 1
+EPDFSig_Count 3 1
+EPDFSig_DigestByteRange 0 1 1 3 4 1
+EPDFSig_DigestFileRange 0 1 1 3 4 1
+EPDFSig_GetByteRange 0 1 3 1
+EPDFSig_GetContents 3 1 3 1 3
+EPDFSig_GetCoverage 3 1 3
+EPDFSig_GetDocMDPPermission 3 1 3
+EPDFSig_GetFieldMDPAction 3 1 3
+EPDFSig_GetFieldName 3 1 3 6 3
+EPDFSig_GetFieldNameAt 3 1 3 3 3 6 3
+EPDFSig_GetFieldNameCount 3 1 3 3
+EPDFSig_GetFieldObjNum 3 1 3
+EPDFSig_GetIndexByFieldObjNum 3 1 3
+EPDFSig_GetKind 3 1 3
+EPDFSig_GetLockAction 3 1 3
+EPDFSig_GetLockPermission 3 1 3
+EPDFSig_GetRevisionIndex 3 1 3
+EPDFSig_GetSeedValueFilter 3 1 3 6 3
+EPDFSig_GetSeedValueListAt 3 1 3 3 3 6 3
+EPDFSig_GetSeedValueListCount 3 1 3 3
+EPDFSig_GetSeedValueMDP 3 1 3
+EPDFSig_GetSeedValuePresentFlags 3 1 3
+EPDFSig_GetSeedValueRequiredFlags 3 1 3
+EPDFSig_GetSeedValueVersion 3 1 3
+EPDFSig_GetString 3 1 3 3 6 3
+EPDFSig_GetValueObjNum 3 1 3
+EPDFSig_GetWidgetObjNum 3 1 3
+EPDFSig_GetWidgetPageObjNum 3 1 3
+EPDFSig_HasSeedValue 0 1 3
+EPDFSig_IsCatalogCertification 0 1 3
+EPDFSig_IsRevisionChainValid 0 1
+EPDFSig_IsSigned 0 1 3
+EPDFSig_LoadModel 1 1
+EPDFSig_Prepare 3 1 3 1
+EPDFSig_SaveCandidate 0 1 3 1 1 1 1
+EPDFSig_SaveCandidateToOwnedBuffer 1 1 3 1 1 1
+EPDFSig_Seal 0 4 7 7 7 3 1 1 1 4 1
+EPDFSig_SealSpan 0 4 7 7 7 1 1 1
+EPDFSig_SetFieldLock 0 1 3 3 6 3 3
+EPDFSig_WriteContents 0 4 7 7 7 4 3
+EPDFText_GetCharGeometry 0 1 3 1
+EPDFText_GetCharToTextMap 3 1 1 3
+EPDFText_GetPageGeometry 3 1 3 3 1
+EPDFText_GetTextFull 3 1 1 3
+EPDFText_RedactInQuads 0 1 1 3 0 0
+EPDFText_RedactInRect 0 1 1 0 0
+EPDFViewport_AddMeasure 1 1
+EPDFViewport_Close - 1
+EPDFViewport_GetBBox 0 1 1
+EPDFViewport_GetMeasure 1 1
+EPDFViewport_GetName 3 1 6 3
+EPDFViewport_RemoveMeasure 0 1
+EPDFViewport_SetBBox 0 1 1
+EPDFViewport_SetName 0 1 1
+FORM_CanRedo 0 1 1
+FORM_CanUndo 0 1 1
+FORM_DoDocumentAAction - 1 3
+FORM_DoDocumentJSAction - 1
+FORM_DoDocumentOpenAction - 1
+FORM_DoPageAAction - 1 1 3
+FORM_ForceToKillFocus 0 1
+FORM_GetFocusedAnnot 0 1 1 1
+FORM_GetFocusedText 3 1 1 1 3
+FORM_GetSelectedText 3 1 1 1 3
+FORM_GetTextDirection 3 1 1
+FORM_IsIndexSelected 0 1 1 3
+FORM_OnAfterLoadPage - 1 1
+FORM_OnBeforeClosePage - 1 1
+FORM_OnChar 0 1 1 3 3
+FORM_OnFocus 0 1 1 3 8 8
+FORM_OnKeyDown 0 1 1 3 3
+FORM_OnKeyUp 0 1 1 3 3
+FORM_OnLButtonDoubleClick 0 1 1 3 8 8
+FORM_OnLButtonDown 0 1 1 3 8 8
+FORM_OnLButtonUp 0 1 1 3 8 8
+FORM_OnMouseMove 0 1 1 3 8 8
+FORM_OnMouseWheel 0 1 1 3 1 3 3
+FORM_OnRButtonDown 0 1 1 3 8 8
+FORM_OnRButtonUp 0 1 1 3 8 8
+FORM_Redo 0 1 1
+FORM_ReplaceAndKeepSelection - 1 1 1
+FORM_ReplaceSelection - 1 1 1
+FORM_SelectAllText 0 1 1
+FORM_SetFocusedAnnot 0 1 1
+FORM_SetIndexSelected 0 1 1 3 0
+FORM_SetTextDirection 0 1 1 3
+FORM_Undo 0 1 1
+FPDF_AddInstalledFont - 1 4 3
+FPDF_CloseDocument - 1
+FPDF_ClosePage - 1
+FPDF_CloseXObject - 1
+FPDF_CopyViewerPreferences 0 1 1
+FPDF_CountNamedDests 3 1
+FPDF_CreateClipPath 1 5 5 5 5
+FPDF_CreateNewDocument 1
+FPDF_DestroyClipPath - 1
+FPDF_DestroyLibrary -
+FPDF_DeviceToPage 0 1 3 3 3 3 3 3 3 1 1
+FPDF_DocumentHasValidCrossReferenceTable 0 1
+FPDF_FFLDraw - 1 1 1 3 3 3 3 3 3
+FPDF_FreeDefaultSystemFontInfo - 1
+FPDF_GetDefaultSystemFontInfo 1
+FPDF_GetDefaultTTFMap 1
+FPDF_GetDefaultTTFMapCount 3
+FPDF_GetDefaultTTFMapEntry 1 3
+FPDF_GetDocPermissions 3 1
+FPDF_GetDocUserPermissions 3 1
+FPDF_GetFileIdentifier 3 1 3 1 3
+FPDF_GetFileVersion 0 1 1
+FPDF_GetFormType 3 1
+FPDF_GetLastError 3
+FPDF_GetMetaText 3 1 2 1 3
+FPDF_GetNamedDest 1 1 3 1 1
+FPDF_GetNamedDestByName 1 1 2
+FPDF_GetPageAAction 1 1 3
+FPDF_GetPageBoundingBox 0 1 1
+FPDF_GetPageCount 3 1
+FPDF_GetPageHeight 8 1
+FPDF_GetPageHeightF 5 1
+FPDF_GetPageLabel 3 1 3 1 3
+FPDF_GetPageSizeByIndex 3 1 3 1 1
+FPDF_GetPageSizeByIndexF 0 1 3 1
+FPDF_GetPageWidth 8 1
+FPDF_GetPageWidthF 5 1
+FPDF_GetSecurityHandlerRevision 3 1
+FPDF_GetSignatureCount 3 1
+FPDF_GetSignatureObject 1 1 3
+FPDF_GetTrailerEnds 3 1 1 3
+FPDF_GetXFAPacketContent 0 1 3 1 3 1
+FPDF_GetXFAPacketCount 3 1
+FPDF_GetXFAPacketName 3 1 3 1 3
+FPDF_ImportNPagesToOne 1 1 5 5 3 3
+FPDF_ImportPages 0 1 1 2 3
+FPDF_ImportPagesByIndex 0 1 1 1 3 3
+FPDF_InitLibrary -
+FPDF_InitLibraryWithConfig - 1
+FPDF_LoadCustomDocument 1 1 2
+FPDF_LoadDocument 1 4 2
+FPDF_LoadMemDocument 1 1 3 2
+FPDF_LoadMemDocument64 1 1 3 2
+FPDF_LoadPage 1 1 3
+FPDF_LoadXFA 0 1
+FPDF_MovePages 0 1 1 3 3
+FPDF_NewFormObjectFromXObject 1 1
+FPDF_NewXObjectFromPage 1 1 1 3
+FPDF_PageToDevice 0 1 3 3 3 3 3 8 8 1 1
+FPDF_RemoveFormFieldHighlight - 1
+FPDF_RenderPage_Close - 1
+FPDF_RenderPage_Continue 3 1 1
+FPDF_RenderPageBitmap - 1 1 3 3 3 3 3 3
+FPDF_RenderPageBitmap_Start 3 1 1 3 3 3 3 3 3 1
+FPDF_RenderPageBitmapWithColorScheme_Start 3 1 1 3 3 3 3 3 3 1 1
+FPDF_RenderPageBitmapWithMatrix - 1 1 1 1 3
+FPDF_SaveAsCopy 0 1 1 3
+FPDF_SaveWithVersion 0 1 1 3 3
+FPDF_SetFormFieldHighlightAlpha - 1 3
+FPDF_SetFormFieldHighlightColor - 1 3 3
+FPDF_SetSandBoxPolicy - 3 0
+FPDF_SetSystemFontInfo - 1
+FPDF_StructElement_Attr_CountChildren 3 1
+FPDF_StructElement_Attr_GetBlobValue 0 1 1 3 1
+FPDF_StructElement_Attr_GetBooleanValue 0 1 1
+FPDF_StructElement_Attr_GetChildAtIndex 1 1 3
+FPDF_StructElement_Attr_GetCount 3 1
+FPDF_StructElement_Attr_GetName 0 1 3 1 3 1
+FPDF_StructElement_Attr_GetNumberValue 0 1 1
+FPDF_StructElement_Attr_GetStringValue 0 1 1 3 1
+FPDF_StructElement_Attr_GetType 3 1
+FPDF_StructElement_Attr_GetValue 1 1 2
+FPDF_StructElement_CountChildren 3 1
+FPDF_StructElement_GetActualText 3 1 1 3
+FPDF_StructElement_GetAltText 3 1 1 3
+FPDF_StructElement_GetAttributeAtIndex 1 1 3
+FPDF_StructElement_GetAttributeCount 3 1
+FPDF_StructElement_GetChildAtIndex 1 1 3
+FPDF_StructElement_GetChildMarkedContentID 3 1 3
+FPDF_StructElement_GetExpansion 3 1 1 3
+FPDF_StructElement_GetID 3 1 1 3
+FPDF_StructElement_GetLang 3 1 1 3
+FPDF_StructElement_GetMarkedContentID 3 1
+FPDF_StructElement_GetMarkedContentIdAtIndex 3 1 3
+FPDF_StructElement_GetMarkedContentIdCount 3 1
+FPDF_StructElement_GetObjType 3 1 1 3
+FPDF_StructElement_GetParent 1 1
+FPDF_StructElement_GetRawType 3 1 6 3
+FPDF_StructElement_GetStringAttribute 3 1 2 1 3
+FPDF_StructElement_GetTitle 3 1 1 3
+FPDF_StructElement_GetType 3 1 1 3
+FPDF_StructTree_Close - 1
+FPDF_StructTree_CountChildren 3 1
+FPDF_StructTree_GetChildAtIndex 1 1 3
+FPDF_StructTree_GetForPage 1 1
+FPDF_VIEWERREF_GetDuplex 3 1
+FPDF_VIEWERREF_GetName 3 1 2 4 3
+FPDF_VIEWERREF_GetNumCopies 3 1
+FPDF_VIEWERREF_GetPrintPageRange 1 1
+FPDF_VIEWERREF_GetPrintPageRangeCount 3 1
+FPDF_VIEWERREF_GetPrintPageRangeElement 3 1 3
+FPDF_VIEWERREF_GetPrintScaling 0 1
+FPDFAction_GetDest 1 1 1
+FPDFAction_GetFilePath 3 1 1 3
+FPDFAction_GetType 3 1
+FPDFAction_GetURIPath 3 1 1 1 3
+FPDFAnnot_AddFileAttachment 1 1 1
+FPDFAnnot_AddInkStroke 3 1 1 3
+FPDFAnnot_AppendAttachmentPoints 0 1 1
+FPDFAnnot_AppendObject 0 1 1
+FPDFAnnot_CountAttachmentPoints 3 1
+FPDFAnnot_GetAP 3 1 3 6 3
+FPDFAnnot_GetAttachmentPoints 0 1 3 1
+FPDFAnnot_GetBorder 0 1 1 1 1
+FPDFAnnot_GetColor 0 1 3 1 1 1 1
+FPDFAnnot_GetFileAttachment 1 1
+FPDFAnnot_GetFlags 3 1
+FPDFAnnot_GetFocusableSubtypes 0 1 1 3
+FPDFAnnot_GetFocusableSubtypesCount 3 1
+FPDFAnnot_GetFontColor 0 1 1 1 1 1
+FPDFAnnot_GetFontSize 0 1 1 1
+FPDFAnnot_GetFormAdditionalActionJavaScript 3 1 1 3 6 3
+FPDFAnnot_GetFormControlCount 3 1 1
+FPDFAnnot_GetFormControlIndex 3 1 1
+FPDFAnnot_GetFormFieldAlternateName 3 1 1 6 3
+FPDFAnnot_GetFormFieldAtPoint 1 1 1 1
+FPDFAnnot_GetFormFieldExportValue 3 1 1 6 3
+FPDFAnnot_GetFormFieldFlags 3 1 1
+FPDFAnnot_GetFormFieldName 3 1 1 6 3
+FPDFAnnot_GetFormFieldType 3 1 1
+FPDFAnnot_GetFormFieldValue 3 1 1 6 3
+FPDFAnnot_GetInkListCount 3 1
+FPDFAnnot_GetInkListPath 3 1 3 1 3
+FPDFAnnot_GetLine 0 1 1 1
+FPDFAnnot_GetLink 1 1
+FPDFAnnot_GetLinkedAnnot 1 1 2
+FPDFAnnot_GetNumberValue 0 1 2 1
+FPDFAnnot_GetObject 1 1 3
+FPDFAnnot_GetObjectCount 3 1
+FPDFAnnot_GetOptionCount 3 1 1
+FPDFAnnot_GetOptionLabel 3 1 1 3 6 3
+FPDFAnnot_GetRect 0 1 1
+FPDFAnnot_GetStringValue 3 1 2 6 3
+FPDFAnnot_GetSubtype 3 1
+FPDFAnnot_GetValueType 3 1 2
+FPDFAnnot_GetVertices 3 1 1 3
+FPDFAnnot_HasAttachmentPoints 0 1
+FPDFAnnot_HasKey 0 1 2
+FPDFAnnot_IsChecked 0 1 1
+FPDFAnnot_IsObjectSupportedSubtype 0 3
+FPDFAnnot_IsOptionSelected 0 1 1 3
+FPDFAnnot_IsSupportedSubtype 0 3
+FPDFAnnot_RemoveInkList 0 1
+FPDFAnnot_RemoveObject 0 1 3
+FPDFAnnot_SetAP 0 1 3 1
+FPDFAnnot_SetAttachmentPoints 0 1 3 1
+FPDFAnnot_SetBorder 0 1 5 5 5
+FPDFAnnot_SetColor 0 1 3 3 3 3 3
+FPDFAnnot_SetFlags 0 1 3
+FPDFAnnot_SetFocusableSubtypes 0 1 1 3
+FPDFAnnot_SetFontColor 0 1 1 3 3 3
+FPDFAnnot_SetFormFieldFlags 0 1 1 3
+FPDFAnnot_SetRect 0 1 1
+FPDFAnnot_SetStringValue 0 1 2 1
+FPDFAnnot_SetURI 0 1 4
+FPDFAnnot_UpdateObject 0 1 1
+FPDFAttachment_GetAFRelationship 3 1 6 3
+FPDFAttachment_GetDescription 3 1 6 3
+FPDFAttachment_GetFile 0 1 1 3 1
+FPDFAttachment_GetName 3 1 6 3
+FPDFAttachment_GetStringValue 3 1 2 6 3
+FPDFAttachment_GetSubtype 3 1 6 3
+FPDFAttachment_GetValueType 3 1 2
+FPDFAttachment_HasKey 0 1 2
+FPDFAttachment_SetDescription 0 1 1
+FPDFAttachment_SetFile 0 1 1 1 3
+FPDFAttachment_SetStringValue 0 1 2 1
+FPDFAvail_Create 1 1 1
+FPDFAvail_Destroy - 1
+FPDFAvail_GetDocument 1 1 2
+FPDFAvail_GetFirstPageNum 3 1
+FPDFAvail_IsDocAvail 3 1 1
+FPDFAvail_IsFormAvail 3 1 1
+FPDFAvail_IsLinearized 3 1
+FPDFAvail_IsPageAvail 3 1 3 1
+FPDFBitmap_Create 1 3 3 3
+FPDFBitmap_CreateEx 1 3 3 3 1 3
+FPDFBitmap_Destroy - 1
+FPDFBitmap_FillRect 0 1 3 3 3 3 3
+FPDFBitmap_GetBuffer 1 1
+FPDFBitmap_GetFormat 3 1
+FPDFBitmap_GetHeight 3 1
+FPDFBitmap_GetStride 3 1
+FPDFBitmap_GetWidth 3 1
+FPDFBookmark_Find 1 1 1
+FPDFBookmark_GetAction 1 1
+FPDFBookmark_GetColor 0 1 1 1 1
+FPDFBookmark_GetCount 3 1
+FPDFBookmark_GetDest 1 1 1
+FPDFBookmark_GetFirstChild 1 1 1
+FPDFBookmark_GetNextSibling 1 1 1
+FPDFBookmark_GetStyle 3 1
+FPDFBookmark_GetTitle 3 1 1 3
+FPDFCatalog_GetLanguage 3 1 6 3
+FPDFCatalog_IsTagged 0 1
+FPDFCatalog_SetLanguage 0 1 1
+FPDFClipPath_CountPaths 3 1
+FPDFClipPath_CountPathSegments 3 1 3
+FPDFClipPath_GetPathSegment 1 1 3 3
+FPDFDest_GetDestPageIndex 3 1 1
+FPDFDest_GetLocationInPage 0 1 1 1 1 1 1 1
+FPDFDest_GetView 3 1 1 1
+FPDFDoc_AddAttachment 1 1 1
+FPDFDoc_CloseJavaScriptAction - 1
+FPDFDoc_DeleteAttachment 0 1 3
+FPDFDOC_ExitFormFillEnvironment - 1
+FPDFDoc_GetAttachment 1 1 3
+FPDFDoc_GetAttachmentCount 3 1
+FPDFDoc_GetJavaScriptAction 1 1 3
+FPDFDoc_GetJavaScriptActionCount 3 1
+FPDFDoc_GetPageMode 3 1
+FPDFDOC_InitFormFillEnvironment 1 1 1
+FPDFFont_Close - 1
+FPDFFont_GetAscent 0 1 5 1
+FPDFFont_GetBaseFontName 3 1 4 3
+FPDFFont_GetDescent 0 1 5 1
+FPDFFont_GetFamilyName 3 1 4 3
+FPDFFont_GetFlags 3 1
+FPDFFont_GetFontData 0 1 4 3 1
+FPDFFont_GetGlyphPath 1 1 3 5
+FPDFFont_GetGlyphWidth 0 1 3 5 1
+FPDFFont_GetIsEmbedded 3 1
+FPDFFont_GetItalicAngle 0 1 1
+FPDFFont_GetWeight 3 1
+FPDFFormObj_CountObjects 3 1
+FPDFFormObj_GetObject 1 1 3
+FPDFFormObj_RemoveObject 0 1 1
+FPDFGlyphPath_CountGlyphSegments 3 1
+FPDFGlyphPath_GetGlyphPathSegment 1 1 3
+FPDFImageObj_GetBitmap 1 1
+FPDFImageObj_GetIccProfileDataDecoded 0 1 1 4 3 1
+FPDFImageObj_GetImageDataDecoded 3 1 1 3
+FPDFImageObj_GetImageDataRaw 3 1 1 3
+FPDFImageObj_GetImageFilter 3 1 3 1 3
+FPDFImageObj_GetImageFilterCount 3 1
+FPDFImageObj_GetImageMetadata 0 1 1 1
+FPDFImageObj_GetImagePixelSize 0 1 1 1
+FPDFImageObj_GetRenderedBitmap 1 1 1 1
+FPDFImageObj_LoadJpegFile 0 1 3 1 1
+FPDFImageObj_LoadJpegFileInline 0 1 3 1 1
+FPDFImageObj_SetBitmap 0 1 3 1 1
+FPDFImageObj_SetMatrix 0 1 8 8 8 8 8 8
+FPDFJavaScriptAction_GetName 3 1 6 3
+FPDFJavaScriptAction_GetScript 3 1 6 3
+FPDFLink_CloseWebLinks - 1
+FPDFLink_CountQuadPoints 3 1
+FPDFLink_CountRects 3 1 3
+FPDFLink_CountWebLinks 3 1
+FPDFLink_Enumerate 0 1 1 1
+FPDFLink_GetAction 1 1
+FPDFLink_GetAnnot 1 1 1
+FPDFLink_GetAnnotRect 0 1 1
+FPDFLink_GetDest 1 1 1
+FPDFLink_GetLinkAtPoint 1 1 8 8
+FPDFLink_GetLinkZOrderAtPoint 3 1 8 8
+FPDFLink_GetQuadPoints 0 1 3 1
+FPDFLink_GetRect 0 1 3 3 1 1 1 1
+FPDFLink_GetTextRange 0 1 3 1 1
+FPDFLink_GetURL 3 1 3 1 3
+FPDFLink_LoadWebLinks 1 1
+FPDFPage_CloseAnnot - 1
+FPDFPage_CountObjects 3 1
+FPDFPage_CreateAnnot 1 1 3
+FPDFPage_Delete - 1 3
+FPDFPage_Flatten 3 1 3
+FPDFPage_FormFieldZOrderAtPoint 3 1 1 8 8
+FPDFPage_GenerateContent 0 1
+FPDFPage_GetAnnot 1 1 3
+FPDFPage_GetAnnotCount 3 1
+FPDFPage_GetAnnotIndex 3 1 1
+FPDFPage_GetArtBox 0 1 1 1 1 1
+FPDFPage_GetBleedBox 0 1 1 1 1 1
+FPDFPage_GetCropBox 0 1 1 1 1 1
+FPDFPage_GetDecodedThumbnailData 3 1 1 3
+FPDFPage_GetMediaBox 0 1 1 1 1 1
+FPDFPage_GetObject 1 1 3
+FPDFPage_GetRawThumbnailData 3 1 1 3
+FPDFPage_GetRotation 3 1
+FPDFPage_GetThumbnailAsBitmap 1 1
+FPDFPage_GetTrimBox 0 1 1 1 1 1
+FPDFPage_HasFormFieldAtPoint 3 1 1 8 8
+FPDFPage_HasTransparency 0 1
+FPDFPage_InsertClipPath - 1 1
+FPDFPage_InsertObject 0 1 1
+FPDFPage_InsertObjectAtIndex 0 1 1 3
+FPDFPage_New 1 1 3 8 8
+FPDFPage_RemoveAnnot 0 1 3
+FPDFPage_RemoveObject 0 1 1
+FPDFPage_SetArtBox - 1 5 5 5 5
+FPDFPage_SetBleedBox - 1 5 5 5 5
+FPDFPage_SetCropBox - 1 5 5 5 5
+FPDFPage_SetMediaBox - 1 5 5 5 5
+FPDFPage_SetRotation - 1 3
+FPDFPage_SetTrimBox - 1 5 5 5 5
+FPDFPage_TransformAnnots - 1 8 8 8 8 8 8
+FPDFPage_TransFormWithClip 0 1 1 1
+FPDFPageObj_AddExistingMark 0 1 1
+FPDFPageObj_AddMark 1 1 2
+FPDFPageObj_CountMarks 3 1
+FPDFPageObj_CreateNewPath 1 5 5
+FPDFPageObj_CreateNewRect 1 5 5 5 5
+FPDFPageObj_CreateTextObj 1 1 1 5
+FPDFPageObj_Destroy - 1
+FPDFPageObj_GetBounds 0 1 1 1 1 1
+FPDFPageObj_GetClipPath 1 1
+FPDFPageObj_GetDashArray 0 1 1 3
+FPDFPageObj_GetDashCount 3 1
+FPDFPageObj_GetDashPhase 0 1 1
+FPDFPageObj_GetFillColor 0 1 1 1 1 1
+FPDFPageObj_GetIsActive 0 1 1
+FPDFPageObj_GetLineCap 3 1
+FPDFPageObj_GetLineJoin 3 1
+FPDFPageObj_GetMark 1 1 3
+FPDFPageObj_GetMarkedContentID 3 1
+FPDFPageObj_GetMatrix 0 1 1
+FPDFPageObj_GetRenderedFillPattern 1 1 1
+FPDFPageObj_GetRenderedStrokePattern 1 1 1
+FPDFPageObj_GetRotatedBounds 0 1 1
+FPDFPageObj_GetStrokeColor 0 1 1 1 1 1
+FPDFPageObj_GetStrokeWidth 0 1 1
+FPDFPageObj_GetType 3 1
+FPDFPageObj_HasTransparency 0 1
+FPDFPageObj_NewImageObj 1 1
+FPDFPageObj_NewTextObj 1 1 2 5
+FPDFPageObj_RemoveMark 0 1 1
+FPDFPageObj_SetBlendMode - 1 2
+FPDFPageObj_SetDashArray 0 1 1 3 5
+FPDFPageObj_SetDashPhase 0 1 5
+FPDFPageObj_SetFillColor 0 1 3 3 3 3
+FPDFPageObj_SetIsActive 0 1 0
+FPDFPageObj_SetLineCap 0 1 3
+FPDFPageObj_SetLineJoin 0 1 3
+FPDFPageObj_SetMatrix 0 1 1
+FPDFPageObj_SetStrokeColor 0 1 3 3 3 3
+FPDFPageObj_SetStrokeWidth 0 1 5
+FPDFPageObj_Transform - 1 8 8 8 8 8 8
+FPDFPageObj_TransformClipPath - 1 8 8 8 8 8 8
+FPDFPageObj_TransformF 0 1 1
+FPDFPageObjMark_CountParams 3 1
+FPDFPageObjMark_GetName 0 1 6 3 1
+FPDFPageObjMark_GetParamBlobValue 0 1 2 4 3 1
+FPDFPageObjMark_GetParamFloatValue 0 1 2 1
+FPDFPageObjMark_GetParamIntValue 0 1 2 1
+FPDFPageObjMark_GetParamKey 0 1 3 6 3 1
+FPDFPageObjMark_GetParamStringValue 0 1 2 6 3 1
+FPDFPageObjMark_GetParamValueType 3 1 2
+FPDFPageObjMark_RemoveParam 0 1 1 2
+FPDFPageObjMark_SetBlobParam 0 1 1 1 2 4 3
+FPDFPageObjMark_SetFloatParam 0 1 1 1 2 5
+FPDFPageObjMark_SetIntParam 0 1 1 1 2 3
+FPDFPageObjMark_SetStringParam 0 1 1 1 2 2
+FPDFPath_BezierTo 0 1 5 5 5 5 5 5
+FPDFPath_Close 0 1
+FPDFPath_CountSegments 3 1
+FPDFPath_GetBezierControlPoints 0 1 3 1 1
+FPDFPath_GetDrawMode 0 1 1 1
+FPDFPath_GetPathSegment 1 1 3
+FPDFPath_LineTo 0 1 5 5
+FPDFPath_MoveTo 0 1 5 5
+FPDFPath_SetDrawMode 0 1 3 0
+FPDFPathSegment_GetClose 0 1
+FPDFPathSegment_GetPoint 0 1 1 1
+FPDFPathSegment_GetType 3 1
+FPDFSignatureObj_GetByteRange 3 1 1 3
+FPDFSignatureObj_GetContents 3 1 1 3
+FPDFSignatureObj_GetDocMDPPermission 3 1
+FPDFSignatureObj_GetReason 3 1 1 3
+FPDFSignatureObj_GetSubFilter 3 1 4 3
+FPDFSignatureObj_GetTime 3 1 4 3
+FPDFText_ClosePage - 1
+FPDFText_CountChars 3 1
+FPDFText_CountRects 3 1 3 3
+FPDFText_FindClose - 1
+FPDFText_FindNext 0 1
+FPDFText_FindPrev 0 1
+FPDFText_FindStart 1 1 1 3 3
+FPDFText_GetBoundedText 3 1 8 8 8 8 1 3
+FPDFText_GetCharAngle 5 1 3
+FPDFText_GetCharBox 0 1 3 1 1 1 1
+FPDFText_GetCharIndexAtPos 3 1 8 8 8 8
+FPDFText_GetCharIndexFromTextIndex 3 1 3
+FPDFText_GetCharOrigin 0 1 3 1 1
+FPDFText_GetFillColor 0 1 3 1 1 1 1
+FPDFText_GetFontInfo 3 1 3 1 3 1
+FPDFText_GetFontSize 8 1 3
+FPDFText_GetFontWeight 3 1 3
+FPDFText_GetLooseCharBox 0 1 3 1
+FPDFText_GetMatrix 0 1 3 1
+FPDFText_GetRect 0 1 3 1 1 1 1
+FPDFText_GetSchCount 3 1
+FPDFText_GetSchResultIndex 3 1
+FPDFText_GetStrokeColor 0 1 3 1 1 1 1
+FPDFText_GetText 3 1 3 3 1
+FPDFText_GetTextIndexFromCharIndex 3 1 3
+FPDFText_GetTextObject 1 1 3
+FPDFText_GetUnicode 3 1 3
+FPDFText_HasUnicodeMapError 3 1 3
+FPDFText_IsGenerated 3 1 3
+FPDFText_IsHyphen 3 1 3
+FPDFText_LoadCidType2Font 1 1 4 3 2 4 3
+FPDFText_LoadFont 1 1 4 3 3 0
+FPDFText_LoadPage 1 1
+FPDFText_LoadStandardFont 1 1 2
+FPDFText_SetCharcodes 0 1 1 3
+FPDFText_SetPositions 0 1 1 3
+FPDFText_SetText 0 1 1
+FPDFTextObj_GetFont 1 1
+FPDFTextObj_GetFontSize 0 1 1
+FPDFTextObj_GetRenderedBitmap 1 1 1 1 5
+FPDFTextObj_GetText 3 1 1 6 3
+FPDFTextObj_GetTextRenderMode 3 1
+FPDFTextObj_SetFontSize 0 1 5
+FPDFTextObj_SetTextRenderMode 0 1 3
+`;
+
+function decode(table: string): Readonly<Record<keyof PdfFunctions, PdfFunctionSignature>> {
+  const out: Record<string, PdfFunctionSignature> = {};
+  for (const row of table.split('\n')) {
+    if (!row) continue;
+    const [name, result, ...params] = row.split(' ');
+    out[name!] = {
+      params: params.map((index) => SLOTS[Number(index)]!),
+      result: result === '-' ? null : SLOTS[Number(result)]!,
+    };
+  }
+  return out as Readonly<Record<keyof PdfFunctions, PdfFunctionSignature>>;
+}
+
+export const pdfFunctionSignatures = decode(TABLE);

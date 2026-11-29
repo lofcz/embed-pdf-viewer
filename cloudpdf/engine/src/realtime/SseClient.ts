@@ -1,20 +1,37 @@
-import { EngineError, EngineErrorCode } from '@embedpdf/engine-core/runtime';
+import {
+  EngineError,
+  EngineErrorCode,
+  type DocumentEventOf,
+  type EditSessionStatus,
+} from '@embedpdf/engine-core/runtime';
+import { EditSessionStatusSchema } from '@embedpdf/engine-core/wire';
 
-import type { AuditEventRow } from './auditRowToEvent';
+import type { AuditEventRow } from './auditRowToEvents';
 import type { HttpClient } from '../transport/HttpClient';
+
+/** Why the stream can't be followed change by change (`stream.desynced`). */
+export type DesyncReason = DocumentEventOf<'stream.desynced'>['reason'];
 
 export interface SseClientOptions {
   http: HttpClient;
   path: string;
   /** Resume cursor for the first connect (manifest `auditHead` /
-   *  `lastServerId`); `null` subscribes "from now". */
+   *  `lastServerSequence`); `null` subscribes "from now". */
   initialCursor: number | null;
   /** One parsed audit row, in id order. The cursor has already advanced. */
   onRow(row: AuditEventRow): void;
-  /** Server says the gap is too large to replay — refetch state. */
-  onFullRefresh(): void;
+  /**
+   * The server sent `full-refresh` in place of rows: the gap is too large to
+   * replay, or a row holds a kind of change this client's version doesn't
+   * have. Refetch state.
+   */
+  onFullRefresh(reason: DesyncReason): void;
   /** Auth is permanently gone (401/403); the client stopped for good. */
   onAuthLost(): void;
+  /** The editing session's `session` event: every object number it holds, and its expiry. */
+  onSession?(status: EditSessionStatus): void;
+  /** The stream is up (`true`) or down (`false`). */
+  onConnected?(connected: boolean): void;
 }
 
 /**
@@ -41,8 +58,8 @@ export class SseClient {
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryDelayMs = 500;
 
-  constructor(private readonly opts: SseClientOptions) {
-    this.cursor = opts.initialCursor;
+  constructor(private readonly options: SseClientOptions) {
+    this.cursor = options.initialCursor;
   }
 
   open(): void {
@@ -64,20 +81,25 @@ export class SseClient {
     const startedAt = Date.now();
     this.abort = new AbortController();
     try {
-      const res = await this.opts.http.stream(
-        this.opts.path,
+      const res = await this.options.http.stream(
+        this.options.path,
         this.cursor !== null ? { 'Last-Event-ID': String(this.cursor) } : {},
         this.abort.signal,
       );
       if (res.status === 401 || res.status === 403) {
         this.closed = true;
-        this.opts.onAuthLost();
+        this.options.onAuthLost();
         return;
       }
       if (!res.ok || !res.body) {
         throw new EngineError(EngineErrorCode.Network, `events stream HTTP ${res.status}`);
       }
-      await this.consume(res.body);
+      this.options.onConnected?.(true);
+      try {
+        await this.consume(res.body);
+      } finally {
+        this.options.onConnected?.(false);
+      }
       // Stream ended (server close / auth-expiring / network): reconnect.
       if (Date.now() - startedAt >= 30_000) this.retryDelayMs = 500;
     } catch {
@@ -120,22 +142,36 @@ export class SseClient {
     if (id !== null && Number.isFinite(id)) this.cursor = id;
     if (event === 'mutation') {
       try {
-        this.opts.onRow(JSON.parse(data.join('\n')) as AuditEventRow);
+        this.options.onRow(JSON.parse(data.join('\n')) as AuditEventRow);
       } catch {
         // A malformed row advances the cursor and is skipped; the audit log
         // remains the source of truth for anyone who refetches.
       }
+    } else if (event === 'session') {
+      const parsed = safeJson(data.join('\n'));
+      const status = EditSessionStatusSchema.safeParse(parsed);
+      if (status.success) this.options.onSession?.(status.data);
     } else if (event === 'full-refresh') {
-      this.opts.onFullRefresh();
+      // A server older than the reason sends none: it only refreshes a client too far behind.
+      const sent = (safeJson(data.join('\n')) as { reason?: unknown } | null)?.reason;
+      this.options.onFullRefresh(sent === 'unknown-change' ? sent : 'backlog-overflow');
     } else if (event === 'auth-revoked') {
       // Terminal: the credential is dead by decree, not by clock — never
       // retry against it (a reconnect would just 401; this saves the trip
       // and surfaces the loss immediately).
       this.closed = true;
       this.abort?.abort();
-      this.opts.onAuthLost();
+      this.options.onAuthLost();
     }
     // 'auth-expiring' needs no handling: the server ends the stream right
     // after, and the reconnect path fetches a fresh token.
+  }
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
   }
 }

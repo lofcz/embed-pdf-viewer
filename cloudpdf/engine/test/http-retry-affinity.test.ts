@@ -1,14 +1,15 @@
 import { describe, expect, test, vi } from 'vitest';
 import { AbortError } from '@embedpdf/engine-core/runtime';
+import { API_VERSION } from '@embedpdf/engine-core/wire';
 import { HttpClient } from '../src/transport/HttpClient';
 
 /**
- * Transport backpressure + affinity header (plan
- * `2026-08-26-client-backpressure-affinity-header.md`).
+ * Transport backpressure + the `X-CloudPDF-Doc` affinity header (see
+ * `cloudpdf/server/deploy/helm/DEPLOY.md`, "Load balancing & doc affinity").
  *
- * Retry is keyed on OUR 503 codes (`EngineBusy`, `EngineRestarting`) —
- * both mean NOTHING HAPPENED server-side, so retrying is
- * method-agnostic-safe. Foreign 503s keep their old semantics.
+ * Retry is keyed on our 503 codes (`EngineBusy`, `EngineRestarting`) —
+ * both mean nothing happened server-side, so retrying is
+ * method-agnostic-safe. Foreign 503s are returned without a retry.
  */
 
 type FetchStep =
@@ -148,5 +149,97 @@ describe("X-CloudPDF-Doc emission (default ON — routing hints are client behav
       signal(),
     );
     expect(new Headers(calls[0]!.init.headers).get('x-cloudpdf-doc')).toBe('docZ');
+  });
+});
+
+describe('one client per open document', () => {
+  test('each keeps its own session and CDN binding, and the engine client its settings', async () => {
+    const { fetch, calls } = scriptedFetch([busy503(), { status: 200, body: {} }]);
+    const retries: string[] = [];
+    const engineClient = client(fetch, {
+      token: 'engine-token',
+      docAffinityHeader: false,
+      onRetry: (info: { code: string }) => retries.push(info.code),
+    });
+    const first = engineClient.forDocument({ sessionId: 'cloud:first' });
+    const second = engineClient.forDocument({ sessionId: 'cloud:second', token: 'doc-token' });
+
+    await first.postJson('/v1/docs/d1/layers/default/x', {}, (raw) => raw, signal(), {
+      write: { opId: 'op-1' },
+    });
+    await second.postJson('/v1/docs/d1/layers/default/x', {}, (raw) => raw, signal(), {
+      write: { opId: 'op-2' },
+    });
+    const sent = calls.map((call) => new Headers(call.init.headers));
+    // The first write was shed once and retried: the engine client's `onRetry` heard it.
+    expect(retries).toEqual(['EngineBusy']);
+    expect(sent.map((headers) => headers.get('x-engine-session-id'))).toEqual([
+      'cloud:first',
+      'cloud:first',
+      'cloud:second',
+    ]);
+    expect(sent.map((headers) => headers.get('authorization'))).toEqual([
+      'Bearer engine-token',
+      'Bearer engine-token',
+      'Bearer doc-token',
+    ]);
+    expect(sent.every((headers) => headers.get('x-cloudpdf-doc') === null)).toBe(true);
+
+    first.setCdnAccess({ cdn: null, docId: 'd1', layerName: 'default' });
+    expect(first.currentCdnBinding).not.toBeNull();
+    expect(second.currentCdnBinding).toBeNull();
+    expect(engineClient.currentCdnBinding).toBeNull();
+    expect(engineClient.sessionId).toBeNull();
+  });
+});
+
+describe('EmbedPDF-Version', () => {
+  test('every request to the server itself says which version the client speaks', async () => {
+    const { fetch, calls } = scriptedFetch([{ status: 200, body: {} }]);
+    const http = client(fetch);
+    await http.getJson('/v1/docs/docZ/head', (raw) => raw, signal());
+    await http.postJson('/v1/docs/docZ/annotations', {}, (raw) => raw, signal(), {
+      write: { opId: 'op1' },
+    });
+    expect(calls.map((call) => new Headers(call.init.headers).get('embedpdf-version'))).toEqual([
+      API_VERSION,
+      API_VERSION,
+    ]);
+  });
+});
+
+describe('reading through a CDN', () => {
+  const textPath = '/v1/docs/d1/layers/default/text/pages/obj:3/data@contentVersion=1';
+  const binding = {
+    docId: 'd1',
+    layerName: 'default',
+    cdn: {
+      adapter: 'custom-hmac',
+      baseUrlOverrides: { 'layer-page-text': 'https://cdn.example.test' },
+      authHeader: null,
+      signedQueryParams: { token: 'signed' },
+      signedCookies: null,
+      signedPathPolicies: null,
+    },
+  };
+
+  test('reads go to the CDN the server offered', async () => {
+    const { fetch, calls } = scriptedFetch([{ status: 200, body: {} }]);
+    const http = client(fetch, { token: 't' });
+    http.setCdnAccess(binding);
+    await http.getBytes(textPath, signal());
+    expect(calls[0]!.url).toBe(`https://cdn.example.test${textPath}?token=signed`);
+    // A CDN serves cached reads, which never depend on the client's version.
+    expect(new Headers(calls[0]!.init.headers).get('embedpdf-version')).toBeNull();
+  });
+
+  test('cdn: false reads from the server itself, CDN credentials or not', async () => {
+    const { fetch, calls } = scriptedFetch([{ status: 200, body: {} }]);
+    const http = client(fetch, { token: 't', cdn: false }).forDocument({ sessionId: 's' });
+    http.setCdnAccess(binding);
+    await http.getBytes(textPath, signal());
+    expect(calls[0]!.url).toBe(`https://api.example.test${textPath}`);
+    expect(new Headers(calls[0]!.init.headers).get('authorization')).toBe('Bearer t');
+    expect(http.usesCdn).toBe(false);
   });
 });

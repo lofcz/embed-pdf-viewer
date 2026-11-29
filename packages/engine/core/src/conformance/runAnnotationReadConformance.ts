@@ -1,19 +1,19 @@
+import { EVERY_PERMISSION } from './fixtureScope';
 import type {
   ConformanceTestRunner,
   ConformanceFixture,
   ConformanceOptions,
 } from './runMetadataConformance';
-import type { AnnotationListPageSnapshot } from '../annotation/AnnotationListSnapshot';
-import { AnnotationDTOSchema } from '../annotation/kinds';
-import type { AnnotationDTO } from '../annotation/kinds';
+import type { AnnotationList } from '../annotation/AnnotationList';
+import { AnnotationSchema } from '../annotation/kinds';
+import type { Annotation } from '../annotation/kinds';
 import type { Engine } from '../engine/Engine';
 import { EngineError } from '../errors/EngineError';
 import { EngineErrorCode } from '../errors/EngineErrorCode';
+import { annotationKey } from '../identity/annotationKey';
+import { toPageRef } from '../identity/PageRef';
 import { AbortError } from '../promise/AbortError';
-import {
-  AnnotationListPageSnapshotSchema,
-  AnnotationListSnapshotAllPagesSchema,
-} from '../wire/schemas';
+import { AnnotationListSchema } from '../wire/schemas';
 
 /**
  * Expected per-fixture annotation knowledge. The harness asserts against
@@ -46,10 +46,10 @@ export interface AnnotationReadConformanceFixture extends ConformanceFixture {
   /** At least this many `'caret'` annotations on the page. Defaults to 0. */
   minCaretCount?: number;
   /**
-   * `true` if the fixture has at least one weak annotation (no /NM, direct
-   * object). Drives the weak-ref + revision tests.
+   * `true` if the fixture page has at least one annotation born inline (a
+   * dictionary in `/Annots`, no object number). Drives the `baseIndex` tests.
    */
-  expectsWeakAnnotation: boolean;
+  expectsInlineAnnotation: boolean;
 }
 
 export interface AnnotationConformanceOptions extends Omit<ConformanceOptions, 'fixture'> {
@@ -58,79 +58,85 @@ export interface AnnotationConformanceOptions extends Omit<ConformanceOptions, '
 
 export function runAnnotationReadConformance(
   runner: ConformanceTestRunner,
-  opts: AnnotationConformanceOptions,
+  options: AnnotationConformanceOptions,
 ): void {
   const { describe, test, beforeAll, afterAll, expect } = runner;
 
-  describe(`annotation read conformance: ${opts.label}`, () => {
+  describe(`annotation read conformance: ${options.label}`, () => {
     let engine: Engine;
 
     beforeAll(async () => {
-      engine = await opts.makeEngine();
+      engine = await options.makeEngine();
     });
 
     afterAll(async () => {
       if (engine) await engine.destroy();
     });
 
-    test('listRawAll returns one entry per page with valid PageState', async () => {
-      const doc = await openFixture(engine, opts);
+    test('list() returns every page, and each annotation names its page', async () => {
+      const doc = await openFixture(engine, options);
       try {
-        const snap = await doc.annotations.listRawAll();
-        expect(AnnotationListSnapshotAllPagesSchema.safeParse(snap).success).toBe(true);
-        expect(snap.pages.length >= 1).toBe(true);
+        const list = await doc.annotations.list();
+        expect(AnnotationListSchema.safeParse(list).success).toBe(true);
+        expect(list.pages.length >= 1).toBe(true);
         // Cloud stamps its reconciliation cursor; local omits it. When
         // present it must be a nonnegative integer.
-        if (snap.auditHead !== undefined) {
-          expect(Number.isInteger(snap.auditHead) && snap.auditHead >= 0).toBe(true);
+        if (list.auditHead !== undefined) {
+          expect(Number.isInteger(list.auditHead) && list.auditHead >= 0).toBe(true);
         }
-        const target = snap.pages.find(
-          (p) => p.pageState.pageObjectNumber === opts.fixture.pageObjectNumber,
-        );
+        const target = list.pages.find((p) => p.objectNumber === options.fixture.pageObjectNumber);
         expect(target !== undefined).toBe(true);
-        expect(target!.annotations.length).toBe(opts.fixture.expectedAnnotationCount);
+        const onTarget = list.annotations.filter(
+          (a) => a.page.objectNumber === options.fixture.pageObjectNumber,
+        );
+        expect(onTarget.length).toBe(options.fixture.expectedAnnotationCount);
       } finally {
         await doc.close();
       }
     });
 
-    test('listRaw on the test page returns the expected counts and DTO shape', async () => {
-      const doc = await openFixture(engine, opts);
+    test('list({ pages }) on the test page returns the expected counts and DTO shape', async () => {
+      const doc = await openFixture(engine, options);
       try {
-        const snap = await doc.annotations.listRaw(opts.fixture.pageObjectNumber);
-        expect(AnnotationListPageSnapshotSchema.safeParse(snap).success).toBe(true);
-        expect(snap.annotations.length).toBe(opts.fixture.expectedAnnotationCount);
+        const snap = await doc.annotations.list({
+          pages: [toPageRef(options.fixture.pageObjectNumber)],
+        });
+        expect(AnnotationListSchema.safeParse(snap).success).toBe(true);
+        expect(snap.pages.map((p) => p.objectNumber)).toEqual([options.fixture.pageObjectNumber]);
+        expect(snap.annotations.length).toBe(options.fixture.expectedAnnotationCount);
         const highlights = snap.annotations.filter((a) => a.subtype === 'highlight');
-        expect(highlights.length >= opts.fixture.minHighlightCount).toBe(true);
+        expect(highlights.length >= options.fixture.minHighlightCount).toBe(true);
         const unsupported = snap.annotations.filter((a) => a.subtype === 'unsupported');
-        expect(unsupported.length >= opts.fixture.minUnsupportedCount).toBe(true);
+        expect(unsupported.length >= options.fixture.minUnsupportedCount).toBe(true);
         const circles = snap.annotations.filter((a) => a.subtype === 'circle');
-        expect(circles.length >= (opts.fixture.minCircleCount ?? 0)).toBe(true);
+        expect(circles.length >= (options.fixture.minCircleCount ?? 0)).toBe(true);
         const squares = snap.annotations.filter((a) => a.subtype === 'square');
-        expect(squares.length >= (opts.fixture.minSquareCount ?? 0)).toBe(true);
+        expect(squares.length >= (options.fixture.minSquareCount ?? 0)).toBe(true);
         const polygons = snap.annotations.filter((a) => a.subtype === 'polygon');
-        expect(polygons.length >= (opts.fixture.minPolygonCount ?? 0)).toBe(true);
+        expect(polygons.length >= (options.fixture.minPolygonCount ?? 0)).toBe(true);
         const polylines = snap.annotations.filter((a) => a.subtype === 'polyline');
-        expect(polylines.length >= (opts.fixture.minPolylineCount ?? 0)).toBe(true);
+        expect(polylines.length >= (options.fixture.minPolylineCount ?? 0)).toBe(true);
         const lines = snap.annotations.filter((a) => a.subtype === 'line');
-        expect(lines.length >= (opts.fixture.minLineCount ?? 0)).toBe(true);
+        expect(lines.length >= (options.fixture.minLineCount ?? 0)).toBe(true);
         const inks = snap.annotations.filter((a) => a.subtype === 'ink');
-        expect(inks.length >= (opts.fixture.minInkCount ?? 0)).toBe(true);
+        expect(inks.length >= (options.fixture.minInkCount ?? 0)).toBe(true);
         const freeTexts = snap.annotations.filter((a) => a.subtype === 'free-text');
-        expect(freeTexts.length >= (opts.fixture.minFreeTextCount ?? 0)).toBe(true);
+        expect(freeTexts.length >= (options.fixture.minFreeTextCount ?? 0)).toBe(true);
         const carets = snap.annotations.filter((a) => a.subtype === 'caret');
-        expect(carets.length >= (opts.fixture.minCaretCount ?? 0)).toBe(true);
+        expect(carets.length >= (options.fixture.minCaretCount ?? 0)).toBe(true);
       } finally {
         await doc.close();
       }
     });
 
     test('shape/vertex/line annotations expose their family fields', async () => {
-      const doc = await openFixture(engine, opts);
+      const doc = await openFixture(engine, options);
       try {
-        const snap = await doc.annotations.listRaw(opts.fixture.pageObjectNumber);
+        const snap = await doc.annotations.list({
+          pages: [toPageRef(options.fixture.pageObjectNumber)],
+        });
         for (const a of snap.annotations) {
-          // Ink carries the geometry styling (/C, /CA, /BS) but NOT /IC, plus
+          // Ink carries the geometry styling (/C, /CA, /BS) but not /IC, plus
           // its /InkList (a non-empty array of point paths).
           if (a.subtype === 'ink') {
             expect(a.color !== undefined && a.color !== null).toBe(true);
@@ -200,24 +206,27 @@ export function runAnnotationReadConformance(
       }
     });
 
-    test('full page list dispatches per-subtype and matches raw counts', async () => {
-      const doc = await openFixture(engine, opts);
+    test('page.annotations.list() is the document list of that page', async () => {
+      const doc = await openFixture(engine, options);
       try {
-        const page = doc.page(opts.fixture.pageObjectNumber);
-        const full = await page.annotations.list();
-        expect(AnnotationListPageSnapshotSchema.safeParse(full).success).toBe(true);
-        expect(full.annotations.length).toBe(opts.fixture.expectedAnnotationCount);
+        const ref = toPageRef(options.fixture.pageObjectNumber);
+        const onPage = await doc.page(ref).annotations.list();
+        expect(AnnotationListSchema.safeParse(onPage).success).toBe(true);
+        expect(onPage.annotations.length).toBe(options.fixture.expectedAnnotationCount);
+        expect(onPage).toEqual(await doc.annotations.list({ pages: [ref] }));
       } finally {
         await doc.close();
       }
     });
 
-    test('every annotation DTO satisfies AnnotationDTOSchema (discriminated union)', async () => {
-      const doc = await openFixture(engine, opts);
+    test('every annotation DTO satisfies AnnotationSchema (discriminated union)', async () => {
+      const doc = await openFixture(engine, options);
       try {
-        const snap = await doc.annotations.listRaw(opts.fixture.pageObjectNumber);
+        const snap = await doc.annotations.list({
+          pages: [toPageRef(options.fixture.pageObjectNumber)],
+        });
         for (const a of snap.annotations) {
-          const result = AnnotationDTOSchema.safeParse(a);
+          const result = AnnotationSchema.safeParse(a);
           expect(result.success).toBe(true);
         }
       } finally {
@@ -225,55 +234,63 @@ export function runAnnotationReadConformance(
       }
     });
 
-    test('AnnotationDTOSchema rejects an annotation with a foreign subtype', () => {
-      const bogus: unknown = {
-        subtype: 'pretend-not-real',
-        ref: { kind: 'objectNumber', pageObjectNumber: 1, annotObjectNumber: 1 },
-        pageObjectNumber: 1,
-        index: 0,
-        identityQuality: 'durable',
-        nm: null,
-        flags: emptyFlags(),
-        rect: { left: 0, top: 0, right: 0, bottom: 0 },
-        contents: null,
-        author: null,
-        created: null,
-        modified: null,
-      };
-      const result = AnnotationDTOSchema.safeParse(bogus);
-      expect(result.success).toBe(false);
+    test('AnnotationSchema reads a subtype it does not know as unsupported, and a malformed one it knows fails', async () => {
+      const doc = await openFixture(engine, options);
+      try {
+        const snap = await doc.annotations.list({
+          pages: [toPageRef(options.fixture.pageObjectNumber)],
+        });
+        for (const annotation of snap.annotations) {
+          const newer = { ...annotation, subtype: 'from-a-newer-server' };
+          expect(AnnotationSchema.parse(newer)).toMatchObject({
+            subtype: 'unsupported',
+            ref: annotation.ref,
+            rect: annotation.rect,
+          });
+          expect(AnnotationSchema.safeParse({ ...annotation, rect: 'wide' }).success).toBe(false);
+        }
+      } finally {
+        await doc.close();
+      }
     });
 
-    if (opts.fixture.expectsWeakAnnotation) {
-      test('weak annotations carry identityQuality: weak and ref.kind: index', async () => {
-        const doc = await openFixture(engine, opts);
+    if (options.fixture.expectsInlineAnnotation) {
+      test('an annotation born inline is named by its baseIndex: its position in the file', async () => {
+        const doc = await openFixture(engine, options);
         try {
-          const snap = await doc.annotations.listRaw(opts.fixture.pageObjectNumber);
-          const weak = snap.annotations.find((a) => a.identityQuality === 'weak');
-          expect(weak !== undefined).toBe(true);
-          expect(weak!.ref.kind).toBe('index');
+          const page = doc.page(toPageRef(options.fixture.pageObjectNumber));
+          const { annotations } = await page.annotations.list();
+          const inline = annotations.find((a) => a.ref.kind === 'baseIndex');
+          expect(inline !== undefined).toBe(true);
+          // The name resolves: a read by it finds the same annotation.
+          const again = await page.annotations.list();
+          expect(
+            again.annotations.find((a) => annotationKey(a.ref) === annotationKey(inline!.ref)),
+          ).toEqual(inline);
         } finally {
           await doc.close();
         }
       });
 
-      test('a stale revision token throws InvalidReference', async () => {
-        const doc = await openFixture(engine, opts);
+      test('a baseIndex that names no inline annotation is NotFound', async () => {
+        const doc = await openFixture(engine, options);
         try {
-          const page = doc.page(opts.fixture.pageObjectNumber);
-          const snap = await page.annotations.list();
-          const weak = snap.annotations.find((a) => a.identityQuality === 'weak');
-          expect(weak !== undefined).toBe(true);
-          const staleRevision = {
-            ...snap.pageState.revision,
-            generation: snap.pageState.revision.generation + 999,
-          };
-          // create() will fail in this slice with NotImplemented; the
-          // path we exercise here is reading-back via a fabricated
-          // index-ref. We can't hit it via a public read API today, so
-          // this test is a placeholder until mutations land. It still
-          // proves the schema accepts a stale revision shape.
-          expect(staleRevision.generation > snap.pageState.revision.generation).toBe(true);
+          const page = doc.page(toPageRef(options.fixture.pageObjectNumber));
+          const { annotations } = await page.annotations.list();
+          const missing = await page.annotations
+            .update(
+              {
+                kind: 'baseIndex',
+                page: toPageRef(options.fixture.pageObjectNumber),
+                baseIndex: annotations.length + 10,
+              },
+              { contents: 'nobody' },
+            )
+            .then(
+              () => null,
+              (error: unknown) => error,
+            );
+          expect(EngineError.is(missing, EngineErrorCode.NotFound)).toBe(true);
         } finally {
           await doc.close();
         }
@@ -281,9 +298,9 @@ export function runAnnotationReadConformance(
     }
 
     test('abort() on listRaw rejects with AbortError', async () => {
-      const doc = await openFixture(engine, opts);
+      const doc = await openFixture(engine, options);
       try {
-        const p = doc.annotations.listRaw(opts.fixture.pageObjectNumber);
+        const p = doc.annotations.list({ pages: [toPageRef(options.fixture.pageObjectNumber)] });
         p.abort('test');
         await expect(p).rejects.toBeInstanceOf(AbortError);
       } finally {
@@ -292,11 +309,11 @@ export function runAnnotationReadConformance(
     });
 
     test('listRaw on an unknown pageObjectNumber throws NotFound', async () => {
-      const doc = await openFixture(engine, opts);
+      const doc = await openFixture(engine, options);
       try {
         let caught: unknown;
         try {
-          await doc.annotations.listRaw(999_999_999);
+          await doc.annotations.list({ pages: [toPageRef(999_999_999)] });
         } catch (err) {
           caught = err;
         }
@@ -312,25 +329,10 @@ export function runAnnotationReadConformance(
 async function openFixture(engine: Engine, opts: AnnotationConformanceOptions) {
   if (opts.openKind === 'bytes') {
     const bytes = await opts.fixture.bytes();
-    return engine.open({ kind: 'bytes', id: opts.fixture.id, bytes });
+    return engine.open({ kind: 'bytes', id: opts.fixture.id, bytes }, EVERY_PERMISSION);
   }
   return engine.open({ kind: 'id', id: opts.fixture.cloudId ?? opts.fixture.id });
 }
 
-function emptyFlags() {
-  return {
-    invisible: false,
-    hidden: false,
-    print: false,
-    noZoom: false,
-    noRotate: false,
-    noView: false,
-    readOnly: false,
-    locked: false,
-    toggleNoView: false,
-    lockedContents: false,
-  };
-}
-
 // Re-export for convenience: tests can hand a literal snapshot.
-export type { AnnotationListPageSnapshot, AnnotationDTO };
+export type { AnnotationList, Annotation };

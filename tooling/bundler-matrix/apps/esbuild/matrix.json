@@ -1,11 +1,20 @@
 {
   "toolchain": "esbuild (plain, esm + splitting)",
+  "workerSrc": "'self'",
   "dist": "dist",
+  "failsByDesign": "esbuild emits no file for `new URL(…, import.meta.url)`, so the default engine entry gets neither its worker files nor embedpdf.wasm; an esbuild app imports `@embedpdf/engine/portable`",
   "variants": [
     {
       "name": "esbuild+portable",
       "toolchain": "esbuild + `@embedpdf/engine/portable` (zero config)",
+      "workerSrc": "'self' blob:",
       "script": "matrix:build:portable"
+    },
+    {
+      "name": "esbuild+viewer/portable",
+      "toolchain": "esbuild + `@embedpdf/viewer/portable`, the whole viewer (zero config)",
+      "workerSrc": "'self' blob:",
+      "script": "matrix:build:viewer"
     }
   ]
 }

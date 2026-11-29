@@ -26,12 +26,17 @@ const ALLOW_PREFIXES = [
   "@lofcz/embedpdf-web",
   "@lofcz/embedpdf-plugin-",
   "@lofcz/embedpdf-viewer",
-  "@lofcz/embedpdf-default-stamps",
+  "@lofcz/embedpdf-default-",
 ];
 
 const DENY = new Set([
   "@lofcz/embedpdf-tooling-build",
   "@lofcz/embedpdf-angular",
+  "@lofcz/embedpdf-svelte",
+  "@lofcz/embedpdf-vue",
+  "@lofcz/embedpdf-viewer-angular",
+  "@lofcz/embedpdf-viewer-svelte",
+  "@lofcz/embedpdf-viewer-vue",
   "@lofcz/embedpdf-engine-runtime-darwin-arm64",
   "@lofcz/embedpdf-engine-runtime-darwin-x64",
   "@lofcz/embedpdf-engine-runtime-linux-arm64",
@@ -69,13 +74,18 @@ function isAllowed(name) {
   return ALLOW_PREFIXES.some((p) => name === p || name.startsWith(p));
 }
 
-function packageExists(name) {
-  const result = spawnSync("npm", ["view", name, "name"], {
-    encoding: "utf8",
-    shell: true,
-    stdio: ["ignore", "pipe", "pipe"],
+async function fetchPackument(name) {
+  const res = await fetch(`https://registry.npmjs.org/${encodeURIComponent(name)}`, {
+    headers: { accept: "application/json" },
   });
-  return result.status === 0 && (result.stdout || "").trim().length > 0;
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`registry ${res.status} for ${name}`);
+  return res.json();
+}
+
+function packumentHasProvenance(doc) {
+  if (!doc?.versions || typeof doc.versions !== "object") return false;
+  return Object.values(doc.versions).some((ver) => Boolean(ver?.dist?.attestations?.provenance));
 }
 
 function sleep(ms) {
@@ -91,41 +101,6 @@ function npmEnv() {
   delete env.NPM_TOKEN;
   delete env.NODE_AUTH_TOKEN;
   return env;
-}
-
-function hasDesiredTrust(name) {
-  const result = spawnSync("npm", ["trust", "list", name, "--json"], {
-    encoding: "utf8",
-    shell: true,
-    stdio: ["ignore", "pipe", "pipe"],
-    env: npmEnv(),
-  });
-  const raw = `${result.stdout || ""}\n${result.stderr || ""}`;
-  if (result.status !== 0 && !raw.trim()) return false;
-
-  try {
-    const data = JSON.parse((result.stdout || "").trim() || "null");
-    const rows = Array.isArray(data)
-      ? data
-      : Array.isArray(data?.trustedPublishers)
-        ? data.trustedPublishers
-        : Array.isArray(data?.configurations)
-          ? data.configurations
-          : data
-            ? [data]
-            : [];
-    return rows.some((row) => {
-      const repo = row.repository || row.repo || row.repository_name || "";
-      const file = row.file || row.workflow || row.workflow_filename || "";
-      const type = row.type || row.provider || "";
-      const repoOk = !repo || repo === REPO;
-      const fileOk = !file || file === WORKFLOW_FILE || file.endsWith(WORKFLOW_FILE);
-      const typeOk = !type || /github/i.test(String(type));
-      return repoOk && fileOk && typeOk && (repo || file || type);
-    });
-  } catch {
-    return raw.includes(REPO) && (raw.includes(WORKFLOW_FILE) || raw.includes("github"));
-  }
 }
 
 const names = [];
@@ -159,15 +134,16 @@ const failed = [];
 let interactiveDone = false;
 
 for (const name of names) {
-  if (!packageExists(name)) {
+  const doc = await fetchPackument(name);
+  if (!doc) {
     skipped.push(`${name} (not on npm yet)`);
     console.log(`↩ skip (not on registry): ${name}`);
     continue;
   }
 
-  if (hasDesiredTrust(name)) {
-    skipped.push(`${name} (already configured)`);
-    console.log(`↩ skip (already trusted): ${name}`);
+  if (packumentHasProvenance(doc)) {
+    skipped.push(`${name} (already has provenance)`);
+    console.log(`↩ skip (provenance on npm): ${name}`);
     interactiveDone = true;
     continue;
   }
@@ -194,10 +170,6 @@ for (const name of names) {
 
   if (result.status === 0) {
     ok.push(name);
-    interactiveDone = true;
-  } else if (hasDesiredTrust(name)) {
-    skipped.push(`${name} (already configured)`);
-    console.log(`↩ skip (already trusted after conflict): ${name}`);
     interactiveDone = true;
   } else {
     failed.push(name);

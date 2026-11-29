@@ -2,14 +2,16 @@
   "name": "@lofcz/embedpdf-plugin-render",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "Document-scoped render capability: turns the engine DocumentHandle into an abortable renderPage(pageIndex, scale) → RGBA. The home for tiling.",
+  "description": "Rendering for EmbedPDF: draws sharp pages at every zoom, with tiles for deep zoom.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.cts",
   "exports": {
     ".": "./src/index.ts",
+    "./commands": "./src/commands.ts",
     "./contract": "./src/contract.ts",
+    "./contract/host": "./src/host-contract.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -21,9 +23,17 @@
         "import": "./dist/index.js",
         "require": "./dist/index.cjs"
       },
+      "./commands": {
+        "import": "./dist/commands.js",
+        "require": "./dist/commands.cjs"
+      },
       "./contract": {
         "import": "./dist/contract.js",
         "require": "./dist/contract.cjs"
+      },
+      "./contract/host": {
+        "import": "./dist/contract/host.js",
+        "require": "./dist/contract/host.cjs"
       },
       "./package.json": "./package.json"
     }
@@ -39,7 +49,8 @@
   },
   "dependencies": {
     "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
-    "@embedpdf/core-geometry": "workspace:@lofcz/embedpdf-core-geometry@*"
+    "@embedpdf/core-geometry": "workspace:@lofcz/embedpdf-core-geometry@*",
+    "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

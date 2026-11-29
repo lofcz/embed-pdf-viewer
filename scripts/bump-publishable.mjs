@@ -20,12 +20,17 @@ const STACK_PREFIXES = [
   "@lofcz/embedpdf-web",
   "@lofcz/embedpdf-plugin-",
   "@lofcz/embedpdf-viewer",
-  "@lofcz/embedpdf-default-stamps",
+  "@lofcz/embedpdf-default-",
 ];
 
 const DENY = new Set([
   "@lofcz/embedpdf-tooling-build",
   "@lofcz/embedpdf-angular",
+  "@lofcz/embedpdf-svelte",
+  "@lofcz/embedpdf-vue",
+  "@lofcz/embedpdf-viewer-angular",
+  "@lofcz/embedpdf-viewer-svelte",
+  "@lofcz/embedpdf-viewer-vue",
   "@lofcz/embedpdf-engine-runtime-darwin-arm64",
   "@lofcz/embedpdf-engine-runtime-darwin-x64",
   "@lofcz/embedpdf-engine-runtime-linux-arm64",

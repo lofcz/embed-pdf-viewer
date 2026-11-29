@@ -2,44 +2,68 @@ import {
   AbortError,
   EngineError,
   EngineErrorCode,
+  parseObjectNumberRanges,
+  type ObjectNumberRange,
+  type PageRef,
+  type PageRenderOptions,
+  type PageRenderRaster,
   type SerializedEngineError,
+  type TokenSource,
 } from '@embedpdf/engine-core/runtime';
 import {
+  API_VERSION,
   applyCdnAccess,
-  EngineErrorPayloadSchema,
+  EngineErrorSchema,
   type CdnAccessInfoForApply,
 } from '@embedpdf/engine-core/wire';
 
+import { askedToken, fixedToken, keptToken, type TokenKeeper } from './tokenKeeper';
+
+/** CloudPDF SaaS: where an engine connects when it names no server of its own. */
+export const CLOUDPDF_SAAS_URL = 'https://engine.cloudpdf.com';
+
 export interface HttpClientOptions {
-  baseUrl: string;
+  /** Where your CloudPDF runs: your own `@cloudpdf/server`, or CloudPDF SaaS
+   *  ({@link CLOUDPDF_SAAS_URL}) when left out. */
+  baseUrl?: string;
   /**
-   * Optional bearer token. Either a string or a function that
-   * returns a fresh token on every call (so callers can rotate
-   * without re-creating the engine). When absent, requests go out
-   * without an `Authorization` header — useful for the public-share
-   * scenario where the doc-scoped token is provided per-`open` and
+   * Optional bearer token. Either a string or a function that gives one: the client calls it
+   * when it first needs a token, keeps that token, and calls it again in the background a minute
+   * before the expiry the token carries, so a short-lived token never runs out, no request waits
+   * for a renewal, and the function runs once per token, not once per request. A server that
+   * refuses the kept token (401) gets the request again with the next one. When absent, requests go out without an `Authorization` header:
+   * useful for the public-share scenario where the doc-scoped token is provided per-`open` and
    * the engine itself has no engine-level credentials.
    */
-  token?: string | (() => string | Promise<string>);
+  token?: TokenSource;
   /**
-   * Engine-instance session id, sent as `X-Engine-Session-Id` on every
-   * request. The server stores it on mutation audit rows so this
-   * instance's SSE stream can drop its own echoes (exactly-once events).
+   * `false` asks a `token` function every time instead of keeping its token: for a function that
+   * keeps and renews its own, as a grant session does. Default `true`.
+   */
+  keepToken?: boolean;
+  /**
+   * The open document's session id, sent as `X-Engine-Session-Id` where the
+   * server reads it: on writes, `/access`, the event stream and the bulk
+   * reservation (see {@link RequestOptions}). The server keeps the editing
+   * session's object numbers under it, and stores it on a write's audit
+   * row, so the document's own stream can drop its echoes. Each open
+   * document has its own (see {@link HttpClient.forDocument}); the engine's
+   * client has none.
    */
   sessionId?: string;
   /** Replace the global fetch (e.g. in Node tests with undici). */
   fetch?: typeof globalThis.fetch;
   /**
-   * Document affinity key: `X-CloudPDF-Doc` is sent BY DEFAULT on
+   * Document affinity key: `X-CloudPDF-Doc` is sent by default on
    * origin-bound doc requests so consistent-hash load balancers can pin
    * a document's traffic to one warm replica. Routing hints are
-   * unconditional client behavior — whether they are USED is the
+   * unconditional client behavior — whether they are used is the
    * operator's choice at the load balancer, never the app's. Derived
    * from the request path (`/v1/docs/:docId/…` — the same extraction
    * the Helm chart's uri-mode fallback uses); never sent on
    * CDN-rewritten requests.
    *
-   * `false` is an ESCAPE HATCH, not a feature toggle: use it only
+   * `false` is an escape hatch, not a feature toggle: use it only
    * against a stale server whose CORS allowlist predates the header
    * (browser preflights would fail) or behind a proxy that rejects
    * unknown request headers.
@@ -48,7 +72,28 @@ export interface HttpClientOptions {
   /** Observability: fired once per transport-level retry (engine busy /
    *  restarting). Lets apps count sheds without wrapping every call. */
   onRetry?: (info: { path: string; code: string; attempt: number; waitMs: number }) => void;
+  /**
+   * Read through a CDN when the server offers one. Default `true`. `false`
+   * reads everything from the server itself, CDN credentials or not: for
+   * code running next to it (a server module, a backend in the same
+   * network), where the CDN only adds a hop.
+   */
+  cdn?: boolean;
+  /**
+   * Where raw page pixels come from, when this client runs inside the server
+   * it talks to (a server module's): `page(ref).render.raw()` draws through
+   * it. Absent everywhere else: over the network the cloud API serves
+   * images, not raw pixels.
+   */
+  renderRaw?: RawPageSource;
 }
+
+/** Draws one page to raw pixels, next to the engine. */
+export type RawPageSource = (
+  page: PageRef,
+  options: PageRenderOptions,
+  signal: AbortSignal,
+) => Promise<PageRenderRaster>;
 
 /**
  * Per-document binding for CDN URL rewriting. `CloudDocumentHandle`
@@ -68,10 +113,33 @@ export interface CdnBinding {
 }
 
 /**
- * A raw-bytes response plus its headers. The attachment-file leaves carry
- * their metadata as headers (`Content-Type`, `X-EmbedPDF-File-Name`), so
- * unlike `getBytes` the caller needs the `Headers` object back.
+ * What a write sends beside its request: its `opId` as `Idempotency-Key`,
+ * so a retry is answered with what the first try committed, and how many
+ * object numbers to top the editing session up by.
  */
+export interface WriteRequest {
+  /** Absent for a request of changes: its body names each change by its own `opId`. */
+  readonly opId?: string;
+  /** `EmbedPDF-Reserve-Object-Numbers`, when more than 0. */
+  readonly reserveObjectNumbers?: number;
+  /** Called with the numbers the response hands out (`EmbedPDF-Object-Numbers`). */
+  readonly onObjectNumbers?: (ranges: ObjectNumberRange[]) => void;
+}
+
+/** How one request is sent, beyond its path and body. */
+export interface RequestOptions {
+  /**
+   * A write: sent as the editing session with its `Idempotency-Key`, and
+   * sent again with the same key after a network failure.
+   */
+  readonly write?: WriteRequest;
+  /** Sent as the editing session though not a write: `/access`, the bulk reservation. */
+  readonly session?: boolean;
+  /** Sent to the server itself, never to a CDN in front of it, whatever the path. */
+  readonly origin?: boolean;
+}
+
+/** A raw-bytes response plus its headers. */
 export interface HttpFileResponse {
   bytes: Uint8Array;
   headers: Headers;
@@ -79,7 +147,7 @@ export interface HttpFileResponse {
 
 export class HttpClient {
   private readonly base: string;
-  private readonly tokenFn: (() => string | Promise<string>) | null;
+  private tokens: TokenKeeper | null;
   private readonly fetchFn: typeof globalThis.fetch;
   private readonly docAffinityHeader: boolean;
   private readonly onRetry: HttpClientOptions['onRetry'];
@@ -87,17 +155,31 @@ export class HttpClient {
   private static readonly MAX_RETRIES = 2;
   private static readonly RETRY_AFTER_CAP_MS = 5_000;
   private static readonly RETRY_AFTER_DEFAULT_MS = 1_000;
-  private readonly sessionId: string | null;
+  /** A write whose request failed on the network is sent again after these waits. */
+  private static readonly NETWORK_RETRY_MS = [250, 1_000, 3_000];
+  /** The open document's session id; `null` on the engine's own client. */
+  readonly sessionId: string | null;
   private cdnBinding: CdnBinding | null = null;
+  private readonly engineChangedListeners = new Set<() => void>();
+  private serverVersionSeen: string | null = null;
 
-  constructor(opts: HttpClientOptions) {
-    this.base = opts.baseUrl.replace(/\/$/, '');
-    const token = opts.token;
-    this.tokenFn = token === undefined ? null : typeof token === 'function' ? token : () => token;
-    this.sessionId = opts.sessionId ?? null;
-    this.fetchFn = opts.fetch ?? globalThis.fetch.bind(globalThis);
-    this.docAffinityHeader = opts.docAffinityHeader ?? true;
-    this.onRetry = opts.onRetry;
+  constructor(private readonly options: HttpClientOptions) {
+    this.base = (options.baseUrl ?? CLOUDPDF_SAAS_URL).replace(/\/$/, '');
+    this.tokens = tokenKeeperOf(options.token, options.keepToken ?? true);
+    this.sessionId = options.sessionId ?? null;
+    this.fetchFn = options.fetch ?? globalThis.fetch.bind(globalThis);
+    this.docAffinityHeader = options.docAffinityHeader ?? true;
+    this.onRetry = options.onRetry;
+  }
+
+  /**
+   * Call `listener` when the server answers a cached read with another
+   * engine value than its URL named (`EmbedPDF-Engine`). Returns the
+   * unsubscribe.
+   */
+  onEngineChanged(listener: () => void): () => void {
+    this.engineChangedListeners.add(listener);
+    return () => this.engineChangedListeners.delete(listener);
   }
 
   /** Normalized server base URL (no trailing slash). */
@@ -106,29 +188,59 @@ export class HttpClient {
   }
 
   /**
+   * The version the server says it is (`EmbedPDF-Server-Version`), from its
+   * last live answer; `null` before one. Only an answer nothing may store is
+   * believed: a cached one names the server that produced it once, which can
+   * be another version. `/head`, read as a document opens, is a live answer.
+   */
+  get serverVersion(): string | null {
+    return this.serverVersionSeen;
+  }
+
+  /**
    * The fetch implementation this client sends requests through (injected
    * or global). Exposed so sibling transports spawned per-open — the
-   * share-session exchange, most of all — ride the same fetch the engine
+   * grant-session exchange, most of all — ride the same fetch the engine
    * was configured with (test doubles, SSR `Origin`-attaching wrappers).
    */
   get fetchImpl(): typeof globalThis.fetch {
     return this.fetchFn;
   }
 
+  /** Whether reads may go through a CDN the server offers (`cdn` option). */
+  get usesCdn(): boolean {
+    return this.options.cdn !== false;
+  }
+
+  /** Where this client's raw page pixels come from; absent outside the server. */
+  get renderRaw(): RawPageSource | undefined {
+    return this.options.renderRaw;
+  }
+
   /**
-   * Return a clone of this client bound to a different bearer. Used
-   * by `CloudEngine.open` to mint a per-handle client carrying the
-   * per-open token, so each opened document's RPCs go out under
-   * the right authorization without disturbing the engine-level
-   * token.
+   * A client for one open document: this client's settings, the document's
+   * own editing session, its own CDN binding, and `token` as its bearer
+   * when the open names one (else this client's, and the token this client
+   * keeps). Two open documents never share object numbers, event echoes or
+   * a CDN binding, even two opens of the same document on one engine.
    */
-  withToken(token: string | (() => string | Promise<string>)): HttpClient {
-    return new HttpClient({
-      baseUrl: this.baseUrl,
-      token,
-      ...(this.sessionId ? { sessionId: this.sessionId } : {}),
-      fetch: this.fetchFn,
+  forDocument({
+    sessionId,
+    token,
+    keepToken,
+  }: {
+    sessionId: string;
+    token?: TokenSource;
+    keepToken?: boolean;
+  }): HttpClient {
+    const client = new HttpClient({
+      ...this.options,
+      ...(token !== undefined ? { token } : {}),
+      ...(keepToken !== undefined ? { keepToken } : {}),
+      sessionId,
     });
+    if (token === undefined) client.tokens = this.tokens;
+    return client;
   }
 
   /**
@@ -140,11 +252,11 @@ export class HttpClient {
     headers: Record<string, string>,
     signal: AbortSignal,
   ): Promise<Response> {
-    return this.request(path, {
-      method: 'GET',
-      headers: new Headers({ Accept: 'text/event-stream', ...headers }),
-      signal,
-    });
+    return this.request(
+      path,
+      { method: 'GET', headers: new Headers({ Accept: 'text/event-stream', ...headers }), signal },
+      { session: true },
+    );
   }
 
   /**
@@ -152,13 +264,13 @@ export class HttpClient {
    * route everything to origin again — useful on session close or
    * when an adapter swap happens mid-session (rare).
    *
-   * The HttpClient stays dumb about WHEN to do this; the cloud
+   * The HttpClient stays dumb about when to do this; the cloud
    * document handle pushes the binding in after /access succeeds.
    *
    * Side effect: in the browser, signedCookies are written to
    * `document.cookie` once per setCdnAccess call so the CDN edge
-   * receives them on subsequent fetches. Node side ignores cookies
-   * for now (cookie jar wiring deferred until needed for tests).
+   * receives them on subsequent fetches. Outside the browser signed
+   * cookies are ignored: this client keeps no cookie jar.
    */
   setCdnAccess(binding: CdnBinding | null): void {
     this.cdnBinding = binding;
@@ -183,6 +295,18 @@ export class HttpClient {
     return `${this.baseUrl}${path}`;
   }
 
+  /**
+   * One of the server's routes as it is, for a caller that reads the response
+   * itself, such as a server module's routes: with the token (fresh for each
+   * request), the document's affinity header and the busy retries, always to
+   * the server and never to a CDN, and answering whatever the status.
+   */
+  async fetchRoute(path: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers ?? {});
+    if (!headers.has('Accept')) headers.set('Accept', '*/*');
+    return this.request(path, { ...init, headers }, { origin: true });
+  }
+
   async getBlob(path: string, signal: AbortSignal): Promise<Blob> {
     const res = await this.request(path, { method: 'GET', signal });
     if (!res.ok) await this.throwFromBody(res);
@@ -200,17 +324,16 @@ export class HttpClient {
   }
 
   /**
-   * Resolve the current bearer token. Awaits the user-supplied
-   * token factory if it returns a promise. Used by the cloud
-   * engine to read doc-scoped claims **without** verifying — the
-   * server is the verifier of record. Throws when no token is
-   * configured.
+   * Resolve the current bearer token: the kept one, or the token function's
+   * next. Used by the cloud engine to read doc-scoped claims **without**
+   * verifying — the server is the verifier of record. Throws when no token
+   * is configured.
    */
   async currentToken(): Promise<string> {
-    if (!this.tokenFn) {
+    if (!this.tokens) {
       throw new EngineError(EngineErrorCode.InvalidArg, 'http client has no token configured');
     }
-    return await this.tokenFn();
+    return await this.tokens.token();
   }
 
   async getJson<T>(path: string, parser: (raw: unknown) => T, signal: AbortSignal): Promise<T> {
@@ -340,8 +463,9 @@ export class HttpClient {
     body: FormData,
     parser: (raw: unknown) => T,
     signal: AbortSignal,
+    options: RequestOptions = {},
   ): Promise<T> {
-    const res = await this.request(path, { method: 'POST', body, signal });
+    const res = await this.request(path, { method: 'POST', body, signal }, options);
     return await this.parseJsonResponse(res, parser);
   }
 
@@ -351,8 +475,9 @@ export class HttpClient {
     body: FormData,
     parser: (raw: unknown) => T,
     signal: AbortSignal,
+    options: RequestOptions = {},
   ): Promise<T> {
-    const res = await this.request(path, { method: 'PATCH', body, signal });
+    const res = await this.request(path, { method: 'PATCH', body, signal }, options);
     return await this.parseJsonResponse(res, parser);
   }
 
@@ -361,9 +486,38 @@ export class HttpClient {
     body: unknown,
     parser: (raw: unknown) => T,
     signal: AbortSignal,
+    options: RequestOptions = {},
   ): Promise<T> {
-    const res = await this.requestJson(path, 'POST', body, signal);
+    const res = await this.requestJson(path, 'POST', body, signal, options);
     return await this.parseJsonResponse(res, parser);
+  }
+
+  async putJson<T>(
+    path: string,
+    body: unknown,
+    parser: (raw: unknown) => T,
+    signal: AbortSignal,
+    options: RequestOptions = {},
+  ): Promise<T> {
+    return this.parseJsonResponse(
+      await this.requestJson(path, 'PUT', body, signal, options),
+      parser,
+    );
+  }
+
+  /** POST a JSON body and parse a `multipart/form-data` response (a large annotation export). */
+  async postJsonFormData(path: string, body: unknown, signal: AbortSignal): Promise<FormData> {
+    const res = await this.request(path, {
+      method: 'POST',
+      body: JSON.stringify(body),
+      headers: new Headers({
+        'Content-Type': 'application/json',
+        Accept: 'multipart/form-data',
+      }),
+      signal,
+    });
+    if (!res.ok) await this.throwFromBody(res);
+    return await res.formData();
   }
 
   /** POST a JSON body and return the raw binary response (pages.extract). */
@@ -380,12 +534,13 @@ export class HttpClient {
     contentType: string,
     parser: (raw: unknown) => T,
     signal: AbortSignal,
+    options: RequestOptions = {},
   ): Promise<T> {
     const headers = new Headers({ 'Content-Type': contentType });
     // Copy into a fresh ArrayBuffer: `bytes` may be a view over a larger
     // (or SharedArrayBuffer-backed) buffer, which fetch bodies reject.
     const body = new Uint8Array(bytes).buffer as ArrayBuffer;
-    const res = await this.request(path, { method: 'POST', body, headers, signal });
+    const res = await this.request(path, { method: 'POST', body, headers, signal }, options);
     return await this.parseJsonResponse(res, parser);
   }
 
@@ -394,26 +549,20 @@ export class HttpClient {
     body: unknown,
     parser: (raw: unknown) => T,
     signal: AbortSignal,
+    options: RequestOptions = {},
   ): Promise<T> {
-    const res = await this.requestJson(path, 'PATCH', body, signal);
+    const res = await this.requestJson(path, 'PATCH', body, signal, options);
     return await this.parseJsonResponse(res, parser);
   }
 
-  async deleteJson<T>(path: string, parser: (raw: unknown) => T, signal: AbortSignal): Promise<T> {
-    const res = await this.request(path, { method: 'DELETE', signal });
+  async deleteJson<T>(
+    path: string,
+    parser: (raw: unknown) => T,
+    signal: AbortSignal,
+    options: RequestOptions = {},
+  ): Promise<T> {
+    const res = await this.request(path, { method: 'DELETE', signal }, options);
     return await this.parseJsonResponse(res, parser);
-  }
-
-  async deleteEmpty(path: string, signal: AbortSignal): Promise<void> {
-    const res = await this.request(path, { method: 'DELETE', signal });
-    if (res.status === 204) return;
-    if (!res.ok) await this.throwFromBody(res);
-  }
-
-  async postEmpty(path: string, body: unknown, signal: AbortSignal): Promise<void> {
-    const res = await this.requestJson(path, 'POST', body, signal);
-    if (res.status === 204) return;
-    if (!res.ok) await this.throwFromBody(res);
   }
 
   private requestJson(
@@ -421,26 +570,47 @@ export class HttpClient {
     method: 'POST' | 'PATCH' | 'PUT',
     body: unknown,
     signal: AbortSignal,
+    options: RequestOptions = {},
   ): Promise<Response> {
     const headers = new Headers({ 'Content-Type': 'application/json' });
-    return this.request(path, {
-      method,
-      body: JSON.stringify(body ?? {}),
-      headers,
-      signal,
-    });
+    return this.request(
+      path,
+      { method, body: JSON.stringify(body ?? {}), headers, signal },
+      options,
+    );
   }
 
-  private async request(path: string, init: RequestInit): Promise<Response> {
-    const { url, extraHeader, routedToCdn } = this.resolveOutgoing(path);
+  private async request(
+    path: string,
+    init: RequestInit,
+    options: RequestOptions = {},
+  ): Promise<Response> {
+    const { url, extraHeader, routedToCdn } = this.resolveOutgoing(
+      path,
+      init.method ?? 'GET',
+      options.origin === true,
+    );
     const headers = new Headers(init.headers ?? {});
-    if (this.tokenFn) {
-      const token = await this.tokenFn();
-      headers.set('Authorization', `Bearer ${token}`);
-    }
+    let token = this.tokens ? await this.tokens.token() : null;
+    if (token !== null) headers.set('Authorization', `Bearer ${token}`);
     if (!headers.has('Accept')) headers.set('Accept', 'application/json');
-    if (this.sessionId) headers.set('X-Engine-Session-Id', this.sessionId);
+    // The session header only where the server reads it: on any other read
+    // it would turn a plain CDN request into one that needs a preflight.
+    const { write } = options;
+    if (this.sessionId && (write || options.session)) {
+      headers.set('X-Engine-Session-Id', this.sessionId);
+    }
+    if (write) {
+      if (write.opId !== undefined) headers.set('Idempotency-Key', write.opId);
+      if (write.reserveObjectNumbers && write.reserveObjectNumbers > 0) {
+        headers.set('EmbedPDF-Reserve-Object-Numbers', String(write.reserveObjectNumbers));
+      }
+    }
     if (extraHeader) headers.set(extraHeader.name, extraHeader.value);
+    // The version this client speaks, on every request to the server itself.
+    // A CDN serves cached reads, whose answers never depend on it, and there
+    // the header would cost every URL a CORS preflight.
+    if (!routedToCdn) headers.set('EmbedPDF-Version', API_VERSION);
     // Document affinity key: origin-bound doc requests only (a CDN GET is a
     // "simple" request today — a custom header would create preflights
     // for zero routing value). Same extraction as the chart's uri-mode
@@ -449,12 +619,58 @@ export class HttpClient {
       const doc = /^\/v1\/docs\/([^/]+)\//.exec(path);
       if (doc) headers.set('X-CloudPDF-Doc', decodeURIComponent(doc[1]!));
     }
-    // Code-keyed backpressure retry: ONLY our own 503s (`EngineBusy` =
+    // Code-keyed backpressure retry: Only our own 503s (`EngineBusy` =
     // shed before dispatch, `EngineRestarting` = the apply never landed)
-    // — both mean NOTHING HAPPENED, so retrying is method-agnostic-safe,
-    // mutations included. A foreign 503 keeps today's semantics.
-    for (let attempt = 0; ; attempt++) {
-      const res = await this.execute(url, { ...init, headers });
+    // — both mean nothing happened, so retrying is method-agnostic-safe,
+    // mutations included. A foreign 503 is returned without a retry.
+    for (let attempt = 0, networkFailures = 0, refusedOnce = false; ; attempt++) {
+      let res: Response;
+      try {
+        res = await this.execute(url, { ...init, headers });
+      } catch (err) {
+        // A write that may or may not have landed goes again under the same
+        // key: the server answers a repeat with what the first one committed.
+        const wait = HttpClient.NETWORK_RETRY_MS[networkFailures];
+        if (
+          !write ||
+          wait === undefined ||
+          !EngineError.is(err, EngineErrorCode.Network) ||
+          isStreamBody(init.body ?? null)
+        ) {
+          throw err;
+        }
+        networkFailures++;
+        const waitMs = wait * (0.9 + 0.2 * Math.random());
+        this.onRetry?.({ path, code: EngineErrorCode.Network, attempt, waitMs });
+        await sleepRacingAbort(waitMs, init.signal ?? null);
+        continue;
+      }
+      // A refused token was kept past its time (revoked, or a clock ahead of
+      // the server's): once, the request goes again with the next token. A
+      // refused request changed nothing, so a write is safe to repeat.
+      if (
+        res.status === 401 &&
+        token !== null &&
+        !refusedOnce &&
+        !isStreamBody(init.body ?? null) &&
+        this.tokens?.refused(token)
+      ) {
+        refusedOnce = true;
+        token = await this.tokens.token();
+        headers.set('Authorization', `Bearer ${token}`);
+        continue;
+      }
+      const serverVersion = res.headers.get('EmbedPDF-Server-Version');
+      if (serverVersion !== null && isLiveAnswer(res)) this.serverVersionSeen = serverVersion;
+      // The server answered with another engine value than the URL named:
+      // its values moved, and `/head` has the new ones.
+      if (res.ok && res.headers.has('EmbedPDF-Engine')) {
+        for (const listener of this.engineChangedListeners) listener();
+      }
+      if (res.ok && write?.onObjectNumbers) {
+        const ranges = parseObjectNumberRanges(res.headers.get('EmbedPDF-Object-Numbers'));
+        if (ranges.length > 0) write.onObjectNumbers(ranges);
+      }
       if (
         res.status !== 503 ||
         attempt >= HttpClient.MAX_RETRIES ||
@@ -515,17 +731,25 @@ export class HttpClient {
 
   /**
    * Decide where this request actually goes. With no CDN binding (or
-   * binding's `cdn` is null) every request stays on origin. Otherwise
+   * binding's `cdn` is null), or with the CDN turned off (`cdn: false`),
+   * every request stays on origin, and so does every request that isn't a
+   * read (`GET`, `HEAD`): a write must reach the server itself, whatever
+   * read its path looks like. Otherwise
    * `applyCdnAccess` decides per-request based on the resource the
    * path resolves to (and whether the caller's scope granted CDN
    * access to it).
    */
-  private resolveOutgoing(path: string): {
+  private resolveOutgoing(
+    path: string,
+    method: string,
+    origin = false,
+  ): {
     url: string;
     extraHeader: { name: string; value: string } | null;
     routedToCdn: boolean;
   } {
-    if (!this.cdnBinding || !this.cdnBinding.cdn) {
+    const read = method === 'GET' || method === 'HEAD';
+    if (origin || !read || !this.usesCdn || !this.cdnBinding || !this.cdnBinding.cdn) {
       return { url: `${this.baseUrl}${path}`, extraHeader: null, routedToCdn: false };
     }
     const applied = applyCdnAccess({
@@ -553,7 +777,11 @@ export class HttpClient {
     if (payload && typeof payload === 'object' && 'error' in payload) {
       const inner = (payload as { error: unknown }).error;
       const parsed = trySerialized(inner);
-      if (parsed) throw new EngineError(parsed.code, parsed.message, { details: parsed.details });
+      if (parsed) {
+        // A code this client doesn't know reads as `Unknown`: the status says more.
+        const known = parsed.code === EngineErrorCode.Unknown ? code : parsed.code;
+        throw new EngineError(known, parsed.message, { details: parsed.details });
+      }
       const msg =
         typeof inner === 'object' && inner && 'message' in inner
           ? String((inner as { message: unknown }).message)
@@ -567,8 +795,11 @@ export class HttpClient {
 function mapStatusToCode(status: number): EngineErrorCode {
   if (status === 401) return EngineErrorCode.Unauthenticated;
   if (status === 403) return EngineErrorCode.Forbidden;
-  if (status === 409) return EngineErrorCode.WeakAnnotationSessionConflict;
+  // A conflict whose body names no code: the layer moved under the write.
+  if (status === 409) return EngineErrorCode.LayerVersionConflict;
   if (status === 404) return EngineErrorCode.NotFound;
+  // A request body past the server's limit, refused before any route runs.
+  if (status === 413) return EngineErrorCode.PayloadTooLarge;
   if (status === 422) return EngineErrorCode.DocOpenFailed;
   if (status === 499) return EngineErrorCode.Aborted;
   if (status === 400) return EngineErrorCode.InvalidArg;
@@ -576,11 +807,16 @@ function mapStatusToCode(status: number): EngineErrorCode {
 }
 
 function trySerialized(value: unknown): SerializedEngineError | null {
-  const result = EngineErrorPayloadSchema.safeParse(value);
+  const result = EngineErrorSchema.safeParse(value);
   return result.success ? result.data : null;
 }
 
 const RETRYABLE_503 = new Set(['EngineBusy', 'EngineRestarting']);
+
+/** Whether nothing may store the answer (`Cache-Control: no-store`): the server gave it just now. */
+function isLiveAnswer(res: Response): boolean {
+  return /(^|,)\s*no-store\s*(,|$)/i.test(res.headers.get('cache-control') ?? '');
+}
 
 function isStreamBody(body: BodyInit | null): boolean {
   return typeof ReadableStream !== 'undefined' && body instanceof ReadableStream;
@@ -613,4 +849,11 @@ function sleepRacingAbort(ms: number, signal: AbortSignal | null): Promise<void>
     };
     signal?.addEventListener('abort', onAbort, { once: true });
   });
+}
+
+/** Where a client's token comes from: a literal, a function it keeps the answer of, or none. */
+function tokenKeeperOf(token: TokenSource | undefined, keep: boolean): TokenKeeper | null {
+  if (token === undefined) return null;
+  if (typeof token !== 'function') return fixedToken(token);
+  return keep ? keptToken(token) : askedToken(token);
 }

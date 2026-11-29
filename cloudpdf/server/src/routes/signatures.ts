@@ -4,22 +4,25 @@
  *   Layer reads (versioned `@token` twin + current form, one handler each):
  *     GET  /v1/docs/:docId/layers/:layerName/signatures[@docVersion]
  *     GET  /v1/docs/:docId/layers/:layerName/signatures/analysis[@token]
+ *     GET  /v1/docs/:docId/layers/:layerName/signatures/validation-info[@docVersion]
  *   Mutations (current only; never cached):
- *     POST   …/signatures/prepare                 multipart envelope (JSON body + resource:appearance)
+ *     POST   …/signatures/validation-info         JSON { certificates?, ocspResponses?, crls? }, each entry base64
+ *     POST   …/signatures/prepare                 multipart (`body`, naming its artwork's `resource:<key>` part)
  *     POST   …/signatures/:signingId/complete     JSON { cms: base64, expectedVersion }
  *     DELETE …/signatures/:signingId
- *   Version-scoped reads (content-addressed by base sha; immutable; the
- *   RESOURCE comes before the sha so each family keeps its own CDN prefix):
- *     GET  /v1/docs/:docId/versions                                   the catalog (no-store)
- *     GET  /v1/docs/:docId/versions/signatures/:sha
- *     GET  /v1/docs/:docId/versions/signatures/:sha/:fieldKey/contents
- *     GET  /v1/docs/:docId/versions/signatures/:sha/:fieldKey/digest/:algorithm
- *     GET  /v1/docs/:docId/versions/analysis/:sha?since.signature=|since.revision=&until=&level=
- *     GET  /v1/docs/:docId/versions/download/:sha
- *     GET  /v1/docs/:docId/versions/revisions/:sha/:index
+ *   A layer's versions (the upload and the ones its signatures made;
+ *   content-addressed by base sha; immutable; the resource comes before the
+ *   sha so each family keeps its own CDN prefix):
+ *     GET  …/layers/:layerName/versions                                   the list (no-store)
+ *     GET  …/layers/:layerName/versions/signatures/:sha256?engine=
+ *     GET  …/layers/:layerName/versions/signatures/:sha256/:fieldKey/contents
+ *     GET  …/layers/:layerName/versions/signatures/:sha256/:fieldKey/digest/:algorithm
+ *     GET  …/layers/:layerName/versions/analysis/:sha?since.signature=|since.revision=&until=&level=&engine=
+ *     GET  …/layers/:layerName/versions/download/:sha256
+ *     GET  …/layers/:layerName/versions/revisions/:sha256/:index
  *
- * A version is not a layer: version reads open the version's file into a
- * transient session, never a layer session.
+ * A version is not a layer session: version reads open the version's file
+ * into a transient session. Another layer's versions are 404.
  */
 import { createReadStream } from 'node:fs';
 
@@ -33,6 +36,7 @@ import {
   type DigestAlgorithm,
   type FormFieldRef,
   type SignaturePrepareInput,
+  type ValidationInfo,
   type WorkerJobId,
 } from '@embedpdf/engine-core/runtime';
 import {
@@ -43,30 +47,36 @@ import {
   LayerAnalysisQuerySchema,
   SignatureCompleteBodySchema,
   SignaturePrepareBodySchema,
+  ValidationInfoAddBodySchema,
   VersionAnalysisQuerySchema,
+  VersionSignaturesQuerySchema,
   analyzeInputFromQuery,
   encodePrepared,
+  encodeValidationInfo,
+  type LayerVersions,
 } from '@embedpdf/engine-core/wire';
 import type { FastifyInstance, FastifyReply } from 'fastify';
 
 import {
-  abortSignalFromRequest,
+  abortSignalOf,
+  answerAtEngine,
   parseOrInvalidArg,
   parseTokenOrInvalidArg,
+  readAtPins,
   setImmutableCache,
   setNoStore,
   type SchemaLike,
 } from './_helpers';
-import { readMutationEnvelope } from './_mutationEnvelope';
+import { readMutationEnvelope, resourcesByRole } from './_mutationEnvelope';
 import {
-  requireDocAccessOnly,
   requireLayerCapability,
+  requireLayerFieldWrite,
   requireLayerDocAccessOnly,
   requireLayerResource,
-  requireResource,
 } from '../app/jwt-plugin';
 import type { DocumentService, OpenContext } from '../services/DocumentService';
 import type { LayerService } from '../services/LayerService';
+import { isoTime } from '../time';
 
 interface SignatureRouteDeps {
   service: DocumentService;
@@ -86,9 +96,7 @@ export async function registerSignatureRoutes(
     accessCtx: ReturnType<typeof requireLayerDocAccessOnly>,
     docId: string,
     layerName: string,
-  ) => service.getEffectivePdfBits(accessCtx, docId, layerName);
-  const bitsForDoc = (accessCtx: ReturnType<typeof requireDocAccessOnly>, docId: string) =>
-    service.getEffectivePdfBits(accessCtx, docId);
+  ) => service.getEffectivePermissionFlags(accessCtx, docId, layerName);
 
   const readSignatures = (
     ctx: OpenContext,
@@ -98,7 +106,7 @@ export async function registerSignatureRoutes(
   ) => service.readLayerSignatures(ctx, docId, layerName, signal);
   // The layer session was opened on base + artifact and has applied every
   // later write in memory (each one persisted as a new artifact): the
-  // layer's state IS the session's working copy, so the analysis
+  // layer's state is the session's working copy, so the analysis
   // snapshots it as one more revision over the loaded bytes.
   const analyzeLayer = (
     ctx: OpenContext,
@@ -118,28 +126,36 @@ export async function registerSignatureRoutes(
     };
     rejectQueryParamsOnTokenUrl(req.query);
     const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-    const pdfBits = await bitsForLayer(accessCtx, docId, layerName);
-    const ctx = requireLayerResource(req, docId, layerName, 'layer-signatures', pdfBits);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    const ctx = requireLayerResource(req, docId, layerName, 'layer-signatures', permissionFlags);
     const requested = parseTokenOrInvalidArg(decodeDocToken, token, 'docVersion token');
-    const manifest = await service.getLayerManifest(ctx, docId, layerName);
-    if (requested !== manifest.docVersion) {
-      setNoStore(reply);
-      throw new EngineError(
-        EngineErrorCode.NotFound,
-        `signatures version ${requested} no longer current (current=${manifest.docVersion})`,
-      );
-    }
+    const snapshot = await readAtPins({
+      documentService: service,
+      reply,
+      docId,
+      layerName,
+      assertCurrent: async () => {
+        const manifest = await service.getLayerManifest(ctx, docId, layerName);
+        if (requested.docVersion === manifest.docVersion) return;
+        throw new EngineError(
+          EngineErrorCode.NotFound,
+          `signatures version ${requested.docVersion} no longer current (current=${manifest.docVersion})`,
+        );
+      },
+      read: () => readSignatures(ctx, docId, layerName, abortSignalOf(reply)),
+      token: { kind: 'signatures', pin: requested.pin },
+    });
     setImmutableCache(reply);
-    return readSignatures(ctx, docId, layerName, abortSignalFromRequest(req));
+    return snapshot;
   });
 
   app.get('/v1/docs/:docId/layers/:layerName/signatures', async (req, reply) => {
     const { docId, layerName } = req.params as { docId: string; layerName: string };
     const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-    const pdfBits = await bitsForLayer(accessCtx, docId, layerName);
-    const ctx = requireLayerResource(req, docId, layerName, 'layer-signatures', pdfBits);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    const ctx = requireLayerResource(req, docId, layerName, 'layer-signatures', permissionFlags);
     setNoStore(reply);
-    return readSignatures(ctx, docId, layerName, abortSignalFromRequest(req));
+    return readSignatures(ctx, docId, layerName, abortSignalOf(reply));
   });
 
   app.get('/v1/docs/:docId/layers/:layerName/signatures/analysis@:token', async (req, reply) => {
@@ -150,18 +166,15 @@ export async function registerSignatureRoutes(
     };
     rejectQueryParamsOnTokenUrl(req.query);
     const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-    const pdfBits = await bitsForLayer(accessCtx, docId, layerName);
-    const ctx = requireLayerResource(req, docId, layerName, 'layer-signatures-analysis', pdfBits);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    const ctx = requireLayerResource(
+      req,
+      docId,
+      layerName,
+      'layer-signatures-analysis',
+      permissionFlags,
+    );
     const requested = parseTokenOrInvalidArg(decodeAnalysisToken, token, 'analysis token');
-    requireServedPolicy(reply, requested.policyVersion);
-    const manifest = await service.getLayerManifest(ctx, docId, layerName);
-    if (requested.docVersion !== manifest.docVersion) {
-      setNoStore(reply);
-      throw new EngineError(
-        EngineErrorCode.NotFound,
-        `analysis version ${requested.docVersion} no longer current (current=${manifest.docVersion})`,
-      );
-    }
     const input: AnalyzeInput = {
       since: requested.since,
       until: 'working-copy',
@@ -172,15 +185,36 @@ export async function registerSignatureRoutes(
     };
     // No cache header until the worker has answered: an error response must
     // never carry the immutable header the success path earns.
-    const analysis = await analyzeLayer(ctx, docId, layerName, input, abortSignalFromRequest(req));
+    const analysis = await readAtPins({
+      documentService: service,
+      reply,
+      docId,
+      layerName,
+      assertCurrent: async () => {
+        const manifest = await service.getLayerManifest(ctx, docId, layerName);
+        if (requested.docVersion === manifest.docVersion) return;
+        throw new EngineError(
+          EngineErrorCode.NotFound,
+          `analysis version ${requested.docVersion} no longer current (current=${manifest.docVersion})`,
+        );
+      },
+      read: () => analyzeLayer(ctx, docId, layerName, input, abortSignalOf(reply)),
+      token: { kind: 'analysis', pin: requested.pin },
+    });
     return finishAnalysisReply(reply, analysis);
   });
 
   app.get('/v1/docs/:docId/layers/:layerName/signatures/analysis', async (req, reply) => {
     const { docId, layerName } = req.params as { docId: string; layerName: string };
     const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-    const pdfBits = await bitsForLayer(accessCtx, docId, layerName);
-    const ctx = requireLayerResource(req, docId, layerName, 'layer-signatures-analysis', pdfBits);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    const ctx = requireLayerResource(
+      req,
+      docId,
+      layerName,
+      'layer-signatures-analysis',
+      permissionFlags,
+    );
     const query = parseOrInvalidArg(
       LayerAnalysisQuerySchema as unknown as SchemaLike<
         ReturnType<typeof LayerAnalysisQuerySchema.parse>
@@ -194,53 +228,152 @@ export async function registerSignatureRoutes(
       docId,
       layerName,
       analyzeInputFromQuery(query, 'working-copy'),
-      abortSignalFromRequest(req),
+      abortSignalOf(reply),
     );
+  });
+
+  // Validation data: the certificates, OCSP responses and CRLs the layer's file
+  // holds for its signatures. It is read from the working copy, like the list.
+  const readValidationInfo = async (
+    ctx: OpenContext,
+    docId: string,
+    layerName: string,
+    signal: AbortSignal,
+  ) => encodeValidationInfo(await service.readLayerValidationInfo(ctx, docId, layerName, signal));
+
+  app.get(
+    '/v1/docs/:docId/layers/:layerName/signatures/validation-info@:token',
+    async (req, reply) => {
+      const { docId, layerName, token } = req.params as {
+        docId: string;
+        layerName: string;
+        token: string;
+      };
+      rejectQueryParamsOnTokenUrl(req.query);
+      const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
+      const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+      const ctx = requireLayerResource(
+        req,
+        docId,
+        layerName,
+        'layer-signatures-validation-info',
+        permissionFlags,
+      );
+      const requested = parseTokenOrInvalidArg(decodeDocToken, token, 'docVersion token');
+      const info = await readAtPins({
+        documentService: service,
+        reply,
+        docId,
+        layerName,
+        assertCurrent: async () => {
+          const manifest = await service.getLayerManifest(ctx, docId, layerName);
+          if (requested.docVersion === manifest.docVersion) return;
+          throw new EngineError(
+            EngineErrorCode.NotFound,
+            `validation data version ${requested.docVersion} no longer current (current=${manifest.docVersion})`,
+          );
+        },
+        read: () => readValidationInfo(ctx, docId, layerName, abortSignalOf(reply)),
+        token: { kind: 'validationInfo', pin: requested.pin },
+      });
+      setImmutableCache(reply);
+      return info;
+    },
+  );
+
+  app.get('/v1/docs/:docId/layers/:layerName/signatures/validation-info', async (req, reply) => {
+    const { docId, layerName } = req.params as { docId: string; layerName: string };
+    const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    const ctx = requireLayerResource(
+      req,
+      docId,
+      layerName,
+      'layer-signatures-validation-info',
+      permissionFlags,
+    );
+    setNoStore(reply);
+    return readValidationInfo(ctx, docId, layerName, abortSignalOf(reply));
   });
 
   // ---- mutations ----------------------------------------------------------
 
+  app.post('/v1/docs/:docId/layers/:layerName/signatures/validation-info', async (req, reply) => {
+    const { docId, layerName } = req.params as { docId: string; layerName: string };
+    const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    // It takes `doc.sign`, the document's own and not a group's, and a certification
+    // that allows no changes forbids it.
+    const protection = await service.getProtection(accessCtx, docId, layerName);
+    const ctx = requireLayerCapability(
+      req,
+      docId,
+      layerName,
+      'doc.sign',
+      permissionFlags,
+      protection,
+    );
+    const body = parseOrInvalidArg(
+      ValidationInfoAddBodySchema as unknown as SchemaLike<
+        ReturnType<typeof ValidationInfoAddBodySchema.parse>
+      >,
+      req.body ?? {},
+      'request body',
+    );
+    // What each entry is worth is the worker's to check: one DER object, within the size limit.
+    const info: ValidationInfo = { certificates: [], ocspResponses: [], crls: [] };
+    for (const kind of ['certificates', 'ocspResponses', 'crls'] as const) {
+      (body[kind] ?? []).forEach((entry, index) => {
+        try {
+          info[kind].push(fromBase64(entry));
+        } catch {
+          throw new EngineError(
+            EngineErrorCode.InvalidArg,
+            `${kind}[${index}] is not valid base64`,
+            {
+              details: { field: `${kind}[${index}]` },
+            },
+          );
+        }
+      });
+    }
+    setNoStore(reply);
+    return layerService.addValidationInfo(ctx, { docId, layerName, info }, abortSignalOf(reply));
+  });
+
   app.post('/v1/docs/:docId/layers/:layerName/signatures/prepare', async (req, reply) => {
     const { docId, layerName } = req.params as { docId: string; layerName: string };
     const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-    const pdfBits = await bitsForLayer(accessCtx, docId, layerName);
-    const ctx = requireLayerCapability(req, docId, layerName, 'doc.sign', pdfBits);
-    // Appearance artwork is a page of a PDF: the stamp rule (sniffed, never declared).
-    const { body, resources } = await readMutationEnvelope(req, () => 'image-or-pdf');
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    // Whether this field is the token's to sign (its group) is checked in the worker.
+    const ctx = requireLayerFieldWrite(req, docId, layerName, 'sign', permissionFlags, null);
+    // The mark is a PNG, a JPEG or a page of a PDF: the stamp rule (sniffed, never declared).
+    const envelope = await readMutationEnvelope(req, () => 'image-or-pdf');
     const parsed = parseOrInvalidArg(
       SignaturePrepareBodySchema as unknown as SchemaLike<
         ReturnType<typeof SignaturePrepareBodySchema.parse>
       >,
-      body,
+      envelope.body,
       'request body',
     );
     if (parsed.certify) {
-      requireLayerCapability(req, docId, layerName, 'doc.sign.certify', pdfBits);
+      requireLayerCapability(req, docId, layerName, 'doc.sign.certify', permissionFlags);
     }
-    const { appearance, signer, ...rest } = parsed;
+    // No field: a document timestamp the engine makes the field for. That is the
+    // document's to sign, not a group's.
+    if (!parsed.field) {
+      const protection = await service.getProtection(accessCtx, docId, layerName);
+      requireLayerCapability(req, docId, layerName, 'doc.sign', permissionFlags, protection);
+    }
+    const { resources: named, ...rest } = parsed;
     const input: SignaturePrepareInput = { ...rest };
-    if (!input.attribution && signer) input.attribution = signer;
-    if (appearance) {
-      const resource = resources?.[appearance.resource];
-      if (!resource) {
-        throw new EngineError(
-          EngineErrorCode.InvalidArg,
-          `body references resource '${appearance.resource}' but no such multipart part arrived`,
-        );
-      }
-      if (resource.mimeType !== 'application/pdf') {
-        throw new EngineError(EngineErrorCode.InvalidArg, 'the appearance resource must be a PDF');
-      }
-      input.appearance = {
-        pdf: new Uint8Array(resource.bytes),
-        ...(appearance.pageIndex !== undefined ? { pageIndex: appearance.pageIndex } : {}),
-      };
-    }
+    const resource = resourcesByRole(envelope, named).appearance;
+    if (resource) input.appearance = new Uint8Array(resource.bytes);
     setNoStore(reply);
     const prepared = await layerService.prepareSignature(
       ctx,
-      { docId, layerName, input },
-      abortSignalFromRequest(req),
+      { docId, layerName, input, authority: ctx.authority },
+      abortSignalOf(reply),
     );
     return encodePrepared(prepared);
   });
@@ -254,8 +387,10 @@ export async function registerSignatureRoutes(
         signingId: string;
       };
       const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-      const pdfBits = await bitsForLayer(accessCtx, docId, layerName);
-      const ctx = requireLayerCapability(req, docId, layerName, 'doc.sign', pdfBits);
+      const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+      // Its field was checked when the signing was prepared; the signing id
+      // goes only to whoever prepared it.
+      const ctx = requireLayerFieldWrite(req, docId, layerName, 'sign', permissionFlags, null);
       const body = parseOrInvalidArg(
         SignatureCompleteBodySchema as unknown as SchemaLike<
           ReturnType<typeof SignatureCompleteBodySchema.parse>
@@ -273,7 +408,7 @@ export async function registerSignatureRoutes(
       return layerService.completeSignature(
         ctx,
         { docId, layerName, signingId, cms, expectedVersion: body.expectedVersion },
-        abortSignalFromRequest(req),
+        abortSignalOf(reply),
       );
     },
   );
@@ -285,46 +420,67 @@ export async function registerSignatureRoutes(
       signingId: string;
     };
     const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
-    const pdfBits = await bitsForLayer(accessCtx, docId, layerName);
-    const ctx = requireLayerCapability(req, docId, layerName, 'doc.sign', pdfBits);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    const ctx = requireLayerFieldWrite(req, docId, layerName, 'sign', permissionFlags, null);
     setNoStore(reply);
-    return layerService.abortSignature(ctx, { docId, layerName, signingId });
+    return layerService.cancelSignature(ctx, { docId, layerName, signingId });
   });
 
-  // ---- version-scoped reads -----------------------------------------------
+  // ---- a layer's versions --------------------------------------------------
+  // The upload and the versions the layer's signatures made, read through the
+  // layer like every other layer read: another layer's versions are 404.
 
-  app.get('/v1/docs/:docId/versions', async (req, reply) => {
-    const { docId } = req.params as { docId: string };
-    const accessCtx = requireDocAccessOnly(req, docId);
-    const pdfBits = await bitsForDoc(accessCtx, docId);
-    const ctx = requireResource(req, docId, 'versions', pdfBits);
+  /** The layer route's caller, checked for `resource` on the layer. */
+  const versionCaller = async (
+    req: Parameters<typeof requireLayerDocAccessOnly>[0],
+    docId: string,
+    layerName: string,
+    resource: Parameters<typeof requireLayerResource>[3],
+  ) => {
+    const accessCtx = requireLayerDocAccessOnly(req, docId, layerName);
+    const permissionFlags = await bitsForLayer(accessCtx, docId, layerName);
+    return requireLayerResource(req, docId, layerName, resource, permissionFlags);
+  };
+
+  app.get('/v1/docs/:docId/layers/:layerName/versions', async (req, reply) => {
+    const { docId, layerName } = req.params as { docId: string; layerName: string };
+    const ctx = await versionCaller(req, docId, layerName, 'layer-versions');
     setNoStore(reply);
-    const listed = await service.listVersions(ctx, docId);
-    return {
-      head: listed.head,
+    const listed = await service.listVersions(ctx, docId, layerName);
+    const versions: LayerVersions = {
+      baseSha256: listed.baseSha,
       versions: listed.versions.map((v) => ({
         sha256: v.sha256,
-        byteLength: v.byteLength,
+        sizeBytes: v.byteLength,
         number: v.number,
         parentSha256: v.parentSha256,
         producer: v.producerKind,
         signingId: v.producerRef,
-        createdAt: v.createdAt,
+        createdAt: isoTime(v.createdAt),
       })),
     };
+    return versions;
   });
 
   const versionSignatures = async (
     ctx: OpenContext,
     docId: string,
+    layerName: string,
     sha: string,
     signal: AbortSignal,
   ) => {
     const payload = await service.readVersionOnPool(
       ctx,
       docId,
+      layerName,
       sha,
-      (sessionId, jobId) => wirePack({ kind: 'signatures.list' as const, jobId, docId: sessionId }),
+      (sessionId, jobId) =>
+        wirePack({
+          kind: 'signatures.list' as const,
+          effect: 'read' as const,
+          jobId,
+          docId: sessionId,
+        }),
       signal,
     );
     if (payload.tag !== 'signatures.list') {
@@ -333,54 +489,92 @@ export async function registerSignatureRoutes(
     return payload.snapshot;
   };
 
-  app.get('/v1/docs/:docId/versions/signatures/:sha', async (req, reply) => {
-    const { docId, sha } = req.params as { docId: string; sha: string };
-    const accessCtx = requireDocAccessOnly(req, docId);
-    const pdfBits = await bitsForDoc(accessCtx, docId);
-    const ctx = requireResource(req, docId, 'version-signatures', pdfBits);
-    const snapshot = await versionSignatures(ctx, docId, requireSha(sha), abortSignalFromRequest(req));
+  app.get('/v1/docs/:docId/layers/:layerName/versions/signatures/:sha256', async (req, reply) => {
+    const {
+      docId,
+      layerName,
+      sha256: sha,
+    } = req.params as {
+      docId: string;
+      layerName: string;
+      sha256: string;
+    };
+    const ctx = await versionCaller(req, docId, layerName, 'layer-version-signatures');
+    const query = parseOrInvalidArg(VersionSignaturesQuerySchema, req.query, 'query');
+    const snapshot = await versionSignatures(
+      ctx,
+      docId,
+      layerName,
+      requireSha(sha),
+      abortSignalOf(reply),
+    );
+    await answerAtEngine({
+      documentService: service,
+      reply,
+      kind: 'signatures',
+      requested: query.engine,
+    });
     setImmutableCache(reply);
     return snapshot;
   });
 
-  app.get('/v1/docs/:docId/versions/signatures/:sha/:fieldKey/contents', async (req, reply) => {
-    const { docId, sha, fieldKey } = req.params as {
-      docId: string;
-      sha: string;
-      fieldKey: string;
-    };
-    const accessCtx = requireDocAccessOnly(req, docId);
-    const pdfBits = await bitsForDoc(accessCtx, docId);
-    const ctx = requireResource(req, docId, 'version-signatures', pdfBits);
-    const ref = fieldRefFromPath(fieldKey);
-    const payload = await service.readVersionOnPool(
-      ctx,
-      docId,
-      requireSha(sha),
-      (sessionId, jobId) =>
-        wirePack({ kind: 'signatures.contents' as const, jobId, docId: sessionId, ref }),
-      abortSignalFromRequest(req),
-    );
-    if (payload.tag !== 'signatures.contents') {
-      throw new EngineError(EngineErrorCode.WireFormat, `unexpected payload: ${payload.tag}`);
-    }
-    setImmutableCache(reply);
-    reply.header('Content-Type', 'application/pkcs7-signature');
-    return reply.send(Buffer.from(payload.bytes));
-  });
+  app.get(
+    '/v1/docs/:docId/layers/:layerName/versions/signatures/:sha256/:fieldKey/contents',
+    async (req, reply) => {
+      const {
+        docId,
+        layerName,
+        sha256: sha,
+        fieldKey,
+      } = req.params as {
+        docId: string;
+        layerName: string;
+        sha256: string;
+        fieldKey: string;
+      };
+      const ctx = await versionCaller(req, docId, layerName, 'layer-version-signatures');
+      const ref = fieldRefFromPath(fieldKey);
+      const payload = await service.readVersionOnPool(
+        ctx,
+        docId,
+        layerName,
+        requireSha(sha),
+        (sessionId, jobId) =>
+          wirePack({
+            kind: 'signatures.contents' as const,
+            effect: 'read' as const,
+            jobId,
+            docId: sessionId,
+            ref,
+          }),
+        abortSignalOf(reply),
+      );
+      if (payload.tag !== 'signatures.contents') {
+        throw new EngineError(EngineErrorCode.WireFormat, `unexpected payload: ${payload.tag}`);
+      }
+      setImmutableCache(reply);
+      reply.header('Content-Type', 'application/pkcs7-signature');
+      return reply.send(Buffer.from(payload.bytes));
+    },
+  );
 
   app.get(
-    '/v1/docs/:docId/versions/signatures/:sha/:fieldKey/digest/:algorithm',
+    '/v1/docs/:docId/layers/:layerName/versions/signatures/:sha256/:fieldKey/digest/:algorithm',
     async (req, reply) => {
-      const { docId, sha, fieldKey, algorithm } = req.params as {
+      const {
+        docId,
+        layerName,
+        sha256: sha,
+        fieldKey,
+        algorithm,
+      } = req.params as {
         docId: string;
-        sha: string;
+        layerName: string;
+        sha256: string;
         fieldKey: string;
         algorithm: string;
       };
-      const accessCtx = requireDocAccessOnly(req, docId);
-      const pdfBits = await bitsForDoc(accessCtx, docId);
-      const ctx = requireResource(req, docId, 'version-signatures', pdfBits);
+      const ctx = await versionCaller(req, docId, layerName, 'layer-version-signatures');
       if (!(DIGEST_ALGORITHMS as readonly string[]).includes(algorithm)) {
         throw new EngineError(
           EngineErrorCode.InvalidArg,
@@ -391,16 +585,18 @@ export async function registerSignatureRoutes(
       const payload = await service.readVersionOnPool(
         ctx,
         docId,
+        layerName,
         requireSha(sha),
         (sessionId, jobId) =>
           wirePack({
             kind: 'signatures.digest' as const,
+            effect: 'read' as const,
             jobId,
             docId: sessionId,
             ref,
             algorithm: algorithm as DigestAlgorithm,
           }),
-        abortSignalFromRequest(req),
+        abortSignalOf(reply),
       );
       if (payload.tag !== 'signatures.digest') {
         throw new EngineError(EngineErrorCode.WireFormat, `unexpected payload: ${payload.tag}`);
@@ -411,11 +607,17 @@ export async function registerSignatureRoutes(
     },
   );
 
-  app.get('/v1/docs/:docId/versions/analysis/:sha', async (req, reply) => {
-    const { docId, sha } = req.params as { docId: string; sha: string };
-    const accessCtx = requireDocAccessOnly(req, docId);
-    const pdfBits = await bitsForDoc(accessCtx, docId);
-    const ctx = requireResource(req, docId, 'version-analysis', pdfBits);
+  app.get('/v1/docs/:docId/layers/:layerName/versions/analysis/:sha256', async (req, reply) => {
+    const {
+      docId,
+      layerName,
+      sha256: sha,
+    } = req.params as {
+      docId: string;
+      layerName: string;
+      sha256: string;
+    };
+    const ctx = await versionCaller(req, docId, layerName, 'layer-version-analysis');
     const query = parseOrInvalidArg(
       VersionAnalysisQuerySchema as unknown as SchemaLike<
         ReturnType<typeof VersionAnalysisQuerySchema.parse>
@@ -423,7 +625,6 @@ export async function registerSignatureRoutes(
       req.query,
       'query',
     );
-    requireServedPolicy(reply, query.policy);
     const input = analyzeInputFromQuery(
       query,
       query.until !== undefined ? { revisionIndex: query.until } : 'persisted',
@@ -431,60 +632,91 @@ export async function registerSignatureRoutes(
     const payload = await service.readVersionOnPool(
       ctx,
       docId,
+      layerName,
       requireSha(sha),
       (sessionId, jobId) =>
-        wirePack({ kind: 'signatures.analyze' as const, jobId, docId: sessionId, input }),
-      abortSignalFromRequest(req),
+        wirePack({
+          kind: 'signatures.analyze' as const,
+          effect: 'read' as const,
+          jobId,
+          docId: sessionId,
+          input,
+        }),
+      abortSignalOf(reply),
     );
     if (payload.tag !== 'signatures.analyze') {
       throw new EngineError(EngineErrorCode.WireFormat, `unexpected payload: ${payload.tag}`);
     }
+    await answerAtEngine({
+      documentService: service,
+      reply,
+      kind: 'analysis',
+      requested: query.engine,
+    });
     return finishAnalysisReply(reply, payload.analysis);
   });
 
-  app.get('/v1/docs/:docId/versions/download/:sha', async (req, reply) => {
-    const { docId, sha } = req.params as { docId: string; sha: string };
-    const accessCtx = requireDocAccessOnly(req, docId);
-    const pdfBits = await bitsForDoc(accessCtx, docId);
-    const ctx = requireResource(req, docId, 'version-download', pdfBits);
-    const version = await service.requireVersion(ctx, docId, requireSha(sha));
+  app.get('/v1/docs/:docId/layers/:layerName/versions/download/:sha256', async (req, reply) => {
+    const {
+      docId,
+      layerName,
+      sha256: sha,
+    } = req.params as {
+      docId: string;
+      layerName: string;
+      sha256: string;
+    };
+    const ctx = await versionCaller(req, docId, layerName, 'layer-version-download');
+    const version = await service.requireVersion(ctx, docId, layerName, requireSha(sha));
     const file = await service.acquireBaseFileFor(ctx, docId, version.sha256);
     return sendVersionBytes(reply, file, version.byteLength, `${docId}-v${version.number}.pdf`);
   });
 
-  app.get('/v1/docs/:docId/versions/revisions/:sha/:index', async (req, reply) => {
-    const { docId, sha, index } = req.params as { docId: string; sha: string; index: string };
-    const accessCtx = requireDocAccessOnly(req, docId);
-    const pdfBits = await bitsForDoc(accessCtx, docId);
-    const ctx = requireResource(req, docId, 'version-revisions', pdfBits);
-    if (!/^(0|[1-9][0-9]*)$/.test(index)) {
-      throw new EngineError(
-        EngineErrorCode.InvalidArg,
-        `revision index must be a non-negative integer`,
+  app.get(
+    '/v1/docs/:docId/layers/:layerName/versions/revisions/:sha256/:index',
+    async (req, reply) => {
+      const {
+        docId,
+        layerName,
+        sha256: sha,
+        index,
+      } = req.params as {
+        docId: string;
+        layerName: string;
+        sha256: string;
+        index: string;
+      };
+      const ctx = await versionCaller(req, docId, layerName, 'layer-version-revisions');
+      if (!/^(0|[1-9][0-9]*)$/.test(index)) {
+        throw new EngineError(
+          EngineErrorCode.InvalidArg,
+          `revision index must be a non-negative integer`,
+        );
+      }
+      const version = await service.requireVersion(ctx, docId, layerName, requireSha(sha));
+      const snapshot = await versionSignatures(
+        ctx,
+        docId,
+        layerName,
+        version.sha256,
+        abortSignalOf(reply),
       );
-    }
-    const version = await service.requireVersion(ctx, docId, requireSha(sha));
-    const snapshot = await versionSignatures(
-      ctx,
-      docId,
-      version.sha256,
-      abortSignalFromRequest(req),
-    );
-    const revision = snapshot.revisions[Number(index)];
-    if (!revision) {
-      throw new EngineError(
-        EngineErrorCode.NotFound,
-        `no revision ${index} (the version has ${snapshot.revisions.length})`,
+      const revision = snapshot.revisions[Number(index)];
+      if (!revision) {
+        throw new EngineError(
+          EngineErrorCode.NotFound,
+          `no revision ${index} (the version has ${snapshot.revisions.length})`,
+        );
+      }
+      const file = await service.acquireBaseFileFor(ctx, docId, version.sha256);
+      return sendVersionBytes(
+        reply,
+        file,
+        revision.end,
+        `${docId}-v${version.number}-r${revision.index}.pdf`,
       );
-    }
-    const file = await service.acquireBaseFileFor(ctx, docId, version.sha256);
-    return sendVersionBytes(
-      reply,
-      file,
-      revision.end,
-      `${docId}-v${version.number}-r${revision.index}.pdf`,
-    );
-  });
+    },
+  );
 }
 
 function requireSha(raw: string): string {
@@ -508,40 +740,20 @@ function fieldRefFromPath(fieldKey: string): FormFieldRef {
 }
 
 /**
- * The policy version a caller puts in an analysis URL is the cache key that
- * keeps a verdict judged under one set of rules from being served under
- * another. A request for a policy this server does not run is refused, never
- * answered with the current policy under the requested key.
- */
-function requireServedPolicy(reply: FastifyReply, requested: number | undefined): void {
-  if (requested !== undefined && requested !== SIGNATURE_POLICY_VERSION) {
-    setNoStore(reply);
-    throw new EngineError(
-      EngineErrorCode.InvalidArg,
-      `signature policy ${requested} is not served here (current=${SIGNATURE_POLICY_VERSION})`,
-    );
-  }
-}
-
-/**
  * Cache an analysis only when it is a settled, authoritative verdict judged
- * under this server's policy: a worker at another policy (a mixed fleet), an
- * exploratory run, or a verdict that could not be established must not live
- * for a year under an immutable URL.
+ * under this server's rules. An exploratory run, a verdict that could not be
+ * established, and one a worker judged under other rules (a fleet in the
+ * middle of a deploy) must not live for a year under an immutable URL. Such an
+ * answer still goes out: it says itself which rules judged it
+ * (`policyVersion`).
  */
 function finishAnalysisReply(reply: FastifyReply, analysis: ChangeAnalysis): ChangeAnalysis {
-  if (analysis.policyVersion !== SIGNATURE_POLICY_VERSION) {
-    setNoStore(reply);
-    throw new EngineError(
-      EngineErrorCode.WireFormat,
-      `analysis judged under policy ${analysis.policyVersion}, this server serves ${SIGNATURE_POLICY_VERSION}`,
-    );
-  }
-  if (analysis.mode === 'exploratory' || analysis.verdict === 'indeterminate') {
-    setNoStore(reply);
-  } else {
-    setImmutableCache(reply);
-  }
+  const settled =
+    analysis.policyVersion === SIGNATURE_POLICY_VERSION &&
+    analysis.mode !== 'exploratory' &&
+    analysis.verdict !== 'indeterminate';
+  if (settled) setImmutableCache(reply);
+  else setNoStore(reply);
   return analysis;
 }
 

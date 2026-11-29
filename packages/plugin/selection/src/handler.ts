@@ -1,100 +1,124 @@
 import type {
-  InteractionCapability,
+  InteractionHostCapability,
   InteractionHandler,
   PlatformFeedback,
-} from '@embedpdf/plugin-interaction/contract';
-import type { SelectionHostCapability } from './types';
+} from '@embedpdf/plugin-interaction/contract/host';
+import type { PageRef } from '@embedpdf/engine-core/runtime';
+import { SELECTION_DEFAULTS } from './contract';
+import type { SelectionHostCapability } from './host-contract';
 
 const CURSOR_TOKEN = 'selection-text';
-const DRAG_THRESHOLD_PX = 4; // viewport px the pointer must move before a drag-select begins
+
+export interface TextSelectHandlerOptions {
+  /** Viewport px the pointer must move before a drag-select begins, read when the drag would start. */
+  dragThresholdPx?: () => number;
+}
 
 /**
  * The text-selection pointer handler. It is live only under tools that enable the
  * `'text-select'` tag (the built-in `pointer` tool does; `pan` does not — so
  * switching to pan disables text selection with zero special-casing here).
  *
- *  - single click        → deselect; records an anchor but selects NOTHING until
+ *  - single click        → deselect; records an anchor but selects nothing until
  *                          the pointer moves past the drag threshold (Chrome/Acrobat feel)
  *  - single-click + drag → caret selection from the anchor (extends across pages)
  *  - double-click        → select the word
  *  - triple-click        → select the visual line
- *  - down off-text       → deselect, and DON'T capture (so it can't block)
+ *  - down off-text       → deselect, and don't capture (so it can't block)
  *  - hover               → I-beam only when over text, else the pointer cursor
  */
 export function createTextSelectHandler(
   selection: SelectionHostCapability,
-  interaction: InteractionCapability,
+  interaction: InteractionHostCapability,
   feedback?: PlatformFeedback,
+  options: TextSelectHandlerOptions = {},
 ): InteractionHandler {
+  const dragThreshold = options.dragThresholdPx ?? (() => SELECTION_DEFAULTS.dragThresholdPx);
   // Per-gesture drag-threshold state (one active gesture at a time — the hub owner).
-  let anchor: { pon: number; point: { x: number; y: number }; vx: number; vy: number } | null =
-    null;
+  let anchor: {
+    page: PageRef;
+    point: { x: number; y: number };
+    viewportX: number;
+    viewportY: number;
+  } | null = null;
   let dragging = false;
 
   return {
     id: 'text-select',
     priority: 60,
     enabledFor: (tool) => tool.enables.has('text-select'),
-    onDown: (s) => {
+    onPointerDown: (sample) => {
       anchor = null;
       dragging = false;
-      if (!s.page) return false; // over a gap — let a lower handler (e.g. scroll) try
-      const { pon, point } = s.page;
-      const clicks = s.clickCount ?? 1;
+      if (!sample.page) return false; // over a gap — let a lower handler (e.g. scroll) try
+      if (!selection.canSelect()) return false; // nothing here can engage — stay out of the way
+      const { ref: page, point } = sample.page;
+      const clicks = sample.clickCount ?? 1;
+      // The pointer is down: until it lifts, the gesture is active and
+      // selection-scoped UI stays out of the way.
+      selection.beginGesture();
       if (clicks >= 3) {
-        selection.selectLineAt(pon, point);
+        selection.selectLineAt(page, point);
         return true;
       }
       if (clicks === 2) {
-        const selected = selection.selectWordAt(pon, point);
-        // The platform's "selection changed" tick — ONLY when a touch
+        const selected = selection.selectWordAt(page, point);
+        // The platform's "selection changed" tick — only when a touch
         // long-press actually engaged a word (never on blank space, never for
         // a mouse double-click). The gesture marker is the honest signal; a
         // raw double-click sample never carries it.
-        if (selected && s.gesture === 'long-press') feedback?.selection();
+        if (selected && sample.gesture === 'long-press') feedback?.selection();
         return true;
       }
-      // Single click: clear immediately (clicking deselects), then record an anchor
-      // ONLY if over text — but begin no selection until the drag threshold is met.
+      // Single click: clear immediately (clicking deselects), then record an
+      // anchor only if over text, but begin no selection until the drag
+      // threshold is met.
       selection.clear();
-      if (!selection.isOverText(pon, point)) return false; // empty space → don't capture
-      anchor = { pon, point, vx: s.viewport.x, vy: s.viewport.y };
+      if (!selection.isOverText(page, point)) {
+        selection.endGesture(); // empty space → nothing to drive, don't capture
+        return false;
+      }
+      anchor = { page, point, viewportX: sample.viewport.x, viewportY: sample.viewport.y };
       return true;
     },
-    onMove: (s) => {
-      if (!s.page || !anchor) return;
+    onPointerMove: (sample) => {
+      if (!sample.page || !anchor) return;
       if (!dragging) {
-        if (Math.hypot(s.viewport.x - anchor.vx, s.viewport.y - anchor.vy) < DRAG_THRESHOLD_PX) {
+        const travelled = Math.hypot(
+          sample.viewport.x - anchor.viewportX,
+          sample.viewport.y - anchor.viewportY,
+        );
+        if (travelled < dragThreshold()) {
           return; // still a click, not a drag — select nothing yet
         }
         dragging = true;
-        selection.beginAt(anchor.pon, anchor.point); // open the selection at the anchor
+        selection.beginGestureAt(anchor.page, anchor.point); // open the selection at the anchor
       }
-      selection.extendTo(s.page.pon, s.page.point);
+      selection.extendTo(sample.page.ref, sample.page.point);
     },
-    onUp: () => {
+    onPointerUp: () => {
       anchor = null;
       dragging = false;
-      selection.end();
+      selection.endGesture();
     },
-    onCancel: () => {
+    onPointerCancel: () => {
       // Aborted (second finger → pinch, or a system cancel): drop the
-      // in-flight selection instead of committing a sliver of it. end() after
-      // clear() settles the `selecting` flag without anything to commit.
+      // in-flight selection instead of committing a sliver of it. endGesture()
+      // after clear() settles the gesture with nothing to commit.
       anchor = null;
       dragging = false;
       selection.clear();
-      selection.end();
+      selection.endGesture();
     },
-    onHover: (s) => {
-      if (!s.page) {
-        interaction.setCursor(CURSOR_TOKEN, null); // off the page → pointer
+    onHover: (sample) => {
+      if (!sample.page) {
+        interaction.claimCursor(CURSOR_TOKEN, null); // off the page → pointer
         return;
       }
-      // Warm geometry on first hover; show the I-beam ONLY when actually over text.
-      selection.ensurePage(s.page.pon);
-      const overText = selection.isOverText(s.page.pon, s.page.point);
-      interaction.setCursor(CURSOR_TOKEN, overText ? 'text' : null, 10);
+      // Warm geometry on first hover; show the I-beam only when actually over text.
+      void selection.ensureLoaded(sample.page.ref);
+      const overText = selection.isOverText(sample.page.ref, sample.page.point);
+      interaction.claimCursor(CURSOR_TOKEN, overText ? 'text' : null, 10);
     },
   };
 }

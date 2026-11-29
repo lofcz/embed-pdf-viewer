@@ -7,7 +7,7 @@ import type * as CloudPDF from "../../../../../../index.js";
  *     {
  *         docId: "docId",
  *         layerName: "layerName",
- *         pon: 1,
+ *         pageKey: "pageKey",
  *         body: {
  *             "key": "value"
  *         }
@@ -16,8 +16,11 @@ import type * as CloudPDF from "../../../../../../index.js";
 export interface CreateAnnotationsRequest {
     docId: string;
     layerName: string;
-    pon: number;
+    /** The page's address, `obj:N`: the page's indirect object number, the durable identity every `PageLayout.ref` carries. Mirrors `annotationKey` and `fieldKey`. */
+    pageKey: string;
     /** Base64-encoded password for an encrypted document. Valid only with the API token (403 anywhere else). An encrypted document answers 422 DocPasswordRequired when the header is absent. Viewer doc JWTs use the SDK password-session flow instead. */
     "X-Document-Password"?: string;
+    /** Names the change: 1 to 255 printable ASCII characters. A retry under the same key on the same layer answers with what the first request committed, and changes nothing. */
+    "Idempotency-Key"?: string;
     body: CloudPDF.DocAnnotationsCreateRequest;
 }

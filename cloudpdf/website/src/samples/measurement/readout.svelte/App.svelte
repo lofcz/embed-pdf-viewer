@@ -1,0 +1,40 @@
+<script lang="ts" module>
+  import { DocumentGate, Viewer, type OpenInput } from '@embedpdf/svelte/runtime';
+  import { Stage, stagePlugin } from '@embedpdf/svelte/stage';
+  import { RenderLayer, renderPlugin } from '@embedpdf/svelte/render';
+  import { interactionPlugin } from '@embedpdf/svelte/interaction';
+  import { AnnotationLayer, annotationPlugin } from '@embedpdf/svelte/annotation';
+  import { measurementPlugin } from '@embedpdf/svelte/measurement';
+  import { cloudEngine } from '@cloudpdf/engine';
+  import MeasurePlan from './MeasurePlan.svelte';
+  import Readouts from './Readouts.svelte';
+
+  import '../readout.css';
+
+  const engine = cloudEngine();
+  const plugins = [
+    stagePlugin(),
+    renderPlugin(),
+    interactionPlugin(),
+    annotationPlugin(),
+    measurementPlugin(),
+  ];
+
+  const sketch: OpenInput = { kind: 'grant', grant: 'shr_IyOgSdO4AmJqV4BoMv5V0nYU' };
+</script>
+
+<Viewer {engine} {plugins} initialDocuments={[{ source: sketch }]}>
+  <DocumentGate>
+    {#snippet fallback()}
+      <p class="loading">Loading…</p>
+    {/snippet}
+    <MeasurePlan />
+    <div class="viewer">
+      <Stage class="stage">
+        <RenderLayer />
+        <AnnotationLayer />
+      </Stage>
+      <Readouts />
+    </div>
+  </DocumentGate>
+</Viewer>

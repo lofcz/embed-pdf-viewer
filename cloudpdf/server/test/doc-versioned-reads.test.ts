@@ -3,6 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { toPageRef } from '@embedpdf/engine-core/runtime';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
 import {
@@ -17,10 +18,14 @@ import {
 } from '../src/index';
 import { buildAppForTesting } from '../src/app/buildApp';
 import { createValidTestLicenseGate } from '../src/licensing/testing';
+import { ENGINE } from './_helpers/pins';
+
+/** The stub worker's server fonts: it registers none. */
 
 const STUB_ENTRY = new URL('./_helpers/stub-worker-entry.cjs', import.meta.url);
 const SECRET = 'doc-versioned-secret';
-const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
+// No CDN in this fixture: only the caller's browser may keep versioned reads.
+const IMMUTABLE_CACHE = 'private, max-age=31536000, immutable';
 const NO_STORE = 'private, no-store';
 
 interface Fixture {
@@ -81,8 +86,8 @@ function tenantAdminToken(tenantId: string): string {
   return signDevToken(SECRET, { sub: 'admin-1', tenant_id: tenantId, scope: ['*'] });
 }
 
-function tenantReadToken(tenantId: string): string {
-  return signDevToken(SECRET, { sub: 'user-1', tenant_id: tenantId, scope: ['docs.read'] });
+function tenantToken(tenantId: string, scope: string[]): string {
+  return signDevToken(SECRET, { sub: 'user-1', tenant_id: tenantId, scope });
 }
 
 async function seedDocument(
@@ -147,37 +152,43 @@ describe('Phase 4 versioned reads — cache headers', () => {
     expect(res.headers.get('cache-control')).toBe(NO_STORE);
   });
 
-  test('/manifest@dN sets public, immutable', async () => {
+  test('/manifest@dN sets private, immutable', async () => {
     const tenantId = 'tenant-cache-m';
     const docId = 'doccch002';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe(IMMUTABLE_CACHE);
   });
 
-  test('/text@cN sets public, immutable', async () => {
+  test('/text@cN sets private, immutable', async () => {
     const tenantId = 'tenant-cache-t';
     const docId = 'doccch003';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data@contentVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe(IMMUTABLE_CACHE);
   });
 
-  test('/annotations@aN sets public, immutable', async () => {
+  test('/annotations@aN sets private, immutable', async () => {
     const tenantId = 'tenant-cache-a';
     const docId = 'doccch004';
     await seedDocument(fx, tenantId, docId);
 
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/1/items@annotationVersion=1`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:1/items@annotationVersion=1,engine=${ENGINE.annotations},shape=1`,
       {
         headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
       },
@@ -187,7 +198,7 @@ describe('Phase 4 versioned reads — cache headers', () => {
   });
 });
 
-describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
+describe('Phase 4 versioned reads — GET /pages/:pageKey/text@cN', () => {
   let fx: Fixture;
   beforeEach(async () => {
     fx = await buildFixture();
@@ -201,12 +212,14 @@ describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
     const docId = 'doctxx001';
     await seedDocument(fx, tenantId, docId, { pageCount: 4 });
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/2/data@contentVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:2/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(200);
-    // Content reads carry geometry/text only — no `pageState`. Liveness
-    // (revision/weak state) rides on annotation reads + the manifest.
+    // Content reads carry geometry/text only; the manifest carries the pins.
     const body = (await res.json()) as {
       text: string;
       charCount: number;
@@ -220,9 +233,12 @@ describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
     const docId = 'doctxx002';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data@contentVersion=999`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data@contentVersion=999,engine=${ENGINE.text},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(404);
     expect(res.headers.get('cache-control')).toBe(NO_STORE);
   });
@@ -232,9 +248,12 @@ describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
     const docId = 'doctxx003';
     await seedDocument(fx, tenantId, docId, { pageCount: 2 });
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/999/data@contentVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:999/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(404);
   });
 
@@ -243,21 +262,29 @@ describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
     const docId = 'doctxx004';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data@contentVersion=1`, {
-      headers: { Authorization: `Bearer ${tenantAdminToken(tenantId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${tenantAdminToken(tenantId)}` },
+      },
+    );
     expect(res.status).toBe(200);
   });
 
-  test('tenant token with docs.read scope (Model B) reads doc text', async () => {
+  test('a tenant token reads doc text with doc.text.copy, never with docs.read alone', async () => {
     const tenantId = 'tenant-tdocsread';
     const docId = 'doctxx005';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data@contentVersion=1`, {
-      headers: { Authorization: `Bearer ${tenantReadToken(tenantId)}` },
-    });
-    expect(res.status).toBe(200);
+    const read = (scope: string[]) =>
+      fetch(
+        `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+        {
+          headers: { Authorization: `Bearer ${tenantToken(tenantId, scope)}` },
+        },
+      );
+    expect((await read(['doc.text.copy'])).status).toBe(200);
+    expect((await read(['docs.read'])).status).toBe(403);
   });
 
   test('cross-tenant doc token is rejected with 403', async () => {
@@ -269,9 +296,12 @@ describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
     // Doc-scoped token whose tenant_id and doc_id match nothing real
     // in tenantB — server treats this as a foreign doc and 403s.
     const foreign = docToken(tenantA, docB);
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docB}/text/pages/1/data@contentVersion=1`, {
-      headers: { Authorization: `Bearer ${foreign}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docB}/text/pages/obj:1/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${foreign}` },
+      },
+    );
     expect(res.status === 403 || res.status === 404).toBe(true);
   });
 
@@ -283,10 +313,113 @@ describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
     // Token has doc.open + doc.render (so /head / /manifest work) but
     // explicitly lacks doc.text.copy, so /text rejects.
     const tok = docToken(tenantId, docId, { scope: ['doc.open', 'doc.render'] });
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data@contentVersion=1`, {
-      headers: { Authorization: `Bearer ${tok}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${tok}` },
+      },
+    );
     expect(res.status).toBe(403);
+  });
+
+  test('each picture takes doc.render and the read of what it draws, at both tiers', async () => {
+    const tenantId = 'tenant-annotatedperm';
+    const docId = 'doctxx009';
+    await seedDocument(fx, tenantId, docId);
+    const options = `background=white,engine=${ENGINE.render},format=webp,shape=1,viewport.kind=width,viewport.width=320`;
+    const fetchAs = (scope: string[], path: string) =>
+      fetch(`${fx.baseUrl}/v1/docs/${docId}${path}`, {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId, { scope })}` },
+      });
+    const families = [
+      { path: 'render/pages', pins: 'contentVersion=1', reads: [] },
+      {
+        path: 'render/annotations/pages',
+        pins: 'annotationVersion=1,contentVersion=1',
+        reads: ['doc.annotate.read'],
+      },
+      {
+        path: 'render/fields/pages',
+        pins: 'contentVersion=1,widgetVersion=1',
+        reads: ['doc.forms.read'],
+      },
+      {
+        path: 'render/all/pages',
+        pins: 'annotationVersion=1,contentVersion=1,widgetVersion=1',
+        reads: ['doc.annotate.read', 'doc.forms.read'],
+      },
+    ];
+
+    for (const family of families) {
+      // The token's fields in their canonical (alphabetical) order.
+      const token = [...family.pins.split(','), ...options.split(',')].sort().join(',');
+      for (const path of [
+        `/${family.path}/obj:1/data@${token}`,
+        `/layers/default/${family.path}/obj:1/data@${token}`,
+      ]) {
+        const scope = ['doc.open', 'doc.render', ...family.reads];
+        expect((await fetchAs(scope, path)).status).toBe(200);
+        for (const missing of family.reads) {
+          const short = scope.filter((s) => s !== missing);
+          expect((await fetchAs(short, path)).status).toBe(403);
+        }
+      }
+    }
+  });
+
+  test("each print picture takes its family's rights and its tier's, at both tiers", async () => {
+    const tenantId = 'tenant-printperm';
+    const docId = 'doctxx010';
+    await seedDocument(fx, tenantId, docId);
+    const fetchAs = (scope: string[], path: string) =>
+      fetch(`${fx.baseUrl}/v1/docs/${docId}${path}`, {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId, { scope })}` },
+      });
+    const families = [
+      { path: 'pages', pins: 'contentVersion=1', reads: [] },
+      {
+        path: 'annotations/pages',
+        pins: 'annotationVersion=1,contentVersion=1',
+        reads: ['doc.annotate.read'],
+      },
+      { path: 'fields/pages', pins: 'contentVersion=1,widgetVersion=1', reads: ['doc.forms.read'] },
+      {
+        path: 'all/pages',
+        pins: 'annotationVersion=1,contentVersion=1,widgetVersion=1',
+        reads: ['doc.annotate.read', 'doc.forms.read'],
+      },
+    ];
+    const tiers = [
+      { tier: 'print', rights: ['doc.print'] },
+      { tier: 'print-high', rights: ['doc.print', 'doc.print.high'] },
+    ];
+
+    for (const { tier, rights } of tiers) {
+      for (const family of families) {
+        // A print picture's token is its pins and its format, nothing else.
+        const token = [...family.pins.split(','), `engine=${ENGINE.render},format=png,shape=1`]
+          .sort()
+          .join(',');
+        for (const path of [
+          `/render/${tier}/${family.path}/obj:1/data@${token}`,
+          `/layers/default/render/${tier}/${family.path}/obj:1/data@${token}`,
+        ]) {
+          const scope = ['doc.open', 'doc.render', ...family.reads, ...rights];
+          const res = await fetchAs(scope, path);
+          expect(res.status).toBe(200);
+          expect(res.headers.get('cache-control')).toBe(IMMUTABLE_CACHE);
+          for (const missing of new Set([...family.reads, ...rights])) {
+            const short = scope.filter((s) => s !== missing);
+            expect((await fetchAs(short, path)).status).toBe(403);
+          }
+        }
+      }
+    }
+
+    // What sizes a screen picture has no place in a print picture's token.
+    const everything = ['doc.open', 'doc.render', 'doc.print'];
+    const sized = `contentVersion=1,engine=${ENGINE.render},format=png,shape=1,viewport.kind=width,viewport.width=320`;
+    expect((await fetchAs(everything, `/render/print/pages/obj:1/data@${sized}`)).status).toBe(400);
   });
 
   test('missing Authorization header returns 401', async () => {
@@ -294,12 +427,14 @@ describe('Phase 4 versioned reads — GET /pages/:pon/text@cN', () => {
     const docId = 'doctxx008';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data@contentVersion=1`);
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data@contentVersion=1,engine=${ENGINE.text},shape=1`,
+    );
     expect(res.status).toBe(401);
   });
 });
 
-describe('Phase 4 versioned reads — GET /pages/:pon/annotations@aN', () => {
+describe('Phase 4 versioned reads — GET /pages/:pageKey/annotations@aN', () => {
   let fx: Fixture;
   beforeEach(async () => {
     fx = await buildFixture();
@@ -314,17 +449,17 @@ describe('Phase 4 versioned reads — GET /pages/:pon/annotations@aN', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 2 });
 
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/1/items@annotationVersion=1`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:1/items@annotationVersion=1,engine=${ENGINE.annotations},shape=1`,
       {
         headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
       },
     );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      pageState: { pageObjectNumber: number };
       annotations: unknown[];
+      pages: Array<{ objectNumber: number }>;
     };
-    expect(body.pageState.pageObjectNumber).toBe(1);
+    expect(body.pages).toEqual([toPageRef(1)]);
     expect(Array.isArray(body.annotations)).toBe(true);
   });
 
@@ -334,7 +469,7 @@ describe('Phase 4 versioned reads — GET /pages/:pon/annotations@aN', () => {
     await seedDocument(fx, tenantId, docId);
 
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/1/items@annotationVersion=999`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:1/items@annotationVersion=999,engine=${ENGINE.annotations},shape=1`,
       {
         headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
       },
@@ -349,7 +484,7 @@ describe('Phase 4 versioned reads — GET /pages/:pon/annotations@aN', () => {
     await seedDocument(fx, tenantId, docId);
 
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/999/items@annotationVersion=1`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:999/items@annotationVersion=1,engine=${ENGINE.annotations},shape=1`,
       {
         headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
       },
@@ -367,23 +502,22 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     await tearDown(fx);
   });
 
-  test('every manifest page reports state and cache pins separately', async () => {
+  test('every manifest page reports its page and cache pins', async () => {
     const tenantId = 'tenant-m-pp';
     const docId = 'docmpp001';
     await seedDocument(fx, tenantId, docId, { pageCount: 5 });
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       docVersion: number;
       pages: Array<{
-        state: {
-          pageObjectNumber: number;
-          revision: { docSessionId: string; generation: number };
-          weakAnnotationState: { kind: string; hasAnyWeakAnnotations: boolean };
-        };
+        page: { kind: string; objectNumber: number };
         cache: {
           contentVersion: number;
           annotationVersion: number;
@@ -394,15 +528,7 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     expect(body.pages).toHaveLength(5);
     for (let i = 0; i < body.pages.length; i++) {
       const page = body.pages[i]!;
-      expect(page.state.revision).toEqual({
-        docSessionId: `cloud:base:${docId}`,
-        pageObjectNumber: page.state.pageObjectNumber,
-        generation: 0,
-      });
-      expect(page.state.weakAnnotationState).toEqual({
-        kind: 'known',
-        hasAnyWeakAnnotations: false,
-      });
+      expect(page.page.kind).toBe('objectNumber');
       expect(page.cache.contentVersion).toBe(1);
       expect(page.cache.annotationVersion).toBe(1);
     }
@@ -432,44 +558,36 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 2 });
     const token = docToken(tenantId, docId);
 
-    const first = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const first = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(first.status).toBe(200);
 
     await fx.db
       .updateTable('document_pages')
-      .set({
-        annotation_version: 7,
-        annotation_generation: 3,
-        has_weak_annotations: 1,
-      })
+      .set({ annotation_version: 7 })
       .where('doc_id', '=', docId)
       .where('page_object_number', '=', 1)
       .execute();
 
-    const second = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const second = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(second.status).toBe(200);
     const body = (await second.json()) as {
       pages: Array<{
-        state: {
-          pageObjectNumber: number;
-          revision: { docSessionId: string; generation: number };
-          weakAnnotationState: { kind: string; hasAnyWeakAnnotations: boolean };
-        };
+        page: { objectNumber: number };
         cache: { annotationVersion: number };
       }>;
     };
-    const page = body.pages.find((p) => p.state.pageObjectNumber === 1);
-    expect(page).toMatchObject({
-      cache: { annotationVersion: 7 },
-      state: {
-        revision: { docSessionId: `cloud:base:${docId}`, generation: 3 },
-        weakAnnotationState: { kind: 'known', hasAnyWeakAnnotations: true },
-      },
-    });
+    const page = body.pages.find((p) => p.page.objectNumber === 1);
+    expect(page).toMatchObject({ cache: { annotationVersion: 7 } });
   });
 
   test('layer manifest is served from durable layer page rows', async () => {
@@ -479,9 +597,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     const layerName = 'alice';
     await seedDocument(fx, tenantId, docId, { pageCount: 2 });
 
-    const base = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const base = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(base.status).toBe(200);
 
     const now = Date.now();
@@ -509,8 +630,6 @@ describe('Phase 4 manifest pages — per-page versions', () => {
           page_object_number: 1,
           content_version: 2,
           annotation_version: 5,
-          annotation_generation: 9,
-          has_weak_annotations: 1,
           updated_at: now,
         },
         {
@@ -518,15 +637,13 @@ describe('Phase 4 manifest pages — per-page versions', () => {
           page_object_number: 2,
           content_version: 1,
           annotation_version: 1,
-          annotation_generation: 0,
-          has_weak_annotations: 0,
           updated_at: now,
         },
       ])
       .execute();
 
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/manifest@docVersion=4`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/manifest@docVersion=4,engine=${ENGINE.manifest},shape=1`,
       {
         headers: { Authorization: `Bearer ${docToken(tenantId, docId, { layerName })}` },
       },
@@ -536,21 +653,13 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     const body = (await res.json()) as {
       docVersion: number;
       pages: Array<{
-        state: {
-          pageObjectNumber: number;
-          revision: { docSessionId: string; generation: number };
-          weakAnnotationState: { kind: string; hasAnyWeakAnnotations: boolean };
-        };
+        page: { objectNumber: number };
         cache: { contentVersion: number; annotationVersion: number };
       }>;
     };
     expect(body.docVersion).toBe(4);
     expect(body.pages[0]).toMatchObject({
-      state: {
-        pageObjectNumber: 1,
-        revision: { docSessionId: `cloud:layer:${docId}:${layerName}`, generation: 9 },
-        weakAnnotationState: { kind: 'known', hasAnyWeakAnnotations: true },
-      },
+      page: toPageRef(1),
       cache: { contentVersion: 2, annotationVersion: 5 },
     });
   });
@@ -560,14 +669,18 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     const docId = 'doclayerempty';
     await seedDocument(fx, tenantId, docId, { pageCount: 2 });
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/layers/bob/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId, { layerName: 'bob' })}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/layers/bob/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId, { layerName: 'bob' })}` },
+      },
+    );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
-      pages: Array<{ state: { revision: { docSessionId: string } } }>;
+      pages: Array<{ page: { objectNumber: number }; cache: { annotationVersion: number } }>;
     };
-    expect(body.pages[0]?.state.revision.docSessionId).toBe(`cloud:layer:${docId}:bob`);
+    expect(body.pages).toHaveLength(2);
+    expect(body.pages[0]?.cache.annotationVersion).toBe(1);
 
     const layerCount = await fx.db
       .selectFrom('layers')
@@ -585,9 +698,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 2 });
     const token = docToken(tenantId, docId, { layerName });
 
-    const base = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const base = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(base.status).toBe(200);
 
     const now = Date.now();
@@ -615,8 +731,6 @@ describe('Phase 4 manifest pages — per-page versions', () => {
           page_object_number: 1,
           content_version: 4,
           annotation_version: 6,
-          annotation_generation: 8,
-          has_weak_annotations: 1,
           updated_at: now,
         },
         {
@@ -624,36 +738,33 @@ describe('Phase 4 manifest pages — per-page versions', () => {
           page_object_number: 2,
           content_version: 1,
           annotation_version: 1,
-          annotation_generation: 0,
-          has_weak_annotations: 0,
           updated_at: now,
         },
       ])
       .execute();
 
     const text = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/1/data@contentVersion=4`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/obj:1/data@contentVersion=4,engine=${ENGINE.text},shape=1`,
       {
         headers: { Authorization: `Bearer ${token}` },
       },
     );
     // The text leaf resolves at the durable contentVersion (4) and is
-    // immutably cacheable. It carries no liveness — `pageState` lives on
-    // annotation reads + the manifest, not on content reads.
+    // immutably cacheable.
     expect(text.status).toBe(200);
     expect(text.headers.get('cache-control')).toBe(IMMUTABLE_CACHE);
     const textBody = (await text.json()) as { text: string };
     expect(typeof textBody.text).toBe('string');
 
     const annotations = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/annotations/pages/1/items@annotationVersion=6`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/annotations/pages/obj:1/items@annotationVersion=6,engine=${ENGINE.annotations},shape=1`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
     expect(annotations.status).toBe(200);
     expect(annotations.headers.get('cache-control')).toBe(IMMUTABLE_CACHE);
 
     const stale = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/annotations/pages/1/items@annotationVersion=5`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/annotations/pages/obj:1/items@annotationVersion=5,engine=${ENGINE.annotations},shape=1`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
     expect(stale.status).toBe(404);
@@ -668,9 +779,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 2 });
     const token = docToken(tenantId, docId, { layerName });
 
-    const base = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const base = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(base.status).toBe(200);
 
     const artifact = new Uint8Array([42, 7, 3, 1]);
@@ -704,8 +818,6 @@ describe('Phase 4 manifest pages — per-page versions', () => {
           page_object_number: 1,
           content_version: 3,
           annotation_version: 1,
-          annotation_generation: 0,
-          has_weak_annotations: 0,
           updated_at: now,
         },
         {
@@ -713,15 +825,13 @@ describe('Phase 4 manifest pages — per-page versions', () => {
           page_object_number: 2,
           content_version: 1,
           annotation_version: 1,
-          annotation_generation: 0,
-          has_weak_annotations: 0,
           updated_at: now,
         },
       ])
       .execute();
 
     const text = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/1/data@contentVersion=3`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/obj:1/data@contentVersion=3,engine=${ENGINE.text},shape=1`,
       {
         headers: { Authorization: `Bearer ${token}` },
       },
@@ -739,9 +849,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 1 });
     const token = docToken(tenantId, docId, { layerName });
 
-    const base = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const base = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(base.status).toBe(200);
 
     const now = Date.now();
@@ -768,14 +881,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
         page_object_number: 1,
         content_version: 2,
         annotation_version: 1,
-        annotation_generation: 0,
-        has_weak_annotations: 0,
         updated_at: now,
       })
       .execute();
 
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/1/data@contentVersion=2`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/obj:1/data@contentVersion=2,engine=${ENGINE.text},shape=1`,
       {
         headers: { Authorization: `Bearer ${token}` },
       },
@@ -789,9 +900,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     const docId = 'doclayerguard';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/layers/bob/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId, { layerName: 'alice' })}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/layers/bob/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId, { layerName: 'alice' })}` },
+      },
+    );
     expect(res.status).toBe(403);
   });
 
@@ -807,14 +921,14 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     expect(manifest.status).toBe(200);
     expect(manifest.headers.get('cache-control')).toBe(NO_STORE);
 
-    const text = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data`, {
+    const text = await fetch(`${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(text.status).toBe(200);
     expect(text.headers.get('cache-control')).toBe(NO_STORE);
 
     const annotations = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/1/items`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:1/items`,
       {
         headers: { Authorization: `Bearer ${token}` },
       },
@@ -831,9 +945,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 1 });
     const token = docToken(tenantId, docId, { layerName });
 
-    const base = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const base = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(base.status).toBe(200);
 
     const now = Date.now();
@@ -860,8 +977,6 @@ describe('Phase 4 manifest pages — per-page versions', () => {
         page_object_number: 1,
         content_version: 7,
         annotation_version: 9,
-        annotation_generation: 4,
-        has_weak_annotations: 1,
         updated_at: now,
       })
       .execute();
@@ -874,18 +989,18 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     const manifestBody = (await manifest.json()) as {
       docVersion: number;
       pages: Array<{
-        state: { revision: { generation: number } };
+        page: { objectNumber: number };
         cache: { contentVersion: number; annotationVersion: number };
       }>;
     };
     expect(manifestBody.docVersion).toBe(5);
     expect(manifestBody.pages[0]).toMatchObject({
-      state: { revision: { generation: 4 } },
+      page: toPageRef(1),
       cache: { contentVersion: 7, annotationVersion: 9 },
     });
 
     const text = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/1/data`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/text/pages/obj:1/data`,
       {
         headers: { Authorization: `Bearer ${token}` },
       },
@@ -894,18 +1009,15 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     expect(text.headers.get('cache-control')).toBe(NO_STORE);
 
     const annotations = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/annotations/pages/1/items`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/${layerName}/annotations/pages/obj:1/items`,
       { headers: { Authorization: `Bearer ${token}` } },
     );
     expect(annotations.status).toBe(200);
     expect(annotations.headers.get('cache-control')).toBe(NO_STORE);
     const annotationsBody = (await annotations.json()) as {
-      pageState: { revision: { docSessionId: string; generation: number } };
+      pages: Array<{ objectNumber: number }>;
     };
-    expect(annotationsBody.pageState.revision).toMatchObject({
-      docSessionId: `cloud:layer:${docId}:${layerName}`,
-      generation: 4,
-    });
+    expect(annotationsBody.pages).toEqual([toPageRef(1)]);
   });
 
   test('DB-backed cloud mode does not register legacy in-memory mutation routes', async () => {
@@ -929,9 +1041,12 @@ describe('Phase 4 manifest pages — per-page versions', () => {
     const docId = 'docfuture';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=999`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=999,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(404);
     expect(res.headers.get('cache-control')).toBe(NO_STORE);
   });

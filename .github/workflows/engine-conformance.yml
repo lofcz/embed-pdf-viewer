@@ -4,28 +4,17 @@ name: Engine v3 Conformance
 # against both engine-local (WASM) and the cloud engine (HTTP -> native PDFium).
 # Any divergence between the two implementations fails the job.
 
+# Runs from ci.yml when engine, server, viewer or stamp sources changed (the
+# umbrella owns the path decision and builds the runtime once for every job
+# that needs it), or by hand — a manual run builds its own runtime.
 on:
-  pull_request:
-    paths:
-      - 'packages/engine-core/**'
-      - 'packages/engine-services/**'
-      - 'packages/engine/**'
-      - 'cloudpdf/engine/**'
-      - 'cloudpdf/server/**'
-      - 'packages/viewer/**'
-      - 'packages/default-stamps/**'
-      - '.github/workflows/engine-conformance.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'packages/engine-core/**'
-      - 'packages/engine-services/**'
-      - 'packages/engine/**'
-      - 'cloudpdf/engine/**'
-      - 'cloudpdf/server/**'
-      - 'packages/viewer/**'
-      - 'packages/default-stamps/**'
-      - '.github/workflows/engine-conformance.yml'
+  workflow_call:
+    inputs:
+      runtime_artifacts:
+        description: 'The caller uploaded engine-runtime-* artifacts in this run'
+        required: false
+        type: boolean
+        default: true
   workflow_dispatch: {}
 
 permissions:
@@ -39,20 +28,24 @@ env:
   CI: true
 
 jobs:
+  # Only a manual run builds here; under ci.yml the artifacts already exist.
   build-runtime:
+    if: ${{ !inputs.runtime_artifacts }}
     uses: ./.github/workflows/build-engine-runtime.yml
     secrets: inherit
 
   conformance:
     name: local + cloud parity
     needs: build-runtime
+    # A skipped build (artifacts from the caller) must not skip us.
+    if: ${{ !cancelled() && needs.build-runtime.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - uses: pnpm/action-setup@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
@@ -81,11 +74,18 @@ jobs:
         run: |
           pnpm --filter @embedpdf/engine-runtime build
           pnpm --filter @embedpdf/engine-core build
+          pnpm --filter @embedpdf/core-fonts build
+          pnpm --filter @embedpdf/default-fallback-fonts build
           pnpm --filter @embedpdf/engine-services build
           pnpm --filter @embedpdf/engine build
           pnpm --filter @cloudpdf/contract build
           pnpm --filter @cloudpdf/server build
           pnpm --filter @cloudpdf/engine build
+
+      # Output size and WASM memory of redacting scanned pages: the same on
+      # every run of a build, so they are checked; times are only reported.
+      - name: Redaction on scans budgets (WASM)
+        run: pnpm --filter @embedpdf/engine-runtime test:redaction-perf
 
       - name: engine-local conformance (WASM)
         run: pnpm --filter @embedpdf/engine test
@@ -99,14 +99,18 @@ jobs:
       - name: Engine v3 parity demo (local vs cloud)
         run: pnpm --filter @embedpdf/example-engine-runtime-demo run engine:node
 
+  # The built viewer in a browser. packages.yml runs the same suite through turbo
+  # for every change in the viewer's build graph (its plugins, core, and the React
+  # and web adapters included), with the runner's Chrome.
   snippet:
-    name: CDN snippet from a foreign origin
+    name: the viewer in a browser
     needs: build-runtime
+    if: ${{ !cancelled() && needs.build-runtime.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: pnpm
@@ -117,13 +121,18 @@ jobs:
         with:
           name: engine-runtime-wasm32
           path: packages/engine/runtime/npm/wasm32
-      - name: Build the viewer and everything it bundles
-        run: pnpm turbo run build --filter=@embedpdf/viewer
       - name: Install a browser for Playwright
         run: pnpm --filter @embedpdf/viewer exec playwright-core install --with-deps chromium
-      # The built dist/embedpdf.js loaded as a native ES module from another
-      # origin, exactly as the docs show it: must render, must fetch every
-      # sibling (worker chunk, embedpdf.wasm, lazy chunks) from its own
-      # folder, must not touch any other origin.
-      - name: Snippet cross-origin test
+      - name: Build the viewer and everything it bundles
+        id: build
+        run: pnpm turbo run build --filter=@embedpdf/viewer
+      # Every test under packages/viewer/main/test, the browser ones against
+      # dist: snippet-cross-origin (dist/embedpdf.js imported from another
+      # origin renders and fetches nothing from anywhere else), strict-csp (no
+      # violation of the published policy, same-origin and from a CDN),
+      # hostile-host (host page CSS changes no pixel) and theming. They run
+      # after a failed build too: it writes dist before its declaration step,
+      # so a declaration error doesn't hide their results (the job still fails).
+      - name: Viewer tests in a browser
+        if: ${{ !cancelled() && steps.build.outcome != 'skipped' }}
         run: pnpm --filter @embedpdf/viewer test

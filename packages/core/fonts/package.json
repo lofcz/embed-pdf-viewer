@@ -1,0 +1,59 @@
+{
+  "name": "@lofcz/embedpdf-core-fonts",
+  "version": "3.0.0-next.13",
+  "private": false,
+  "description": "The 14 standard PDF fonts as the EmbedPDF engine draws them: font files a browser can load, and the measures the engine lays text out with.",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "development": "./src/index.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "import": "./dist/index.js",
+        "require": "./dist/index.cjs"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "files": [
+    "dist",
+    "THIRD_PARTY_NOTICES"
+  ],
+  "scripts": {
+    "build": "epdf-build",
+    "clean": "rimraf dist",
+    "generate": "node scripts/generate-standard-fonts.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*"
+  },
+  "devDependencies": {
+    "typescript": "^5.0.0",
+    "vitest": "^2.1.9",
+    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*"
+  },
+  "license": "Apache-2.0",
+  "sideEffects": false,
+  "epdf": {
+    "devExports": "development"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lofcz/embed-pdf-viewer.git",
+    "directory": "packages/core/fonts"
+  }
+}

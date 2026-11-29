@@ -3,10 +3,24 @@ import type {
   PageBoxes,
   PageLayout,
   PageListSnapshot,
-  PdfRect,
+  PageTabOrder,
+  PdfCoordinates,
+  PdfDestination,
   PdfPageActions,
+  PdfRect,
+  PdfRotation,
+  VisibleBoxOf,
 } from '@embedpdf/engine-core/runtime';
-import { normalizePdfRect } from '@embedpdf/engine-core/runtime';
+import {
+  EngineError,
+  EngineErrorCode,
+  labelAt,
+  normalizePdfRect,
+  pageBoxesOf,
+  pageRotationOf,
+  pdfRectSize,
+  toPageRef,
+} from '@embedpdf/engine-core/runtime';
 import type {
   PdfFunctions,
   PdfRuntimeMemory,
@@ -15,18 +29,20 @@ import type {
 } from '@embedpdf/engine-runtime';
 
 import type { DocumentSession } from '../../document-session/DocumentSession';
-import { withScratchN } from '../../runtime/memory/scratch';
-import { readUtf16String } from '../../runtime/memory/strings';
+import { withScratch, withScratchN } from '../../runtime/memory/scratch';
+import { readUtf16String, readUtf8String } from '../../runtime/memory/strings';
 import {
   F32_BYTES,
+  I32_BYTES,
   RECTF_BYTES,
-  SIZEF_BYTES,
   readF32,
+  readI32,
   readRectF,
-  readSizeF,
 } from '../../runtime/memory/structs';
 import { throwIfAborted } from '../../shared/abort';
 import { ActionReadBudgetTracker, readActionModel } from '../actions/ActionModelReader';
+import { readViewports } from '../measure/internal/readViewports';
+import { readLabelSections } from './internal/pageLabels';
 
 // EPDF_PAGE_BOX_TYPE (public/fpdfview.h).
 const BOX_MEDIA = 0;
@@ -37,8 +53,9 @@ const BOX_ART = 4;
 
 /**
  * Runtime-agnostic page geometry reader. Produces the `pages.list()`
- * snapshot from the lightweight `...ByIndex` PDFium bindings, none of which
- * load or parse a page (no `pagePtr`), so listing stays cheap. Shared
+ * snapshot from the lightweight `...ByIndex` PDFium bindings and the raw
+ * viewport ones, none of which load or parse a page (no `pagePtr`), so
+ * listing stays cheap. Shared
  * verbatim by the local WASM worker and the server native worker, so a
  * given PDF yields an identical `PageListSnapshot` on both engines.
  */
@@ -48,34 +65,45 @@ export class PagesReader {
     private readonly session: DocumentSession,
   ) {}
 
-  read(signal: AbortSignal): PageListSnapshot {
+  read(signal: AbortSignal): PageListSnapshot<PdfCoordinates> {
     throwIfAborted(signal);
     const { fn, mem } = this.runtime;
     const docPtr = this.session.requireDocPtr();
     const records = this.session.allRecords();
     const actionBudget = new ActionReadBudgetTracker();
+    const labels = readLabelSections(this.runtime, docPtr);
 
     // One scratch buffer per struct kind, reused across every page.
     return withScratchN(
       mem,
-      [RECTF_BYTES, SIZEF_BYTES, F32_BYTES],
-      ([rectPtr, sizePtr, userUnitPtr]) => {
-        const pages: PageLayout[] = records.map((record) => {
+      [RECTF_BYTES, F32_BYTES, I32_BYTES],
+      ([rectPtr, userUnitPtr, intPtr]) => {
+        const pages: PageLayout<PdfCoordinates>[] = records.map((record) => {
           throwIfAborted(signal);
           const index = record.pageIndex;
           const actions = readPageActions(fn, mem, docPtr, record.pageObjectNumber, actionBudget);
+          const viewports = readViewports(fn, mem, docPtr, index);
+          const boxes = readBoxes(fn, mem, docPtr, index, rectPtr);
           return {
             index,
-            pageObjectNumber: record.pageObjectNumber,
-            label: readLabel(fn, mem, docPtr, index),
-            size: readSize(fn, mem, docPtr, index, sizePtr),
-            rotation: readRotation(fn, docPtr, index),
+            ref: toPageRef(record.pageObjectNumber),
+            label: labelAt(labels, index),
+            size: pdfRectSize(boxes.crop),
+            rotation: readRotation(fn, mem, docPtr, index, intPtr),
             userUnit: readUserUnit(fn, mem, docPtr, index, userUnitPtr),
-            boxes: readBoxes(fn, mem, docPtr, index, rectPtr),
+            tabOrder: readTabOrder(fn, mem, docPtr, index),
+            boxes,
+            pdfCropBox: boxes.crop,
             ...(actions ? { actions } : {}),
+            ...(viewports.length ? { viewports } : {}),
           };
         });
-        return { pageCount: pages.length, pages, namedPages: readNamedPages(fn, mem, docPtr) };
+        return {
+          pageCount: pages.length,
+          pages,
+          labels,
+          namedPages: readNamedPages(fn, mem, docPtr),
+        };
       },
     );
   }
@@ -87,8 +115,8 @@ function readPageActions(
   docPtr: Ptr,
   pageObjectNumber: number,
   budget: ActionReadBudgetTracker,
-): PdfPageActions | undefined {
-  const actions: PdfPageActions = {};
+): PdfPageActions<PdfDestination> | undefined {
+  const actions: PdfPageActions<PdfDestination> = {};
   const open = readActionModel(
     fn,
     mem,
@@ -108,80 +136,90 @@ function readPageActions(
   return open || close ? actions : undefined;
 }
 
-/**
- * Read one FS_RECTF box and canonicalize to a y-up `PdfRect`
- * (`{ left, bottom, right, top }`, equivalent to `[llx, lly, urx, ury]`) so
- * the lower-left/upper-right invariant holds regardless of how the PDF
- * ordered the corners. Returns null when the optional box is absent.
- */
-function readBox(
+/** One box as the page writes it, or `undefined` when it is absent, empty or not four numbers. */
+function readWrittenBox(
   fn: PdfFunctions,
   mem: PdfRuntimeMemory,
   docPtr: Ptr,
   index: number,
   boxType: number,
   rectPtr: Ptr,
-): PdfRect | null {
-  if (!fn.EPDF_GetPageBoxByIndex(docPtr, index, boxType, rectPtr)) return null;
-  // FS_RECTF → y-up `PdfRect`, normalized so the lower-left/upper-right invariant
-  // holds regardless of how the PDF ordered the corners.
+): PdfRect | undefined {
+  if (!fn.EPDF_GetPageBoxByIndex(docPtr, index, boxType, rectPtr)) return undefined;
   return normalizePdfRect(readRectF(mem, rectPtr));
 }
 
-function readBoxes(
+/**
+ * Each page's visible box, read the first time it is asked for: what a
+ * result's destinations are measured on. A page that isn't in the document
+ * has none.
+ */
+export function visibleBoxReader(
+  runtime: PdfRuntimeModule,
+  session: DocumentSession,
+): VisibleBoxOf {
+  const boxes = new Map<number, PdfRect>();
+  let indexes: Map<number, number> | null = null;
+  return (page) => {
+    const known = boxes.get(page.objectNumber);
+    if (known) return known;
+    indexes ??= new Map(
+      session.allRecords().map((record) => [record.pageObjectNumber, record.pageIndex]),
+    );
+    const index = indexes.get(page.objectNumber);
+    if (index === undefined) {
+      throw new EngineError(
+        EngineErrorCode.NotFound,
+        `no page with object number ${page.objectNumber}`,
+      );
+    }
+    const { fn, mem } = runtime;
+    const docPtr = session.requireDocPtr();
+    const box = withScratch(
+      mem,
+      RECTF_BYTES,
+      (rectPtr) => readBoxes(fn, mem, docPtr, index, rectPtr).crop,
+    );
+    boxes.set(page.objectNumber, box);
+    return box;
+  };
+}
+
+/** The page's five boxes as ISO 32000 defines them; `crop` is the visible page. */
+export function readBoxes(
   fn: PdfFunctions,
   mem: PdfRuntimeMemory,
   docPtr: Ptr,
   index: number,
   rectPtr: Ptr,
-): PageBoxes {
-  // MediaBox always resolves (page-tree inheritance + PDFium default).
-  // CropBox falls back to MediaBox, so both are guaranteed present.
-  const media = readBox(fn, mem, docPtr, index, BOX_MEDIA, rectPtr) ?? {
-    left: 0,
-    bottom: 0,
-    right: 0,
-    top: 0,
-  };
-  const crop = readBox(fn, mem, docPtr, index, BOX_CROP, rectPtr) ?? media;
-  const bleed = readBox(fn, mem, docPtr, index, BOX_BLEED, rectPtr);
-  const trim = readBox(fn, mem, docPtr, index, BOX_TRIM, rectPtr);
-  const art = readBox(fn, mem, docPtr, index, BOX_ART, rectPtr);
-  return {
-    media,
-    crop,
-    ...(bleed ? { bleed } : {}),
-    ...(trim ? { trim } : {}),
-    ...(art ? { art } : {}),
-  };
+): PageBoxes<PdfCoordinates> {
+  const read = (boxType: number) => readWrittenBox(fn, mem, docPtr, index, boxType, rectPtr);
+  return pageBoxesOf({
+    media: read(BOX_MEDIA),
+    crop: read(BOX_CROP),
+    bleed: read(BOX_BLEED),
+    trim: read(BOX_TRIM),
+    art: read(BOX_ART),
+  });
 }
 
-function readSize(
+/** The turn of the page at `index` as it reads: its own `/Rotate`, or the one it inherits. */
+export function rotationAt(runtime: PdfRuntimeModule, docPtr: Ptr, index: number): PdfRotation {
+  return withScratch(runtime.mem, 4, (intPtr) =>
+    readRotation(runtime.fn, runtime.mem, docPtr, index, intPtr),
+  );
+}
+
+/** The page's turn: its `/Rotate` as written, read by the rules of `pageRotationOf`. */
+function readRotation(
   fn: PdfFunctions,
   mem: PdfRuntimeMemory,
   docPtr: Ptr,
   index: number,
-  sizePtr: Ptr,
-): { width: number; height: number } {
-  if (!fn.EPDF_GetPageSizeByIndexNormalized(docPtr, index, sizePtr)) {
-    return { width: 0, height: 0 };
-  }
-  return readSizeF(mem, sizePtr);
-}
-
-function readRotation(fn: PdfFunctions, docPtr: Ptr, index: number): 0 | 90 | 180 | 270 {
-  // Returns quarter-turns (0..3), or -1 on error.
-  const quarterTurns = fn.EPDF_GetPageRotationByIndex(docPtr, index);
-  switch (quarterTurns) {
-    case 1:
-      return 90;
-    case 2:
-      return 180;
-    case 3:
-      return 270;
-    default:
-      return 0;
-  }
+  intPtr: Ptr,
+): PdfRotation {
+  if (!fn.EPDF_GetPageRotateByIndex(docPtr, index, intPtr)) return 0;
+  return pageRotationOf(readI32(mem, intPtr));
 }
 
 function readUserUnit(
@@ -196,22 +234,26 @@ function readUserUnit(
   return Number.isFinite(value) && value > 0 ? value : 1;
 }
 
-function readLabel(
+/** `/Tabs` names, as the file writes them. */
+const TAB_ORDER: Readonly<Record<string, PageTabOrder>> = {
+  R: 'rows',
+  C: 'columns',
+  S: 'structure',
+  A: 'annotations',
+  W: 'widgets',
+};
+
+/** The page's `/Tabs`; `null` when it sets none, or one PDF doesn't define. */
+function readTabOrder(
   fn: PdfFunctions,
   mem: PdfRuntimeMemory,
   docPtr: Ptr,
   index: number,
-): string | null {
-  // A page label of '' is indistinguishable from "absent" for our DTO, so
-  // empty reads as null (`emptyAs: null`); the trailing `|| null` also maps
-  // a decoded-but-empty buffer to null.
-  return (
-    readUtf16String(
-      mem,
-      (buf, capacity) => fn.FPDF_GetPageLabel(docPtr, index, buf, capacity),
-      null,
-    ) || null
+): PageTabOrder | null {
+  const name = readUtf8String(mem, (buf, capacity) =>
+    fn.EPDF_GetPageTabOrderByIndex(docPtr, index, buf, capacity),
   );
+  return name ? (TAB_ORDER[name] ?? null) : null;
 }
 
 // `EPDF_NAMED_PAGE_TREE_*` / `EPDF_NAMED_PAGE_KIND_*` from public/epdf_named_pages.h.
@@ -245,7 +287,7 @@ function readNamedPages(fn: PdfFunctions, mem: PdfRuntimeMemory, docPtr: Ptr): N
           name,
           target:
             kind === NAMED_PAGE_KIND_PAGE
-              ? { kind: 'page', pageObjectNumber: objectNumber }
+              ? { kind: 'page', page: toPageRef(objectNumber) }
               : kind === NAMED_PAGE_KIND_TEMPLATE
                 ? { kind: 'template', objectNumber }
                 : { kind: 'dangling' },

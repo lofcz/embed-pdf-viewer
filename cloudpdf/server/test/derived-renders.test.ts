@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { FastifyInstance } from 'fastify';
 import type { Kysely } from 'kysely';
+import { DEFAULT_BUNDLE_LIMITS } from '@embedpdf/engine-core/runtime';
 import {
   createSqliteDb,
   migrate,
@@ -18,22 +19,21 @@ import {
 } from '../src/index';
 import { buildAppForTesting } from '../src/app/buildApp';
 import { createValidTestLicenseGate } from '../src/licensing/testing';
+import { ENGINE } from './_helpers/pins';
+
+/** The stub worker's server fonts: it registers none. */
 
 const STUB_ENTRY = new URL('./_helpers/stub-worker-entry.cjs', import.meta.url);
 const SECRET = 'derived-renders-secret';
 
 /** Canonical lattice tokens: alphabetical and codec-exact. */
-const THUMB_TOKEN =
-  'background=white,contentVersion=1,format=webp,viewport.kind=width,viewport.width=320';
-const W640_TOKEN =
-  'background=white,contentVersion=1,format=webp,viewport.kind=width,viewport.width=640';
+const THUMB_TOKEN = `background=white,contentVersion=1,engine=${ENGINE.render},format=webp,shape=1,viewport.kind=width,viewport.width=320`;
+const W640_TOKEN = `background=white,contentVersion=1,engine=${ENGINE.render},format=webp,shape=1,viewport.kind=width,viewport.width=640`;
 /** Off-lattice: a width outside the ladder (the old viewer default). */
-const OFFLATTICE_TOKEN =
-  'annotationVersion=1,background=white,contentVersion=1,format=webp,viewport.kind=width,viewport.width=720';
+const OFFLATTICE_TOKEN = `annotationVersion=1,background=white,contentVersion=1,engine=${ENGINE.render},format=webp,shape=1,viewport.kind=width,viewport.width=720`;
 /** Rect-target region render: the tile policy's jurisdiction — exempt from
  *  full-page enforcement and compute-only until tile support is advertised. */
-const RECT_TOKEN =
-  'background=white,contentVersion=1,format=webp,target.kind=rect,target.rect.bottom=0,target.rect.left=0,target.rect.right=100,target.rect.top=100,viewport.kind=width,viewport.width=64';
+const RECT_TOKEN = `background=white,contentVersion=1,engine=${ENGINE.render},format=webp,shape=1,target.kind=rect,target.rect.height=100,target.rect.width=100,target.rect.x=0,target.rect.y=0,viewport.kind=width,viewport.width=64`;
 
 interface Fixture {
   bundle: AppBundle;
@@ -62,7 +62,7 @@ describe('derived renders', () => {
     const baseSha = await seedDocument(fx, tenantId, docId, { pageCount: 2 });
 
     const renders = spyPagesRenderCount(fx);
-    const url = `${fx.baseUrl}/v1/docs/${docId}/render/pages/1/data@${THUMB_TOKEN}`;
+    const url = `${fx.baseUrl}/v1/docs/${docId}/render/pages/obj:1/data@${THUMB_TOKEN}`;
     const headers = { Authorization: `Bearer ${docToken(tenantId, docId)}` };
 
     const first = await fetch(url, { headers });
@@ -73,7 +73,7 @@ describe('derived renders', () => {
     expect(firstBytes.byteLength).toBeGreaterThan(0);
 
     // The artifact exists at the canonical base-tier key.
-    const key = StorageKeys.derivedRenderBase(tenantId, baseSha, 1, THUMB_TOKEN);
+    const key = StorageKeys.derivedRenderBase(tenantId, baseSha, 1, THUMB_TOKEN, 'pages');
     expect(await fx.storage.exists(key)).toBe(true);
 
     // Second read: identical bytes, zero additional worker renders.
@@ -90,7 +90,7 @@ describe('derived renders', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 1 });
 
     const renders = spyPagesRenderCount(fx);
-    const url = `${fx.baseUrl}/v1/docs/${docId}/render/pages/1/data@${THUMB_TOKEN}`;
+    const url = `${fx.baseUrl}/v1/docs/${docId}/render/pages/obj:1/data@${THUMB_TOKEN}`;
     const headers = { Authorization: `Bearer ${docToken(tenantId, docId)}` };
 
     const responses = await Promise.all(Array.from({ length: 10 }, () => fetch(url, { headers })));
@@ -105,10 +105,10 @@ describe('derived renders', () => {
     const headers = { Authorization: `Bearer ${docToken(tenantId, docId)}` };
 
     // Default fixture: enforce=false → width-kind renders still work. The
-    // token is ANNOTATED, so it lives under the annotated family (the prefix
-    // rule makes `/render/pages/` serve annotation-free tokens only).
+    // token pins annotations, so it belongs to the picture with annotations
+    // (`/render/pages/` refuses an `annotationVersion`).
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/render/annotated/pages/1/data@${OFFLATTICE_TOKEN}`,
+      `${fx.baseUrl}/v1/docs/${docId}/render/annotations/pages/obj:1/data@${OFFLATTICE_TOKEN}`,
       {
         headers,
       },
@@ -126,7 +126,7 @@ describe('derived renders', () => {
       await seedDocument(strict, tenantId, strictDoc, { pageCount: 1 });
       const strictHeaders = { Authorization: `Bearer ${docToken(tenantId, strictDoc)}` };
       const rejected = await fetch(
-        `${strict.baseUrl}/v1/docs/${strictDoc}/render/annotated/pages/1/data@${OFFLATTICE_TOKEN}`,
+        `${strict.baseUrl}/v1/docs/${strictDoc}/render/annotations/pages/obj:1/data@${OFFLATTICE_TOKEN}`,
         { headers: strictHeaders },
       );
       expect(rejected.status).toBe(400);
@@ -135,17 +135,17 @@ describe('derived renders', () => {
       };
       expect(body.error.details?.renderPolicy?.fullPage.widths).toEqual([320, 640, 1280, 2560]);
 
-      // Rect-target region renders are EXEMPT from full-page enforcement:
+      // Rect-target region renders are exempt from full-page enforcement:
       // they belong to the (future) tile policy, and rejecting them here
       // would kill tiling before it exists.
       const rectRender = await fetch(
-        `${strict.baseUrl}/v1/docs/${strictDoc}/render/pages/1/data@${RECT_TOKEN}`,
+        `${strict.baseUrl}/v1/docs/${strictDoc}/render/pages/obj:1/data@${RECT_TOKEN}`,
         { headers: strictHeaders },
       );
       expect(rectRender.status).toBe(200);
 
       const accepted = await fetch(
-        `${strict.baseUrl}/v1/docs/${strictDoc}/render/pages/1/data@${W640_TOKEN}`,
+        `${strict.baseUrl}/v1/docs/${strictDoc}/render/pages/obj:1/data@${W640_TOKEN}`,
         { headers: strictHeaders },
       );
       expect(accepted.status).toBe(200);
@@ -185,6 +185,8 @@ describe('derived renders', () => {
       background: 'white',
       enforced: false,
     });
+    // The import limits ride the same response, so a client checks them first.
+    expect((body as { bundleLimits?: unknown }).bundleLimits).toEqual(DEFAULT_BUNDLE_LIMITS);
   });
 
   test('appearance renders: scale lattice enforced on versioned tokens only', async () => {
@@ -193,11 +195,15 @@ describe('derived renders', () => {
     await seedDocument(fx, tenantId, docId, { pageCount: 1 });
     const headers = { Authorization: `Bearer ${docToken(tenantId, docId)}` };
     const appearancesUrl = (base: string, doc: string, token: string) =>
-      `${base}/v1/docs/${doc}/layers/default/annotations/pages/1/appearances@${token}`;
+      `${base}/v1/docs/${doc}/layers/default/annotations/pages/obj:1/appearances@${token}`;
 
     // Default fixture (enforce=false): an off-lattice scale still computes.
     const lax = await fetch(
-      appearancesUrl(fx.baseUrl, docId, 'annotationVersion=1,format=webp,scale=3'),
+      appearancesUrl(
+        fx.baseUrl,
+        docId,
+        `annotationVersion=1,engine=${ENGINE.annotationAppearances},format=webp,shape=1,viewport.kind=scale,viewport.scale=3`,
+      ),
       { headers },
     );
     expect(lax.status).toBe(200);
@@ -211,7 +217,11 @@ describe('derived renders', () => {
 
       // Versioned off-lattice scale → 400, policy attached.
       const rejected = await fetch(
-        appearancesUrl(strict.baseUrl, strictDoc, 'annotationVersion=1,format=webp,scale=3'),
+        appearancesUrl(
+          strict.baseUrl,
+          strictDoc,
+          `annotationVersion=1,engine=${ENGINE.annotationAppearances},format=webp,shape=1,viewport.kind=scale,viewport.scale=3`,
+        ),
         { headers: strictHeaders },
       );
       expect(rejected.status).toBe(400);
@@ -222,14 +232,29 @@ describe('derived renders', () => {
 
       // Versioned on-lattice scale → 200.
       const accepted = await fetch(
-        appearancesUrl(strict.baseUrl, strictDoc, 'annotationVersion=1,format=webp,scale=2'),
+        appearancesUrl(
+          strict.baseUrl,
+          strictDoc,
+          `annotationVersion=1,engine=${ENGINE.annotationAppearances},format=webp,shape=1,viewport.kind=scale,viewport.scale=2`,
+        ),
         { headers: strictHeaders },
       );
       expect(accepted.status).toBe(200);
 
-      // The UNVERSIONED alias is the escape hatch: never enforced (no-store).
+      // A width viewport's scale depends on the page, so it is never on the lattice.
+      const byWidth = await fetch(
+        appearancesUrl(
+          strict.baseUrl,
+          strictDoc,
+          `annotationVersion=1,engine=${ENGINE.annotationAppearances},format=webp,shape=1,viewport.kind=width,viewport.width=1224`,
+        ),
+        { headers: strictHeaders },
+      );
+      expect(byWidth.status).toBe(400);
+
+      // The unversioned alias is the escape hatch: never enforced (no-store).
       const unversioned = await fetch(
-        `${strict.baseUrl}/v1/docs/${strictDoc}/layers/default/annotations/pages/1/appearances?scale=3`,
+        `${strict.baseUrl}/v1/docs/${strictDoc}/layers/default/annotations/pages/obj:1/appearances?viewport.kind=scale&viewport.scale=3`,
         { headers: strictHeaders },
       );
       expect(unversioned.status).toBe(200);
@@ -241,7 +266,7 @@ describe('derived renders', () => {
 
   test('appearance renders carry the output-pixel budget into the worker', async () => {
     // Tiny budget: the stub raster is (8×scale)² px, so scale=4 → 1024 px
-    // blows a 100 px budget even though 4 is ON the lattice — the budget is
+    // blows a 100 px budget even though 4 is on the lattice — the budget is
     // the memory guard, the lattice is the canonical-point guard.
     const tiny = await buildFixture({ renderLattice: { maxRenderPixels: 100 } });
     try {
@@ -251,7 +276,7 @@ describe('derived renders', () => {
       const headers = { Authorization: `Bearer ${docToken(tenantId, docId)}` };
 
       const blown = await fetch(
-        `${tiny.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/1/appearances@annotationVersion=1,format=webp,scale=4`,
+        `${tiny.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:1/appearances@annotationVersion=1,engine=${ENGINE.annotationAppearances},format=webp,shape=1,viewport.kind=scale,viewport.scale=4`,
         { headers },
       );
       expect(blown.status).toBe(400);
@@ -259,7 +284,7 @@ describe('derived renders', () => {
       expect(body.error.message).toContain('budget');
 
       const fits = await fetch(
-        `${tiny.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/1/appearances@annotationVersion=1,format=webp,scale=1`,
+        `${tiny.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:1/appearances@annotationVersion=1,engine=${ENGINE.annotationAppearances},format=webp,shape=1,viewport.kind=scale,viewport.scale=1`,
         { headers },
       );
       expect(fits.status).toBe(200);
@@ -293,11 +318,13 @@ describe('derived renders', () => {
     expect(tile.headers.get('content-type')).toBe('image/webp');
     expect((await tile.arrayBuffer()).byteLength).toBeGreaterThan(0);
 
-    // The warmed artifact is the SAME canonical object the doc-plane
+    // The warmed artifact is the same canonical object the doc-plane
     // read-through would produce — one door.
     const baseSha = createHash('sha256').update(bytes).digest('hex');
     expect(
-      await fx.storage.exists(StorageKeys.derivedRenderBase(tenantId, baseSha, 1, THUMB_TOKEN)),
+      await fx.storage.exists(
+        StorageKeys.derivedRenderBase(tenantId, baseSha, 1, THUMB_TOKEN, 'pages'),
+      ),
     ).toBe(true);
   });
 
@@ -324,7 +351,7 @@ describe('derived renders', () => {
     });
     expect(tile.status).toBe(404);
     const body = (await tile.json()) as { error: { state: string } };
-    expect(body.error.state).toBe('locked');
+    expect(body.error.details.state).toBe('locked');
   });
 
   test('dedup: same bytes twice → warm is an instant hit on the shared base tier', async () => {
@@ -339,7 +366,9 @@ describe('derived renders', () => {
       expect((await adminGetDoc(fx, tenantId, adminHeaders, docA)).thumbnailState).toBe('ready');
     });
 
-    const docB = await adminUpload(fx, tenantId, adminHeaders, bytes, { idempotencyKey: 'second-copy' });
+    const docB = await adminUpload(fx, tenantId, adminHeaders, bytes, {
+      idempotencyKey: 'second-copy',
+    });
     await vi.waitFor(async () => {
       expect((await adminGetDoc(fx, tenantId, adminHeaders, docB)).thumbnailState).toBe('ready');
     });
@@ -351,29 +380,30 @@ describe('derived renders', () => {
     expect(a.thumbnailUrl).not.toBeNull();
     expect(b.thumbnailUrl).not.toBeNull();
     expect(
-      await fx.storage.exists(StorageKeys.derivedRenderBase(tenantId, baseSha, 1, THUMB_TOKEN)),
+      await fx.storage.exists(
+        StorageKeys.derivedRenderBase(tenantId, baseSha, 1, THUMB_TOKEN, 'pages'),
+      ),
     ).toBe(true);
   });
 
-  test('layer tier: annotated-family layer render persists under the doc prefix', async () => {
+  test('layer tier: a layer picture persists under the doc prefix, keyed by family', async () => {
     const tenantId = 'tenant-layer-tier';
     const docId = 'doclayertier01';
     await seedDocument(fx, tenantId, docId, { pageCount: 1 });
     const headers = { Authorization: `Bearer ${docToken(tenantId, docId, 'alice')}` };
 
-    // Layer view at the base epoch. Annotatedness is PATH-only (token/path
-    // law): the annotated FAMILY pins both counters, its token carrying the
-    // annotationVersion pin — never an includeAnnotations key.
-    const token =
-      'annotationVersion=1,background=white,contentVersion=1,format=webp,viewport.kind=width,viewport.width=320';
+    // Layer view at the base epoch. What the picture draws is its path: the
+    // picture of everything pins every page counter, and its token says
+    // nothing else of what it draws.
+    const token = `annotationVersion=1,background=white,contentVersion=1,engine=${ENGINE.render},format=webp,shape=1,viewport.kind=width,viewport.width=320,widgetVersion=1`;
     const res = await fetch(
-      `${fx.baseUrl}/v1/docs/${docId}/layers/alice/render/annotated/pages/1/data@${token}`,
+      `${fx.baseUrl}/v1/docs/${docId}/layers/alice/render/all/pages/obj:1/data@${token}`,
       { headers },
     );
     expect(res.status).toBe(200);
     expect(
       await fx.storage.exists(
-        StorageKeys.derivedRenderLayer(tenantId, docId, 'alice', 1, token, true),
+        StorageKeys.derivedRenderLayer(tenantId, docId, 'alice', 1, token, 'all'),
       ),
     ).toBe(true);
   });
@@ -528,7 +558,7 @@ async function adminUpload(
     method: 'POST',
     headers,
     body: JSON.stringify({
-      contentLength: bytes.byteLength,
+      sizeBytes: bytes.byteLength,
       contentSha256: sha256,
       ...(opts?.idempotencyKey ? { idempotencyKey: opts.idempotencyKey } : {}),
     }),
@@ -539,13 +569,16 @@ async function adminUpload(
 
   const form = new FormData();
   form.append('file', new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }), 'doc.pdf');
-  const upload = await fetch(`${fx.baseUrl}/v1/tenants/${tenantId}/documents/${docId}/upload-proxy`, {
-    method: 'POST',
-    headers: {
-      Authorization: headers.Authorization!,
+  const upload = await fetch(
+    `${fx.baseUrl}/v1/tenants/${tenantId}/documents/${docId}/upload-proxy`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: headers.Authorization!,
+      },
+      body: form,
     },
-    body: form,
-  });
+  );
   expect(upload.status).toBe(200);
 
   const commit = await fetch(`${fx.baseUrl}/v1/tenants/${tenantId}/documents/${docId}/commit`, {

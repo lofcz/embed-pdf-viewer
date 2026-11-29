@@ -5,58 +5,93 @@ import { CloudPDFClient } from "../../../src/Client";
 import { mockServerPool } from "../../mock-server/MockServerPool";
 
 describe("PagesClient", () => {
-    test("delete (1)", async () => {
+    test("setScale (1)", async () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { key: "value" };
+        const rawRequestBody = {};
         const rawResponseBody = {
-            meta: {
-                affectedPages: [
+            page: { kind: "objectNumber", objectNumber: 1 },
+            layout: {
+                pageCount: 1,
+                pages: [
                     {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
+                        index: 1,
+                        ref: { kind: "objectNumber", objectNumber: 1 },
+                        label: null,
+                        size: { width: 1.1, height: 1.1 },
+                        rotation: 1,
+                        userUnit: 1.1,
+                        tabOrder: null,
+                        boxes: {
+                            media: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            crop: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            bleed: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            trim: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            art: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                        },
+                        pdfCropBox: { left: 1.1, bottom: 1.1, right: 1.1, top: 1.1 },
                     },
                 ],
+                labels: [{ firstPage: 1, style: null, firstNumber: 1, prefix: "prefix" }],
+                namedPages: [
+                    { name: "name", target: { kind: "page", page: { kind: "objectNumber", objectNumber: 1 } } },
+                ],
+            },
+            meta: {
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
             },
         };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/delete")
+            .put("/v1/docs/docId/layers/layerName/pages/pageKey/scale")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(200)
             .jsonBody(rawResponseBody)
             .build();
 
-        const response = await client.doc.pages.delete({
+        const response = await client.doc.pages.setScale({
             docId: "docId",
             layerName: "layerName",
-            body: {
-                key: "value",
-            },
+            pageKey: "pageKey",
         });
         expect(response).toEqual(rawResponseBody);
     });
 
-    test("delete (2)", async () => {
+    test("setScale (2)", async () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawRequestBody = { measure: null };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/delete")
+            .put("/v1/docs/docId/layers/layerName/pages/pageKey/scale")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(400)
@@ -64,27 +99,24 @@ describe("PagesClient", () => {
             .build();
 
         await expect(async () => {
-            return await client.doc.pages.delete({
+            return await client.doc.pages.setScale({
                 docId: "docId",
                 layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
-                    },
-                },
+                pageKey: "pageKey",
+                measure: null,
             });
         }).rejects.toThrow(CloudPDF.BadRequestError);
     });
 
-    test("delete (3)", async () => {
+    test("setScale (3)", async () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawRequestBody = { measure: null };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/delete")
+            .put("/v1/docs/docId/layers/layerName/pages/pageKey/scale")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(404)
@@ -92,14 +124,70 @@ describe("PagesClient", () => {
             .build();
 
         await expect(async () => {
-            return await client.doc.pages.delete({
+            return await client.doc.pages.setScale({
                 docId: "docId",
                 layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
+                pageKey: "pageKey",
+                measure: null,
+            });
+        }).rejects.toThrow(CloudPDF.NotFoundError);
+    });
+
+    test("viewports (1)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+
+        const rawResponseBody = {
+            viewports: [
+                {
+                    bbox: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                    name: "name",
+                    measure: {
+                        subtype: "rectilinear",
+                        x: [{ unit: "unit" }],
+                        distance: [{ unit: "unit" }],
+                        area: [{ unit: "unit" }],
                     },
+                    owned: true,
                 },
+            ],
+        };
+
+        server
+            .mockEndpoint()
+            .get("/v1/docs/docId/layers/layerName/pages/pageKey/viewports")
+            .respondWith()
+            .statusCode(200)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        const response = await client.doc.pages.viewports({
+            docId: "docId",
+            layerName: "layerName",
+            pageKey: "pageKey",
+        });
+        expect(response).toEqual(rawResponseBody);
+    });
+
+    test("viewports (2)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
+
+        server
+            .mockEndpoint()
+            .get("/v1/docs/docId/layers/layerName/pages/pageKey/viewports")
+            .respondWith()
+            .statusCode(404)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.doc.pages.viewports({
+                docId: "docId",
+                layerName: "layerName",
+                pageKey: "pageKey",
             });
         }).rejects.toThrow(CloudPDF.NotFoundError);
     });
@@ -109,22 +197,35 @@ describe("PagesClient", () => {
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { key: "value" };
         const rawResponseBody = {
+            pages: [{ kind: "objectNumber", objectNumber: 1 }],
+            usage: "display",
+            results: [{ page: { kind: "objectNumber", objectNumber: 1 }, status: "applied" }],
             meta: {
-                affectedPages: [
-                    {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
-                    },
-                ],
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
             },
         };
 
@@ -151,7 +252,7 @@ describe("PagesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -179,7 +280,7 @@ describe("PagesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -203,225 +304,63 @@ describe("PagesClient", () => {
         }).rejects.toThrow(CloudPDF.NotFoundError);
     });
 
-    test("insertBlank (1)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { key: "value" };
-        const rawResponseBody = {
-            meta: {
-                affectedPages: [
-                    {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
-                    },
-                ],
-                cacheDelta: {
-                    previousDocVersion: 1,
-                    docVersion: 1,
-                    annotationsVersion: 1,
-                    layerVersion: 1,
-                    working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
-                },
-            },
-        };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/insert-blank")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(200)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        const response = await client.doc.pages.insertBlank({
-            docId: "docId",
-            layerName: "layerName",
-            body: {
-                key: "value",
-            },
-        });
-        expect(response).toEqual(rawResponseBody);
-    });
-
-    test("insertBlank (2)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/insert-blank")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(400)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        await expect(async () => {
-            return await client.doc.pages.insertBlank({
-                docId: "docId",
-                layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
-                    },
-                },
-            });
-        }).rejects.toThrow(CloudPDF.BadRequestError);
-    });
-
-    test("insertBlank (3)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/insert-blank")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(404)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        await expect(async () => {
-            return await client.doc.pages.insertBlank({
-                docId: "docId",
-                layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
-                    },
-                },
-            });
-        }).rejects.toThrow(CloudPDF.NotFoundError);
-    });
-
-    test("move (1)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { key: "value" };
-        const rawResponseBody = {
-            meta: {
-                affectedPages: [
-                    {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
-                    },
-                ],
-                cacheDelta: {
-                    previousDocVersion: 1,
-                    docVersion: 1,
-                    annotationsVersion: 1,
-                    layerVersion: 1,
-                    working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
-                },
-            },
-        };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/move")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(200)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        const response = await client.doc.pages.move({
-            docId: "docId",
-            layerName: "layerName",
-            body: {
-                key: "value",
-            },
-        });
-        expect(response).toEqual(rawResponseBody);
-    });
-
-    test("move (2)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/move")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(400)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        await expect(async () => {
-            return await client.doc.pages.move({
-                docId: "docId",
-                layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
-                    },
-                },
-            });
-        }).rejects.toThrow(CloudPDF.BadRequestError);
-    });
-
-    test("move (3)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/move")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(404)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        await expect(async () => {
-            return await client.doc.pages.move({
-                docId: "docId",
-                layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
-                    },
-                },
-            });
-        }).rejects.toThrow(CloudPDF.NotFoundError);
-    });
-
     test("setName (1)", async () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { key: "value" };
         const rawResponseBody = {
-            meta: {
-                affectedPages: [
+            layout: {
+                pageCount: 1,
+                pages: [
                     {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
+                        index: 1,
+                        ref: { kind: "objectNumber", objectNumber: 1 },
+                        label: null,
+                        size: { width: 1.1, height: 1.1 },
+                        rotation: 1,
+                        userUnit: 1.1,
+                        tabOrder: null,
+                        boxes: {
+                            media: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            crop: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            bleed: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            trim: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            art: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                        },
+                        pdfCropBox: { left: 1.1, bottom: 1.1, right: 1.1, top: 1.1 },
                     },
                 ],
+                labels: [{ firstPage: 1, style: null, firstNumber: 1, prefix: "prefix" }],
+                namedPages: [
+                    { name: "name", target: { kind: "page", page: { kind: "objectNumber", objectNumber: 1 } } },
+                ],
+            },
+            meta: {
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
             },
         };
 
@@ -448,7 +387,7 @@ describe("PagesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -476,7 +415,7 @@ describe("PagesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -505,22 +444,58 @@ describe("PagesClient", () => {
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { key: "value" };
         const rawResponseBody = {
-            meta: {
-                affectedPages: [
+            layout: {
+                pageCount: 1,
+                pages: [
                     {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
+                        index: 1,
+                        ref: { kind: "objectNumber", objectNumber: 1 },
+                        label: null,
+                        size: { width: 1.1, height: 1.1 },
+                        rotation: 1,
+                        userUnit: 1.1,
+                        tabOrder: null,
+                        boxes: {
+                            media: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            crop: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            bleed: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            trim: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                            art: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                        },
+                        pdfCropBox: { left: 1.1, bottom: 1.1, right: 1.1, top: 1.1 },
                     },
                 ],
+                labels: [{ firstPage: 1, style: null, firstNumber: 1, prefix: "prefix" }],
+                namedPages: [
+                    { name: "name", target: { kind: "page", page: { kind: "objectNumber", objectNumber: 1 } } },
+                ],
+            },
+            meta: {
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
             },
         };
 
@@ -547,7 +522,7 @@ describe("PagesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -575,7 +550,7 @@ describe("PagesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -588,105 +563,6 @@ describe("PagesClient", () => {
 
         await expect(async () => {
             return await client.doc.pages.removeName({
-                docId: "docId",
-                layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
-                    },
-                },
-            });
-        }).rejects.toThrow(CloudPDF.NotFoundError);
-    });
-
-    test("rotate (1)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { key: "value" };
-        const rawResponseBody = {
-            meta: {
-                affectedPages: [
-                    {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
-                    },
-                ],
-                cacheDelta: {
-                    previousDocVersion: 1,
-                    docVersion: 1,
-                    annotationsVersion: 1,
-                    layerVersion: 1,
-                    working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
-                },
-            },
-        };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/rotate")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(200)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        const response = await client.doc.pages.rotate({
-            docId: "docId",
-            layerName: "layerName",
-            body: {
-                key: "value",
-            },
-        });
-        expect(response).toEqual(rawResponseBody);
-    });
-
-    test("rotate (2)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/rotate")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(400)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        await expect(async () => {
-            return await client.doc.pages.rotate({
-                docId: "docId",
-                layerName: "layerName",
-                body: {
-                    string: {
-                        key: "value",
-                    },
-                },
-            });
-        }).rejects.toThrow(CloudPDF.BadRequestError);
-    });
-
-    test("rotate (3)", async () => {
-        const server = mockServerPool.createServer();
-        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
-        const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
-
-        server
-            .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/pages/rotate")
-            .jsonBody(rawRequestBody)
-            .respondWith()
-            .statusCode(404)
-            .jsonBody(rawResponseBody)
-            .build();
-
-        await expect(async () => {
-            return await client.doc.pages.rotate({
                 docId: "docId",
                 layerName: "layerName",
                 body: {

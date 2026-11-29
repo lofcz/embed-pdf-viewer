@@ -1,934 +1,605 @@
 /**
  * The React view of @embedpdf/plugin-form.
  *
- * TWO fill surfaces, one plugin:
+ * `<FormLayer />` paints the fields of its page as the engine draws them
+ * (their values, borders and fonts) and puts a real HTML control over each
+ * field box, with or without the annotation plugin. While it's on the page,
+ * the `<RenderLayer>` leaves the fields out of the page's picture. The
+ * controls add what people interact with on top of the pictures:
  *
- * 1. `formWidgetRenderer` — the full-viewer path. Widgets are annotations,
- *    so the fill controls plug into the annotation stack:
- *    `<AnnotationLayer renderers={[formWidgetRenderer]} />` routes every
- *    ENGAGED widget here with its live box and its baked /AP raster. The
- *    picture IS the resting control (the engine's own rendering of value,
- *    check state, borders, fonts); these components add exactly the
- *    interaction skin on top:
+ *   text   → the picture at rest; focus shows an editor in the field's font
+ *            (the plugin keeps what is typed, so a download writes it);
+ *            blur or Enter commits, Escape puts the value back.
+ *   toggle → the picture is the control; a click writes the toggled value.
+ *   combo  → an invisible native <select> over the picture: the browser
+ *            owns the dropdown, the engine the resting pixels.
+ *   list   → a visible native <select>: one surface owns the rows, the
+ *            keyboard and the scrolling.
+ *   button → a native click target over the picture; activation runs the
+ *            widget's action.
  *
- *      text   → picture at rest; click swaps in an <input>/<textarea> (the
- *               focused element IS the draft store — the plugin model only
- *               learns a value on commit); blur/Enter commits, the engine
- *               re-bakes the /AP, the refreshed picture replaces the editor.
- *      toggle → the picture is the whole control; click writes the toggled
- *               value; the re-baked appearance shows the new check state.
- *      combo  → an invisible native <select> over the picture: the browser
- *               owns the dropdown, the engine owns the resting pixels.
- *      list   → a visible native <select>: one surface owns pixels, row
- *               hit-testing, keyboard selection, and scrolling.
- *      button → native keyboard/click target over the picture; activation is
- *               delegated to the form plugin's isolated scripting pipeline.
+ * What the viewer draws itself (the focus ring, the edge of a field without a
+ * border, the editor) takes its colors from the form settings, which the
+ * `--epdf-form-*` CSS variables override.
  *
- * 2. `<FormLayer />` — the annotation-less path (fill-only viewers with no
- *    annotation plugin): synthetic HTML controls positioned from the form
- *    model's own widget geometry. Do NOT mount it next to an AnnotationLayer
- *    wired with `formWidgetRenderer` — the controls would double up.
+ * Every control keeps its pointerdown from the interaction hub with a native
+ * listener (`isolatePointerDown`): the Stage listens natively on an ancestor,
+ * so React's synthetic events would run too late. The colors, the field
+ * looks, the boxes' and controls' styles, and the toggle, text-field and
+ * list-box policies are `@embedpdf/web`'s, the same for every framework.
  *
- * Every control isolates its pointerdown from the interaction hub with a
- * NATIVE listener (the FreeText precedent): the Stage listens natively on an
- * ancestor, so React's synthetic events would run too late.
+ * An app draws a box with a control of its own through `controls`
+ * ({@link FieldControl}), and attaches UI to a box with
+ * `useFormWidgetAnchor()` and `<Anchored>`.
  */
 
-// One-line-per-feature (ADAPTERS.md): registration travels with the UI.
+// One-line-per-feature: registration travels with the UI.
 export * from '@embedpdf/plugin-form';
 import * as React from 'react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
+import { annotationKey, type EventHook } from '@embedpdf/core';
+import { MITER_LIMIT } from '@embedpdf/core-annotation';
 import type { PdfAnnotationEventKind } from '@embedpdf/plugin-actions/contract';
 import type { AnnotationRef } from '@embedpdf/plugin-annotation/contract';
-import { FormToken } from '@embedpdf/plugin-form';
+import { FontsToken } from '@embedpdf/plugin-fonts/contract';
+import {
+  FormToken,
+  formState,
+  type FormCapability,
+  type FormFieldRef,
+  type FormFieldValue,
+  type FormSetValueResult,
+  type FormWidgetAnchor,
+  type FormWidgetItem,
+} from '@embedpdf/plugin-form';
+import {
+  FormToken as FormHostToken,
+  type ShownWidget,
+  type WidgetPainting,
+} from '@embedpdf/plugin-form/contract/host';
+import { RenderToken } from '@embedpdf/plugin-render/contract/host';
 import { SignatureToken } from '@embedpdf/plugin-signature/contract';
-import type { FormFieldRef, FillItem, FormFieldDTO } from '@embedpdf/plugin-form';
-import { InteractionToken } from '@embedpdf/plugin-interaction/contract';
-import { StageToken } from '@embedpdf/plugin-stage/contract';
-import type { Rect } from '@embedpdf/core-annotation';
+import {
+  autocompleteOf,
+  bindFieldFocus,
+  claimClick,
+  createFieldControlPress,
+  createShownUrls,
+  createTextFieldEditor,
+  fieldControlFor,
+  fieldControlPlaceOf,
+  fieldPlaceholderStyleOf,
+  FORM_CONTROL_FILL,
+  formColorsOf,
+  isClickClaimed,
+  isolatePointerDown,
+  listBoxControlStyleOf,
+  loadAppearanceUrls,
+  pictureOrPainting,
+  pressToggle,
+  rectInPixels,
+  runsActionOnClick,
+  samePageBounds,
+  shownAppearance,
+  svgShapesOf,
+  textFieldEditorStyleOf,
+  widgetBoxStyleOf,
+  type AppearanceUrl,
+  type FieldControlFrame,
+  type FormColors,
+  type MountableFontProgram,
+  type PictureOrPainting,
+} from '@embedpdf/web';
 
-import { useAnnotationSelected } from './annotation-hooks';
-import type { AnnotationRenderer, AnnotationRendererProps } from './annotation';
+export type { FieldControlFrame } from '@embedpdf/web';
+
+import { NativeListBox } from './form-listbox';
+import { FormFocusRing } from './form-focus-ring';
+import { INERT } from './inert';
+import { usePaintsPagePart } from './page-layers';
 import {
   shallowArray,
   useCapability,
+  useCapabilityEvent,
+  useDocumentScope,
+  useKernelValue,
   useOptionalCapability,
   useOptionalSelector,
   usePage,
   useSelector,
+  useViewerSettings,
 } from './runtime';
 import type { PageContextValue } from './runtime';
-import { FormFocusRing } from './form-focus-ring';
-import { NativeListBox } from './form-listbox';
+import { settingsHook, stateHook } from './state';
+import { useFontMounts } from './font-mounts';
+import { SvgShapes } from './svg-shapes';
 
-/** Content rect → a view-px box (the page wrapper's own coordinate space). */
-function viewBox(r: Rect, page: PageContextValue) {
-  const tl = page.transform.toPixels({ x: r.x, y: r.y });
-  const br = page.transform.toPixels({ x: r.x + r.width, y: r.y + r.height });
-  return { left: tl.x, top: tl.y, width: br.x - tl.x, height: br.y - tl.y };
+// ── what every control shares ──────────────────────────────────────────────
+
+/** The colors the viewer draws fields with: the form settings over the viewer's accent. */
+function useFormColors(): FormColors {
+  const accent = useViewerSettings((settings) => settings.accent);
+  const focus = useFormSettings((settings) => settings.focus);
+  const fields = useFormSettings((settings) => settings.fields);
+  return useMemo(() => formColorsOf({ focus, fields }, accent), [accent, focus, fields]);
 }
 
 /**
- * Keep the interaction hub out of gestures that begin inside a fill control.
- * Native listener (not React's) so it runs during real DOM bubbling, before
- * the Stage's own native listener on an ancestor — same trick as FreeText.
+ * Keep the interaction hub out of gestures that begin inside a control. A
+ * native listener, not React's, so it runs during real DOM bubbling, before
+ * the Stage's own native listener on an ancestor. The press stops there, so
+ * React's own `onPointerDown` never sees it: whoever needs the press passes
+ * `onPress`, which the native listener calls.
  */
-function useIsolated<T extends HTMLElement>() {
+function useIsolated<T extends HTMLElement>(onPress?: () => void, isolated = true) {
   const ref = useRef<T>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const stop = (e: Event) => e.stopPropagation();
-    el.addEventListener('pointerdown', stop);
-    return () => el.removeEventListener('pointerdown', stop);
-  }, []);
+  const press = useRef(onPress);
+  press.current = onPress;
+  useEffect(
+    () =>
+      ref.current && isolated
+        ? isolatePointerDown(ref.current, () => press.current?.())
+        : undefined,
+    [isolated],
+  );
   return ref;
 }
 
 /**
- * The widget DOM-event feed (Phase 2): wire one widget surface's pointer and
- * focus events to `form.notifyWidgetEvent` — the `/AA` E/X/D/U/Fo/Bl trigger
- * door. Handlers live on the ALWAYS-ACTIVE event surface, never the inner
- * control: "may edit this field" and "may receive PDF action events" are
- * different rights, and a read-only session (no `doc.forms.fill`) must still
- * see hover tooltips (session Hide needs no write authority).
+ * True for the layer's own control drawn inside a control of the app's
+ * (`native`): the app's box is then the widget's event surface and the
+ * cursor's way in, and the layer's control only fills it.
+ */
+const EmbeddedContext = createContext(false);
+
+/**
+ * The widget's pointer and focus events, sent to the actions plugin, which
+ * runs the widget's `/AA` actions (enter, exit, down, up, focus, blur). They
+ * live on the always-active box, never the inner control: "may edit this
+ * field" and "may receive PDF action events" are different rights, and a
+ * session that may not fill must still see hover tooltips.
  */
 function useWidgetEvents(
-  key: string,
+  fieldRef: FormFieldRef,
   annotationRef: AnnotationRef | null,
 ): Pick<
   React.DOMAttributes<HTMLElement>,
-  'onPointerEnter' | 'onPointerLeave' | 'onPointerDown' | 'onPointerUp' | 'onFocus' | 'onBlur'
-> {
-  const form = useCapability(FormToken);
+  'onPointerEnter' | 'onPointerLeave' | 'onPointerUp' | 'onFocus' | 'onBlur'
+> & { onPress: () => void } {
+  const form = useCapability(FormHostToken);
   const refBox = useRef(annotationRef);
   refBox.current = annotationRef;
   return useMemo(() => {
     const notify = (event: PdfAnnotationEventKind) => {
       const target = refBox.current;
-      if (target) form.notifyWidgetEvent(key, target, event);
+      if (target) form.notifyWidgetEvent(fieldRef, target, event);
     };
     return {
       onPointerEnter: () => notify('cursorEnter'),
       onPointerLeave: () => notify('cursorExit'),
-      onPointerDown: () => notify('mouseDown'),
+      // The press, from the box's native listener (`useIsolated`).
+      onPress: () => notify('mouseDown'),
       onPointerUp: () => notify('mouseUp'),
-      // React focus/blur bubble (focusin semantics), so the inner control's
-      // focus reaches this surface; blur fires AFTER the control's own
-      // commit handler, so a /Bl script always sees the committed value.
+      // React focus and blur bubble, so the inner control's focus reaches the
+      // box; blur fires after the control's own commit, so a blur script
+      // always sees the committed value.
       onFocus: () => notify('focus'),
       onBlur: () => notify('blur'),
     };
-  }, [form, key]);
+  }, [form, fieldRef]);
 }
 
 /**
- * Widget ACTIVATION: a click on ANY widget runs its `/A`. ISO puts the
- * activate action on the annotation dictionary — any subtype, any field
- * type — so activation is a WIDGET behavior, not a push-button behavior:
- * real-world producers ship "buttons" as read-only text fields carrying an
- * `/A` (the Test Lab's Reset/Next/Hide controls), and Acrobat runs them.
- * A widget without an `/A` resolves inert — dispatching is the cheap,
- * honest way to ask (the dispatcher owns `/A`-vs-`/AA U` precedence).
- * Push buttons keep their own gated door: `disabled` still blocks
- * activation there — unchanged shipped semantics.
+ * A click on a widget runs its `/A` action. ISO 32000 puts the activate
+ * action on the widget, whatever its field, and many forms ship "buttons" as
+ * read-only text fields with an `/A` that Acrobat runs; a widget without one
+ * is inert.
  */
-function useWidgetActivation(key: string, annotationRef: AnnotationRef | null): () => void {
-  const form = useCapability(FormToken);
+function useWidgetActivation(annotationRef: AnnotationRef | null): () => void {
+  const form = useCapability(FormHostToken);
   const refBox = useRef(annotationRef);
   refBox.current = annotationRef;
   return useCallback(() => {
     const target = refBox.current;
-    if (target) void form.activateWidget(key, target);
-  }, [form, key]);
+    if (target) void form.activateWidget(target);
+  }, [form]);
 }
 
-/* ══════════════════════════ behavior widgets ══════════════════════════ */
-
-/** The baked /AP raster, blitted by its OWN box (exactly like BakedImage). */
-function Picture({
-  page,
-  appearance,
-  apBox,
-  frame,
-  hidden,
-}: {
+interface ControlProps<C extends FormWidgetItem['control']> {
+  item: Extract<FormWidgetItem, { control: C }>;
   page: PageContextValue;
-  appearance: { url: string; box: Rect } | null;
-  /** The item's live AP box — wins over the fetched box when present. */
-  apBox?: Rect;
-  /** The positioned wrapper this renders INSIDE (its view box) — the blit is
-   *  page-frame, so subtract the wrapper's origin. Omit when rendering
-   *  directly in the layer container. */
-  frame?: { left: number; top: number };
-  hidden?: boolean;
-}) {
-  if (!appearance) return null;
-  const b = viewBox(apBox ?? appearance.box, page);
-  return (
-    <img
-      src={appearance.url}
-      alt=""
-      draggable={false}
-      style={{
-        position: 'absolute',
-        left: b.left - (frame?.left ?? 0),
-        top: b.top - (frame?.top ?? 0),
-        width: b.width,
-        height: b.height,
-        // Content-unit sizing; a global `img { max-width: 100% }` reset would
-        // otherwise clamp it to the containing block and distort the blit.
-        maxWidth: 'none',
-        pointerEvents: 'none',
-        visibility: hidden ? 'hidden' : 'visible',
-      }}
-    />
-  );
-}
-
-interface WidgetProps<C extends FillItem['control']> {
-  fill: Extract<FillItem, { control: C }>;
-  item: AnnotationRendererProps['item'];
-  page: PageContextValue;
-  appearance: AnnotationRendererProps['appearance'];
+  colors: FormColors;
 }
 
 /**
- * Dispatch one engaged widget to its fill control. The FIELD plane (value,
- * behavior, disabled) comes from the form plugin's single-widget projection;
- * the WIDGET plane (live box, /DA font, baked raster) rides in on the
- * renderer props — no geometry is read from the form model here.
+ * The positioned box every control sits in: the widget's event surface, and
+ * the edge a field without a border of its own gets, so people see where to
+ * fill in. It's also where the form's cursor reaches the control: `focus()`
+ * and Tab go through the form, in the document's order (`bindFieldFocus`).
+ * A box with nothing to focus says so (`focusable={false}`), and the cursor
+ * passes over it. `custom`: the box holds a control of the app's, and the
+ * cursor goes to the first element in it that Tab stops at.
+ *
+ * Inside a control of the app's ({@link EmbeddedContext}) the box only fills
+ * the place it is given: the app's box around it sends the widget's events
+ * and takes the cursor, and a click this one handled is left alone there.
  */
-function FormWidget({ item, page, appearance }: AnnotationRendererProps) {
-  const annot = item.ref?.kind === 'objectNumber' ? item.ref.annotObjectNumber : 0;
-  // Reference-stable per model change, so the default Object.is equality holds.
-  const fill = useSelector(FormToken, (c) => (annot > 0 ? c.fillItem(annot) : null));
-  // Field plane not loaded (or no fill control for this family) → picture only.
-  if (!fill) return <Picture page={page} appearance={appearance} apBox={item.apBox} />;
-  switch (fill.control) {
-    case 'text':
-      return <TextWidget fill={fill} item={item} page={page} appearance={appearance} />;
-    case 'toggle':
-      return <ToggleWidget fill={fill} item={item} page={page} appearance={appearance} />;
-    case 'choice':
-      return <ChoiceWidget fill={fill} item={item} page={page} appearance={appearance} />;
-    case 'button':
-      return <ButtonWidget fill={fill} item={item} page={page} appearance={appearance} />;
-    case 'signature':
-      return <SignatureWidget fill={fill} item={item} page={page} appearance={appearance} />;
-  }
-}
-
-/** The form plugin's field key → the engine ref (the inverse of `fieldKeyOf`). */
-const fieldRefOfKey = (key: string): FormFieldRef =>
-  key.startsWith('obj:')
-    ? { kind: 'objectNumber', fieldObjectNumber: Number(key.slice(4)) }
-    : { kind: 'fqn', name: key.slice(4) };
-
-/**
- * A signature field's widget: the picture (the mark drawn into it, once
- * there is one) with a click target on top. Unsigned → "sign here": the
- * field becomes the signature plugin's TARGET, so the next mark picked
- * from a signatures panel goes into it. Signed → `inspect`: the chrome shows
- * what the signature says. Without the signature plugin the widget is
- * picture only — the field plane has no fill control of its own here.
- */
-function SignatureWidget({ fill, item, page, appearance }: WidgetProps<'signature'>) {
-  const signature = useOptionalCapability(SignatureToken);
-  const wrap = useIsolated<HTMLDivElement>();
-  const events = useWidgetEvents(fill.key, item.ref);
-  const b = viewBox(item.box, page);
-  const ref = fieldRefOfKey(fill.key);
-  // The signature plugin's snapshot is the authority on signed-ness (it
-  // re-reads on every new version); the field plane's /V is the fallback.
-  const signed = useOptionalSelector(
-    SignatureToken,
-    (c) => c.signatureOf(ref)?.signed ?? fill.signed,
-    fill.signed,
-  );
-  const actionable = signature != null && (signed || !fill.disabled);
-  return (
-    <div
-      ref={wrap}
-      {...events}
-      style={{ position: 'absolute', left: b.left, top: b.top, width: b.width, height: b.height }}
-    >
-      <Picture page={page} appearance={appearance} apBox={item.apBox} frame={b} />
-      {actionable ? (
-        <button
-          type="button"
-          aria-label={fill.label}
-          data-signed={signed ? '' : undefined}
-          onClick={() => (signed ? signature.inspect(ref) : signature.setTarget(ref))}
-          style={{
-            ...fillControl,
-            padding: 0,
-            border: 0,
-            background: 'transparent',
-            cursor: 'pointer',
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-function ButtonWidget({ fill, item, page, appearance }: WidgetProps<'button'>) {
-  const form = useCapability(FormToken);
-  const wrap = useIsolated<HTMLDivElement>();
-  const events = useWidgetEvents(fill.key, item.ref);
-  const b = viewBox(item.box, page);
-  // The OUTER div is the event surface — always pointer-active so /AA hover
-  // and pointer triggers fire even for a disabled/read-only button; the
-  // inner button keeps `disabled` as the ACTIVATION gate only.
-  return (
-    <div
-      ref={wrap}
-      {...events}
-      style={{
-        position: 'absolute',
-        left: b.left,
-        top: b.top,
-        width: b.width,
-        height: b.height,
-        cursor: fill.disabled ? 'default' : 'pointer',
-        pointerEvents: 'auto',
-      }}
-    >
-      <button
-        type="button"
-        aria-label={fill.label}
-        disabled={fill.disabled}
-        onClick={() => {
-          if (item.ref) void form.activateWidget(fill.key, item.ref);
-        }}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          boxSizing: 'border-box',
-          padding: 0,
-          border: 0,
-          background: 'transparent',
-          cursor: 'inherit',
-          // The event surface is the wrapper; a disabled button must not
-          // swallow the pointer stream before it bubbles.
-          pointerEvents: fill.disabled ? 'none' : 'auto',
-        }}
-      >
-        <Picture page={page} appearance={appearance} apBox={item.apBox} frame={b} />
-      </button>
-    </div>
-  );
-}
-
-function TextWidget({ fill, item, page, appearance }: WidgetProps<'text'>) {
-  const form = useCapability(FormToken);
-  const wrap = useIsolated<HTMLDivElement>();
-  const events = useWidgetEvents(fill.key, item.ref);
-  const activate = useWidgetActivation(fill.key, item.ref);
-  // The editor is ALWAYS MOUNTED (v2's pattern): transparent over the picture
-  // at rest, visible while focused. That makes the DOM the focus manager —
-  // native Tab order reaches every field, focus enters edit, blur commits —
-  // with zero focus machinery of our own. The focused element holds the
-  // draft; the plugin model only learns a value on commit (see model.ts).
-  const [focused, setFocused] = useState(false);
-  const [draft, setDraft] = useState(fill.value);
-  const cancelled = useRef(false);
-  // Adopt engine truth whenever it changes under us — but never mid-edit.
-  useEffect(() => {
-    if (!focused) setDraft(fill.value);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [fill.value, focused]);
-
-  const b = viewBox(item.box, page);
-  const scale = item.box.width > 0 ? b.width / item.box.width : 1;
-
-  // /DA font, scaled to view px. Size 0 means "auto" in PDF: approximate with
-  // the box height for a single line, Acrobat's 12pt default for multiline.
-  const fontSize =
-    item.text && item.text.fontSize > 0
-      ? item.text.fontSize * scale
-      : fill.multiline
-        ? 12 * scale
-        : Math.max(6, b.height * 0.72);
-  const editorStyle: React.CSSProperties = {
-    position: 'absolute',
-    inset: 0,
-    width: '100%',
-    height: '100%',
-    boxSizing: 'border-box',
-    border: 'none',
-    outline: focused ? '2px solid rgba(66, 133, 244, 0.8)' : 'none',
-    outlineOffset: -2,
-    padding: '0 2px',
-    margin: 0,
-    background: item.style.interiorColor ?? '#fff',
-    color: item.text?.fontColor ?? '#000',
-    fontFamily: item.text?.fontFamily ?? 'Helvetica, Arial, sans-serif',
-    fontSize,
-    textAlign: item.text?.textAlign ?? 'left',
-    resize: 'none',
-    cursor: 'text',
-    opacity: focused ? 1 : 0, // rest: the engine's picture IS the field
-    // A DISABLED control suppresses click events entirely — it must not
-    // swallow the stream before it reaches the wrapper, which owns /A
-    // activation (the read-only "fake button" pattern) and the /AA feed.
-    ...(fill.disabled ? { pointerEvents: 'none' as const } : {}),
-  };
-  const editorProps = {
-    value: draft,
-    maxLength: fill.maxLength ?? undefined,
-    'aria-label': fill.label,
-    disabled: fill.disabled,
-    onFocus: () => setFocused(true),
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setDraft(e.target.value),
-    onBlur: () => {
-      setFocused(false);
-      if (cancelled.current) {
-        cancelled.current = false;
-        setDraft(fill.value);
-        return;
-      }
-      if (draft !== fill.value) void form.setText(fill.key, draft);
-    },
-    style: editorStyle,
-  };
-  const onKeys = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    if (e.key === 'Escape') {
-      cancelled.current = true;
-      e.currentTarget.blur();
-    }
-    if (e.key === 'Enter' && !fill.multiline) e.currentTarget.blur(); // blur commits
-  };
-
-  return (
-    <div
-      ref={wrap}
-      {...events}
-      // ANY widget click runs its /A (see useWidgetActivation): an editable
-      // field's focus click bubbles here (Acrobat runs /A on that click
-      // too); a read-only field's click lands here directly (the disabled
-      // editor is pointer-transparent) — the fake-button pattern.
-      onClick={activate}
-      style={{
-        position: 'absolute',
-        left: b.left,
-        top: b.top,
-        width: b.width,
-        height: b.height,
-        // Always the event surface (see useWidgetEvents); the editor's own
-        // `disabled` keeps read-only fields uneditable and unfocusable.
-        pointerEvents: 'auto',
-      }}
-    >
-      <Picture page={page} appearance={appearance} apBox={item.apBox} frame={b} hidden={focused} />
-      {fill.multiline ? (
-        <textarea {...editorProps} onKeyDown={onKeys} />
-      ) : (
-        <input {...editorProps} type={fill.password ? 'password' : 'text'} onKeyDown={onKeys} />
-      )}
-    </div>
-  );
-}
-
-function ToggleWidget({ fill, item, page, appearance }: WidgetProps<'toggle'>) {
-  const form = useCapability(FormToken);
-  const wrap = useIsolated<HTMLDivElement>();
-  const events = useWidgetEvents(fill.key, item.ref);
-  const activate = useWidgetActivation(fill.key, item.ref);
-  const [focused, setFocused] = useState(false);
-  const b = viewBox(item.box, page);
-  const press = () => {
-    // Checkbox: click toggles on/off (null clears). Radio: click always
-    // selects its own on-state — no untoggle, per PDF/Acrobat convention.
-    // Acrobat's order: the VALUE change first, THEN the /A — so an /A
-    // script reads the post-toggle state. A read-only toggle still
-    // activates (it just doesn't flip).
-    const flipped = fill.disabled
-      ? undefined
-      : form.toggle(fill.key, fill.kind === 'checkbox' && fill.checked ? null : fill.onState);
-    void Promise.resolve(flipped).then(activate, activate);
-  };
-  return (
-    <div
-      ref={wrap}
-      role={fill.kind === 'checkbox' ? 'checkbox' : 'radio'}
-      aria-checked={fill.checked}
-      aria-label={fill.label}
-      tabIndex={fill.disabled ? -1 : 0}
-      {...events}
-      onClick={press}
-      onFocus={(e) => {
-        setFocused(true);
-        events.onFocus?.(e);
-      }}
-      onBlur={(e) => {
-        setFocused(false);
-        events.onBlur?.(e);
-      }}
-      onKeyDown={(e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          press();
-        }
-      }}
-      style={{
-        position: 'absolute',
-        left: b.left,
-        top: b.top,
-        width: b.width,
-        height: b.height,
-        cursor: fill.disabled ? 'default' : 'pointer',
-        pointerEvents: 'auto', // always the event surface; toggle() self-gates
-        outline: 'none', // the top-layer FormFocusRing owns focus indication
-      }}
-    >
-      <Picture page={page} appearance={appearance} apBox={item.apBox} frame={b} />
-      <FormFocusRing visible={focused} />
-    </div>
-  );
-}
-
-function ChoiceWidget(props: WidgetProps<'choice'>) {
-  return props.fill.kind === 'list' ? <ListBoxWidget {...props} /> : <ComboBoxWidget {...props} />;
-}
-
-function ChoiceFrame({
-  fill,
+function WidgetBox({
   item,
   page,
-  focused,
-  innerRef,
+  colors,
+  edge = true,
+  focusable = true,
+  custom = false,
+  onClick,
   children,
-}: Pick<WidgetProps<'choice'>, 'fill' | 'item' | 'page'> & {
-  focused: boolean;
-  innerRef: React.RefObject<HTMLDivElement>;
-  children: React.ReactNode;
-}) {
-  const events = useWidgetEvents(fill.key, item.ref);
-  const activate = useWidgetActivation(fill.key, item.ref);
-  const b = viewBox(item.box, page);
-  return (
-    <div
-      ref={innerRef}
-      {...events}
-      onClick={activate}
-      style={{
-        position: 'absolute',
-        left: b.left,
-        top: b.top,
-        width: b.width,
-        height: b.height,
-        pointerEvents: 'auto',
-        outline: 'none', // the top-layer FormFocusRing owns focus indication
-      }}
-    >
-      {children}
-      <FormFocusRing visible={focused} />
-    </div>
-  );
-}
-
-function ComboBoxWidget({ fill, item, page, appearance }: WidgetProps<'choice'>) {
-  const form = useCapability(FormToken);
-  const wrap = useIsolated<HTMLDivElement>();
-  const [focused, setFocused] = useState(false);
-  const b = viewBox(item.box, page);
-  return (
-    <ChoiceFrame fill={fill} item={item} page={page} focused={focused} innerRef={wrap}>
-      <Picture page={page} appearance={appearance} apBox={item.apBox} frame={b} />
-      {/* A combo's popup is separate from its resting box, so the baked
-          appearance and transparent native trigger do not maintain competing
-          in-place row geometry or scroll state. */}
-      <select
-        key={fill.selected.join('\0')}
-        defaultValue={fill.selected[0] ?? ''}
-        aria-label={fill.label}
-        disabled={fill.disabled}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onChange={(e) => {
-          const values = Array.from(e.currentTarget.selectedOptions).map((o) => o.value);
-          void form.choose(fill.key, values);
-        }}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          opacity: 0,
-          cursor: fill.disabled ? 'default' : 'pointer',
-          // A disabled control suppresses clicks — the frame owns /A
-          // activation and must still receive them.
-          ...(fill.disabled ? { pointerEvents: 'none' as const } : {}),
-        }}
-      >
-        {fill.options.map((o, i) => (
-          <option key={i} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </ChoiceFrame>
-  );
-}
-
-function ListBoxWidget({ fill, item, page }: WidgetProps<'choice'>) {
-  const form = useCapability(FormToken);
-  const wrap = useIsolated<HTMLDivElement>();
-  const [focused, setFocused] = useState(false);
-  const b = viewBox(item.box, page);
-  const scale = item.box.width > 0 ? b.width / item.box.width : 1;
-  const strokeWidth = item.style.strokeWidth * scale;
-  const borderStyle = item.style.border.kind === 'dashed' ? 'dashed' : 'solid';
-  return (
-    <ChoiceFrame fill={fill} item={item} page={page} focused={focused} innerRef={wrap}>
-      <NativeListBox
-        ariaLabel={fill.label}
-        disabled={fill.disabled}
-        multi={fill.multi}
-        options={fill.options}
-        selected={fill.selected}
-        onFocus={() => setFocused(true)}
-        onBlur={() => setFocused(false)}
-        onSelect={(values) => form.choose(fill.key, values)}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          boxSizing: 'border-box',
-          margin: 0,
-          padding: 0,
-          borderWidth: strokeWidth,
-          borderStyle,
-          borderColor: item.style.color,
-          borderRadius: 0,
-          outline: 'none',
-          background: item.style.interiorColor ?? '#fff',
-          color: item.text?.fontColor ?? '#000',
-          fontFamily: item.text?.fontFamily ?? 'Helvetica, Arial, sans-serif',
-          fontSize: (item.text?.fontSize || 12) * scale,
-          textAlign: item.text?.textAlign ?? 'left',
-          cursor: fill.disabled ? 'default' : 'pointer',
-          // A disabled control suppresses clicks — the frame owns /A
-          // activation and must still receive them.
-          ...(fill.disabled ? { pointerEvents: 'none' as const } : {}),
-        }}
-      />
-    </ChoiceFrame>
-  );
-}
-
-/**
- * The form plugin's renderer entry, ready for
- * `<AnnotationLayer renderers={[formWidgetRenderer]} />`. It answers for the
- * PLUGIN-registered 'form-widgets' Behavior — the form plugin decides when
- * widgets are fill controls vs. editable annotations, never the app.
- */
-export const formWidgetRenderer: AnnotationRenderer = {
-  behavior: 'form-widgets',
-  component: FormWidget,
-};
-
-/* ══════════════════════ standalone layer (no annotations) ══════════════════ */
-
-const controlBase: React.CSSProperties = {
-  position: 'absolute',
-  boxSizing: 'border-box',
-  border: '1px solid rgba(56, 88, 233, 0.55)',
-  background: 'rgba(255, 255, 255, 0.92)',
-  borderRadius: 2,
-  font: 'inherit',
-};
-
-const fillBox = (item: FillItem, page: PageContextValue) => viewBox(item.box, page);
-
-/** The standalone layer's event surface: positions ONE control's box and
- *  carries the /AA DOM-event feed — always pointer-active (see
- *  useWidgetEvents); the control inside fills it and self-gates edits.
- *  With `activate`, a click on the box runs the widget's /A (see
- *  useWidgetActivation — activation is a WIDGET behavior); push buttons
- *  keep their own gated inner door and do NOT set it. */
-function FillEventBox({
-  item,
-  page,
-  cursor,
-  activate,
-  children,
+  ...rest
 }: {
-  item: FillItem;
+  item: FormWidgetItem;
   page: PageContextValue;
-  cursor?: string;
-  activate?: boolean;
-  children: React.ReactNode;
-}) {
-  const events = useWidgetEvents(item.key, {
-    kind: 'objectNumber',
-    pageObjectNumber: page.pon,
-    annotObjectNumber: item.annotObjectNumber,
-  });
-  const onActivate = useWidgetActivation(item.key, {
-    kind: 'objectNumber',
-    pageObjectNumber: page.pon,
-    annotObjectNumber: item.annotObjectNumber,
-  });
-  const css = fillBox(item, page);
-  return (
-    <div
-      {...events}
-      onClick={activate ? onActivate : undefined}
-      style={{ position: 'absolute', ...css, pointerEvents: 'auto', ...(cursor ? { cursor } : {}) }}
-    >
-      {children}
-    </div>
+  colors: FormColors;
+  edge?: boolean;
+  focusable?: boolean;
+  custom?: boolean;
+  onClick?: (event: React.MouseEvent<HTMLDivElement>) => void;
+  children?: React.ReactNode;
+} & Omit<React.HTMLAttributes<HTMLDivElement>, 'onClick' | 'children'>) {
+  const form = useCapability(FormHostToken);
+  const embedded = useContext(EmbeddedContext);
+  const { onPress, ...events } = useWidgetEvents(item.fieldRef, item.annotationRef);
+  const wrap = useIsolated<HTMLDivElement>(onPress, !embedded);
+  const frame = rectInPixels(item.box, page.transform);
+  const widget = item.annotationRef;
+  // While the layer only shows its controls (an `inert` layer), no box lends the cursor a way in.
+  const filling = useSelector(FormHostToken, (host) => host.getLayerMode() === 'fill');
+  const takesInput = !item.disabled && !embedded && filling;
+  const radio = item.control === 'toggle' && item.kind === 'radio';
+  useEffect(
+    () =>
+      wrap.current && widget && takesInput
+        ? bindFieldFocus(wrap.current, form, widget, { radio, custom, focusable })
+        : undefined,
+    [wrap, form, widget, takesInput, radio, custom, focusable],
   );
-}
-
-const fillControl: React.CSSProperties = {
-  position: 'absolute',
-  inset: 0,
-  width: '100%',
-  height: '100%',
-};
-
-/** Text control: keystrokes stay LOCAL (the input is the draft store);
- *  the engine write happens on blur or Enter. */
-function FillText({
-  item,
-  page,
-}: {
-  item: Extract<FillItem, { control: 'text' }>;
-  page: PageContextValue;
-}) {
-  const form = useCapability(FormToken);
-  const [draft, setDraft] = useState(item.value);
-  // Adopt engine truth whenever it changes under us (remote edit, reset).
-  useEffect(() => setDraft(item.value), [item.value]);
-
-  const css = fillBox(item, page);
-  const fontSize = Math.max(9, Math.min(css.height * 0.62, 24));
-  const commit = () => {
-    if (draft !== item.value) void form.setText(item.key, draft).catch(() => setDraft(item.value));
-  };
-  const shared: React.CSSProperties = {
-    ...controlBase,
-    ...fillControl,
-    fontSize,
-    padding: '0 3px',
-    ...(item.comb ? { letterSpacing: css.width / Math.max(1, item.maxLength ?? 1) / 2 } : {}),
-  };
-  // A disabled control suppresses clicks — the box owns /A activation and
-  // must still receive them (the read-only "fake button" pattern).
-  const editorGate = item.disabled ? ({ pointerEvents: 'none' } as const) : {};
-  return (
-    <FillEventBox item={item} page={page} activate>
-      {item.multiline ? (
-        <textarea
-          aria-label={item.label}
-          value={draft}
-          disabled={item.disabled}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          style={{ ...shared, resize: 'none', ...editorGate }}
-        />
-      ) : (
-        <input
-          aria-label={item.label}
-          type={item.password ? 'password' : 'text'}
-          value={draft}
-          maxLength={item.maxLength ?? undefined}
-          disabled={item.disabled}
-          onChange={(e) => setDraft(e.target.value)}
-          onBlur={commit}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-          }}
-          style={{ ...shared, ...editorGate }}
-        />
-      )}
-    </FillEventBox>
-  );
-}
-
-function FillToggle({
-  item,
-  page,
-}: {
-  item: Extract<FillItem, { control: 'toggle' }>;
-  page: PageContextValue;
-}) {
-  const form = useCapability(FormToken);
-  const activate = useWidgetActivation(item.key, {
-    kind: 'objectNumber',
-    pageObjectNumber: page.pon,
-    annotObjectNumber: item.annotObjectNumber,
-  });
-  const css = fillBox(item, page);
-  const glyphSize = Math.min(css.width, css.height) * 0.72;
-  return (
-    // `activate` covers the DISABLED path (pointer-transparent button → the
-    // box click activates without toggling — a read-only toggle's /A still
-    // runs); the enabled button below chains toggle-then-/A itself and
-    // stops propagation so the click never double-activates.
-    <FillEventBox item={item} page={page} cursor={item.disabled ? 'default' : 'pointer'} activate>
-      <button
-        role={item.kind}
-        aria-checked={item.checked}
-        aria-label={item.label}
-        disabled={item.disabled}
-        onClick={(e) => {
-          e.stopPropagation();
-          // Checkbox re-click clears; radio click always selects its state.
-          // Acrobat's order: the VALUE change first, THEN the /A.
-          void Promise.resolve(
-            form.toggle(item.key, item.kind === 'checkbox' && item.checked ? null : item.onState),
-          ).then(activate, activate);
-        }}
-        style={{
-          ...controlBase,
-          ...fillControl,
-          cursor: 'inherit',
-          display: 'grid',
-          placeItems: 'center',
-          padding: 0,
-          borderRadius: item.kind === 'radio' ? '50%' : 2,
-          fontSize: glyphSize,
-          lineHeight: 1,
-          color: '#1f2a44',
-          // A disabled control suppresses clicks — the box must receive them.
-          ...(item.disabled ? { pointerEvents: 'none' as const } : {}),
-        }}
-      >
-        {item.checked ? (item.kind === 'radio' ? '●' : '✓') : ''}
-      </button>
-    </FillEventBox>
-  );
-}
-
-function FillChoice({
-  item,
-  page,
-}: {
-  item: Extract<FillItem, { control: 'choice' }>;
-  page: PageContextValue;
-}) {
-  const form = useCapability(FormToken);
-  const css = fillBox(item, page);
-  // A disabled control suppresses clicks — the box owns /A activation and
-  // must still receive them.
-  const controlGate = item.disabled ? ({ pointerEvents: 'none' } as const) : {};
-  if (item.kind === 'list') {
+  if (embedded) {
     return (
-      <FillEventBox item={item} page={page} activate>
-        <NativeListBox
-          ariaLabel={item.label}
-          disabled={item.disabled}
-          multi={item.multi}
-          options={item.options}
-          selected={item.selected}
-          onSelect={(values) => form.choose(item.key, values)}
-          style={{
-            ...controlBase,
-            ...fillControl,
-            fontSize: Math.max(9, Math.min(css.height * 0.55, 18)),
-            ...controlGate,
-          }}
-        />
-      </FillEventBox>
+      <div
+        ref={wrap}
+        {...rest}
+        onClick={(event) => {
+          claimClick(event.nativeEvent);
+          onClick?.(event);
+        }}
+        style={{
+          ...widgetBoxStyleOf(
+            { look: item.look, accent: item.accent, yours: item.yours },
+            { left: 0, top: 0, width: frame.width, height: frame.height },
+            colors,
+            { edge },
+          ),
+          ...rest.style,
+        }}
+      >
+        {children}
+      </div>
     );
   }
   return (
-    <FillEventBox item={item} page={page} activate>
-      <select
-        aria-label={item.label}
-        disabled={item.disabled}
-        value={item.selected[0] ?? ''}
-        onChange={(e) => void form.choose(item.key, [e.target.value])}
-        style={{
-          ...controlBase,
-          ...fillControl,
-          fontSize: Math.max(9, Math.min(css.height * 0.55, 18)),
-          ...controlGate,
-        }}
-      >
-        {item.selected.length === 0 && <option value="" />}
-        {item.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </FillEventBox>
+    <div
+      ref={wrap}
+      {...events}
+      {...rest}
+      onFocus={(event) => {
+        events.onFocus?.(event);
+        rest.onFocus?.(event);
+      }}
+      onBlur={(event) => {
+        events.onBlur?.(event);
+        rest.onBlur?.(event);
+      }}
+      onClick={onClick}
+      style={{ ...widgetBoxStyleOf(item, frame, colors, { edge }), ...rest.style }}
+    >
+      {children}
+    </div>
   );
 }
 
-function FillButton({
+/**
+ * What an empty field shows for its purpose: the layer's paint over the field's picture, never
+ * the field's value. Mounted only for a box that has a placeholder, so a form without purposes
+ * draws what it drew before. Its color is the form's `fields.placeholder`.
+ */
+function FieldPlaceholder({ item, page }: { item: FormWidgetItem; page: PageContextValue }) {
+  const color = useSelector(FormHostToken, (form) => form.getSettings().fields.placeholder);
+  const frame = rectInPixels(item.box, page.transform);
+  return (
+    <span
+      aria-hidden="true"
+      data-epdf-placeholder=""
+      style={fieldPlaceholderStyleOf(item, frame, color)}
+    >
+      {item.placeholder}
+    </span>
+  );
+}
+
+// ── the controls ───────────────────────────────────────────────────────────
+
+/** A text box: the picture at rest, an editor in the field's own font while focused. */
+const TextControl = React.memo(function TextControl({ item, page, colors }: ControlProps<'text'>) {
+  const form = useCapability(FormHostToken);
+  const activate = useWidgetActivation(item.annotationRef);
+  // The editor is always mounted, see-through at rest and shown while
+  // focused: the DOM is the focus manager, so Tab reaches every field. Typing
+  // drafts, blur or Enter commits, Escape puts the value back. One editing
+  // policy per field (by its key) and form.
+  const editor = useMemo(
+    () => createTextFieldEditor(form, item.fieldRef, item.value),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [form, item.key],
+  );
+  const { focused, draft } = useSyncExternalStore(
+    editor.subscribe,
+    editor.getState,
+    editor.getState,
+  );
+  // Take the field's value whenever it changes under us, but never mid-edit.
+  useEffect(() => editor.setValue(item.value), [editor, item.value]);
+
+  const frame = rectInPixels(item.box, page.transform);
+  // The text being typed, where the engine will draw it, in its fonts: again once they're found.
+  useOptionalSelector(FontsToken, (fonts) => fonts.getPaintFontsEpoch(), 0);
+  const layout = item.annotationRef ? form.getTextEditorLayout(item.annotationRef, draft) : null;
+  useFontMounts(layout ? layout.programs : NO_PROGRAMS);
+  const editorProps = {
+    value: draft,
+    maxLength: item.maxLength ?? undefined,
+    'aria-label': item.label,
+    // What the field is for: the browser may offer the person's saved value, and a screen
+    // reader hears what an empty box asks for.
+    autoComplete: autocompleteOf(item.purpose),
+    'aria-placeholder': item.placeholder ?? undefined,
+    'aria-description': item.hint ?? undefined,
+    disabled: item.disabled,
+    onFocus: editor.focus,
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
+      editor.input(event.target.value),
+    onBlur: editor.blur,
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (editor.keyDown(event.key, item.multiline)) event.currentTarget.blur();
+    },
+    style: textFieldEditorStyleOf(item, frame, colors, focused, layout),
+  };
+  return (
+    // A click runs the widget's action too, as in Acrobat: the editor's
+    // focus click bubbles here, a read-only field's lands here directly.
+    <WidgetBox
+      item={item}
+      page={page}
+      colors={colors}
+      onClick={activate}
+      title={item.hint ?? undefined}
+    >
+      {item.multiline ? (
+        <textarea {...editorProps} />
+      ) : (
+        <input {...editorProps} type={item.password ? 'password' : 'text'} />
+      )}
+      {/* Above the editor, which is opaque while focused; gone with the first character typed. */}
+      {item.placeholder !== null && draft === '' ? (
+        <FieldPlaceholder item={item} page={page} />
+      ) : null}
+    </WidgetBox>
+  );
+});
+
+/**
+ * A checkbox or a radio button: the picture is the control, a click writes the toggled value. A
+ * radio button's label names its option, and it says where it comes in its group: its buttons
+ * are placed apart, so no group element can.
+ */
+const ToggleControl = React.memo(function ToggleControl({
   item,
   page,
-}: {
-  item: Extract<FillItem, { control: 'button' }>;
-  page: PageContextValue;
-}) {
-  const form = useCapability(FormToken);
+  colors,
+}: ControlProps<'toggle'>) {
+  const form = useCapability(FormHostToken);
+  const activate = useWidgetActivation(item.annotationRef);
+  const [focused, setFocused] = useState(false);
+  // The value first, then the widget's action (Acrobat's order).
+  const press = () => pressToggle(form, item, activate);
+  const inGroup = item.kind === 'radio' ? item.inGroup : null;
   return (
-    <FillEventBox item={item} page={page} cursor={item.disabled ? 'default' : 'pointer'}>
+    <WidgetBox
+      item={item}
+      page={page}
+      colors={colors}
+      role={item.kind === 'checkbox' ? 'checkbox' : 'radio'}
+      aria-checked={item.checked}
+      aria-label={item.label}
+      aria-posinset={inGroup?.position}
+      aria-setsize={inGroup?.size}
+      tabIndex={item.disabled ? -1 : 0}
+      onClick={press}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      onKeyDown={(event) => {
+        if (event.key === ' ' || event.key === 'Enter') {
+          event.preventDefault();
+          press();
+        }
+      }}
+      style={{ cursor: item.disabled ? 'default' : 'pointer', outline: 'none' }}
+    >
+      <FormFocusRing visible={focused} color={colors.focus} />
+    </WidgetBox>
+  );
+});
+
+/** A dropdown: an invisible native select over the field's picture. */
+const ComboControl = React.memo(function ComboControl({
+  item,
+  page,
+  colors,
+}: ControlProps<'choice'>) {
+  const form = useCapability(FormHostToken);
+  const activate = useWidgetActivation(item.annotationRef);
+  const [focused, setFocused] = useState(false);
+  return (
+    <WidgetBox
+      item={item}
+      page={page}
+      colors={colors}
+      onClick={activate}
+      title={item.hint ?? undefined}
+    >
+      {/* Controlled, never made again on a change: a new select would drop the focus to the page
+          while the old one never reports its blur. */}
+      <select
+        value={item.selected[0] ?? ''}
+        aria-label={item.label}
+        aria-description={item.hint ?? undefined}
+        disabled={item.disabled}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onChange={(event) =>
+          void form.setValue(item.fieldRef, { value: event.currentTarget.value || null })
+        }
+        style={{
+          ...FORM_CONTROL_FILL,
+          opacity: 0,
+          cursor: item.disabled ? 'default' : 'pointer',
+          ...(item.disabled ? { pointerEvents: 'none' as const } : {}),
+        }}
+      >
+        {item.selected.length === 0 && <option value="" />}
+        {item.options.map((option, index) => (
+          <option key={index} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      {item.placeholder !== null ? <FieldPlaceholder item={item} page={page} /> : null}
+      <FormFocusRing visible={focused} color={colors.focus} />
+    </WidgetBox>
+  );
+});
+
+/** A list: a visible native select in the field's own look, the settings where it has none. */
+const ListControl = React.memo(function ListControl({
+  item,
+  page,
+  colors,
+}: ControlProps<'choice'>) {
+  const form = useCapability(FormHostToken);
+  const activate = useWidgetActivation(item.annotationRef);
+  const [focused, setFocused] = useState(false);
+  const frame = rectInPixels(item.box, page.transform);
+  // The rows in the widget's font, as the engine picks it: again once the document's fonts are read.
+  const font = useSelector(FormHostToken, (host) =>
+    item.annotationRef ? host.getWidgetFontCss(item.annotationRef) : null,
+  );
+  useFontMounts(font ? font.programs : NO_PROGRAMS);
+  return (
+    <WidgetBox item={item} page={page} colors={colors} edge={false} onClick={activate}>
+      <NativeListBox
+        ariaLabel={item.label}
+        disabled={item.disabled}
+        multi={item.multi}
+        options={item.options}
+        selected={item.selected}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        onSelect={async (values) => {
+          await form.setValue(item.fieldRef, { selectedValues: values });
+        }}
+        style={listBoxControlStyleOf(item, frame, colors, font)}
+      />
+      <FormFocusRing visible={focused} color={colors.focus} />
+    </WidgetBox>
+  );
+});
+
+/** A push button: a native click target over its picture that runs its action. */
+const ButtonControl = React.memo(function ButtonControl({
+  item,
+  page,
+  colors,
+}: ControlProps<'button'>) {
+  const activate = useWidgetActivation(item.annotationRef);
+  return (
+    <WidgetBox
+      item={item}
+      page={page}
+      colors={colors}
+      edge={false}
+      style={{ cursor: item.disabled ? 'default' : 'pointer' }}
+    >
       <button
         type="button"
         aria-label={item.label}
         disabled={item.disabled}
-        onClick={() =>
-          void form.activateWidget(item.key, {
-            kind: 'objectNumber',
-            pageObjectNumber: page.pon,
-            annotObjectNumber: item.annotObjectNumber,
-          })
-        }
+        onClick={activate}
         style={{
-          ...controlBase,
-          ...fillControl,
+          ...FORM_CONTROL_FILL,
           padding: 0,
           border: 0,
           background: 'transparent',
           cursor: 'inherit',
-          // Events live on the box; a disabled button must not swallow them.
+          // The box is the event surface; a disabled button must not swallow the pointer.
           pointerEvents: item.disabled ? 'none' : 'auto',
         }}
       />
-    </FillEventBox>
+    </WidgetBox>
   );
-}
+});
 
-/** The standalone layer's signature control: the same target/inspect
- *  hand-off as {@link SignatureWidget}, over the page raster. */
-function FillSignature({
+/**
+ * A signature field: with the signature plugin, an empty field is "sign
+ * here" (it becomes the target the next mark goes to), and a signed one asks
+ * your UI to show its details. Without it, the field is only its picture.
+ */
+const SignatureControl = React.memo(function SignatureControl({
   item,
   page,
-}: {
-  item: Extract<FillItem, { control: 'signature' }>;
-  page: PageContextValue;
-}) {
+  colors,
+}: ControlProps<'signature'>) {
   const signature = useOptionalCapability(SignatureToken);
-  const ref = fieldRefOfKey(item.key);
+  const ref = item.fieldRef;
+  // The signature plugin knows best whether it's signed (it reads again after
+  // every new version); the field's own value is the fallback.
   const signed = useOptionalSelector(
     SignatureToken,
-    (c) => c.signatureOf(ref)?.signed ?? item.signed,
+    (capability) => capability.getSignature(ref)?.signed ?? item.signed,
     item.signed,
   );
-  const actionable = signature != null && (signed || !item.disabled);
+  const actionable = signature !== null && (signed || !item.disabled);
   return (
-    <FillEventBox item={item} page={page} cursor={actionable ? 'pointer' : 'default'}>
+    <WidgetBox
+      item={item}
+      page={page}
+      colors={colors}
+      focusable={actionable}
+      style={{ cursor: actionable ? 'pointer' : 'default' }}
+    >
       {actionable ? (
         <button
           type="button"
           aria-label={item.label}
           data-signed={signed ? '' : undefined}
-          onClick={() => (signed ? signature.inspect(ref) : signature.setTarget(ref))}
+          onClick={() => (signed ? signature.requestInspection(ref) : signature.setTarget(ref))}
           style={{
-            ...fillControl,
+            ...FORM_CONTROL_FILL,
             padding: 0,
             border: 0,
             background: 'transparent',
@@ -936,70 +607,500 @@ function FillSignature({
           }}
         />
       ) : null}
-    </FillEventBox>
+      {item.placeholder !== null ? <FieldPlaceholder item={item} page={page} /> : null}
+    </WidgetBox>
+  );
+});
+
+/**
+ * An image field's box: with the signature plugin, a press makes the field the target, where
+ * the next mark the person picks goes in as its picture, empty or filled, as a signature box's
+ * press does. It runs no script. Without the signature plugin, the box is only its picture.
+ */
+const ImageControl = React.memo(function ImageControl({
+  item,
+  page,
+  colors,
+}: ControlProps<'image'>) {
+  const signature = useOptionalCapability(SignatureToken);
+  const actionable = signature !== null && !item.disabled;
+  return (
+    <WidgetBox
+      item={item}
+      page={page}
+      colors={colors}
+      focusable={actionable}
+      style={{ cursor: actionable ? 'pointer' : 'default' }}
+    >
+      {actionable ? (
+        <button
+          type="button"
+          aria-label={item.label}
+          data-has-image={item.hasImage ? '' : undefined}
+          onClick={() => signature.setTarget(item.fieldRef)}
+          style={{
+            ...FORM_CONTROL_FILL,
+            padding: 0,
+            border: 0,
+            background: 'transparent',
+            cursor: 'inherit',
+          }}
+        />
+      ) : null}
+      {item.placeholder !== null ? <FieldPlaceholder item={item} page={page} /> : null}
+    </WidgetBox>
+  );
+});
+
+// ── controls of the app's own ───────────────────────────────────────────────
+
+/**
+ * What a control's component gets: the box, the frame to draw into, the
+ * layer's own control to keep or leave out, and the write.
+ */
+export interface FieldControlProps {
+  /** The box, as `listWidgets()` gives it: its field, its control, its value and what it tells you. */
+  widget: FormWidgetItem;
+  /**
+   * The box you draw into. The layer places, turns and scales it like the
+   * field. Fill it (`width: 100%; height: 100%`) and draw at the field's 100%
+   * size: your drawing scales with the page.
+   */
+  frame: FieldControlFrame;
+  /** The layer's own control for the box, filling the frame. Render it to keep the control and add to it. */
+  native: React.ReactNode;
+  /**
+   * Fill the field in, as `form.setValue()` does for this box's field: the
+   * same checks, scripts and undo step. A click that calls it runs the
+   * widget's action after the value is written, as in Acrobat.
+   */
+  setValue: (value: FormFieldValue) => Promise<FormSetValueResult>;
+  /** True while the cursor is in this box. */
+  focused: boolean;
+}
+
+/**
+ * One rule: "draw these boxes with this component". `for` gets the box with
+ * everything it tells you; the first control that matches wins, and a box no
+ * control matches is drawn by the layer.
+ *
+ * Define the list once, outside your component or in `useMemo`.
+ */
+export interface FieldControl {
+  for: (widget: FormWidgetItem) => boolean;
+  component: React.ComponentType<FieldControlProps>;
+}
+
+export interface FormLayerProps {
+  /** Your own control for some boxes ({@link FieldControl}). */
+  controls?: readonly FieldControl[];
+}
+
+/**
+ * The layer's own control for a box, as an element. Each control is memoized: it renders again
+ * when its box, the page or the colors change, never because the layer did, so a picture that
+ * loads leaves the controls as they are.
+ */
+function nativeControlOf(
+  item: FormWidgetItem,
+  page: PageContextValue,
+  colors: FormColors,
+  key?: string,
+): React.ReactElement {
+  switch (item.control) {
+    case 'text':
+      return <TextControl key={key} item={item} page={page} colors={colors} />;
+    case 'toggle':
+      return <ToggleControl key={key} item={item} page={page} colors={colors} />;
+    case 'choice':
+      return item.kind === 'list' ? (
+        <ListControl key={key} item={item} page={page} colors={colors} />
+      ) : (
+        <ComboControl key={key} item={item} page={page} colors={colors} />
+      );
+    case 'button':
+      return <ButtonControl key={key} item={item} page={page} colors={colors} />;
+    case 'signature':
+      return <SignatureControl key={key} item={item} page={page} colors={colors} />;
+    case 'image':
+      return <ImageControl key={key} item={item} page={page} colors={colors} />;
+  }
+}
+
+/** A custom box's props: the box, the app's control for it, and how the field looks now. */
+type CustomControlProps = ControlProps<FormWidgetItem['control']> & {
+  control: FieldControl;
+  look: FieldLook | null;
+};
+
+/** The same look: the same picture, or the same drawing by the painter. */
+const sameLook = (left: FieldLook | null, right: FieldLook | null): boolean => {
+  if (left === right) return true;
+  if (!left || !right) return false;
+  if (left.kind === 'picture') return right.kind === 'picture' && left.picture === right.picture;
+  return right.kind === 'painting' && left.painting === right.painting;
+};
+
+/**
+ * A box drawn by a control of the app's. The box is the layer's: placed and
+ * turned like the field, the widget's event surface, and the cursor's way in
+ * (the first element inside that Tab stops at). The control draws in a frame
+ * of the field's 100% size, scaled with the page; `native` is the field's
+ * picture and the layer's control, drawn as they are without the app's. A
+ * click runs the widget's action, after a value the click wrote. Like the layer's own, it
+ * renders again when what it is given changes: its box, its control, or its field's look.
+ */
+const CustomControl = React.memo(function CustomControl({
+  item,
+  control,
+  page,
+  colors,
+  look,
+}: CustomControlProps) {
+  const form = useCapability(FormHostToken);
+  const activate = useWidgetActivation(item.annotationRef);
+  const focused = useSelector(FormHostToken, (host) => host.isWidgetFocused(item.ref));
+  const place = fieldControlPlaceOf(item, page.transform);
+  // One press for the box's life, reading the box as it is at the write.
+  const latest = useRef({ form, field: item.fieldRef, activate });
+  latest.current = { form, field: item.fieldRef, activate };
+  const press = useMemo(
+    () =>
+      createFieldControlPress(
+        (value: FormFieldValue) => latest.current.form.setValue(latest.current.field, value),
+        () => latest.current.activate(),
+      ),
+    [],
+  );
+  const Control = control.component;
+  const native = (
+    <div style={place.nativeStyle}>
+      {look && fieldPictureOf(look, item.rect, place.pictureStyle)}
+      <EmbeddedContext.Provider value={true}>
+        {nativeControlOf(item, page, colors)}
+      </EmbeddedContext.Provider>
+    </div>
+  );
+  return (
+    <WidgetBox
+      item={item}
+      page={page}
+      colors={colors}
+      edge={false}
+      custom
+      onClick={(event) => {
+        if (!isClickClaimed(event.nativeEvent) && runsActionOnClick(item)) press.click();
+      }}
+    >
+      <div style={place.frameStyle}>
+        <Control
+          widget={item}
+          frame={place.frame}
+          native={native}
+          setValue={press.setValue}
+          focused={focused}
+        />
+      </div>
+    </WidgetBox>
+  );
+}, sameCustomControl);
+
+/** Whether a custom box is given what it had: its look compared by what it shows. */
+function sameCustomControl(before: CustomControlProps, after: CustomControlProps): boolean {
+  return (
+    before.item === after.item &&
+    before.control === after.control &&
+    before.page === after.page &&
+    before.colors === after.colors &&
+    sameLook(before.look, after.look)
   );
 }
 
 /**
- * Fill-mode form controls for one page, positioned from the form model's own
- * widget geometry — the ANNOTATION-LESS path (a fill-only viewer whose page
- * pixels come from an annotated RenderLayer raster). Active whenever the
- * active tool carries the 'form-fill' tag (the built-in pointer/pan tools
- * do); any other tool stands the controls down. Do not mount next to an
- * AnnotationLayer wired with `formWidgetBehaviors`.
+ * The form's fields on one page: their pictures, and the controls people fill
+ * them in with. Put it above the page's picture (`<RenderLayer>`, and
+ * `<AnnotationLayer>` when the annotation plugin is registered); while it's
+ * there, the render layer leaves the fields out of the page's picture. The
+ * controls take input while the active tool fills forms (the `pointer` and
+ * `pan` tools do), and stand down in design mode, where fields are boxes you
+ * select and move. Under any other tool (a stamp, a pen) they show but are
+ * `inert`, so the tool works over them (the form plugin's `getLayerMode()`).
+ * `controls` draws some boxes with components of yours, which show, take
+ * input and stand down with the layer's own.
  */
-export function FormLayer() {
+export function FormLayer({ controls }: FormLayerProps) {
   const page = usePage();
-  const form = useCapability(FormToken);
-  const active = useSelector(InteractionToken, (c) => c.activeTool().enables.has('form-fill'));
+  const form = useCapability(FormHostToken);
+  const colors = useFormColors();
+  const mode = useSelector(FormHostToken, (host) => host.getLayerMode());
+  usePaintsPagePart(page.ref, 'formFields');
 
   useEffect(() => {
-    if (active) form.ensureGeom(page.pon);
-  }, [active, form, page.pon]);
+    void form.ensureLoaded(page.ref);
+  }, [form, page.ref]);
 
-  const items = useSelector(FormToken, (c) => c.fillItems(page.pon), shallowArray);
-  if (!active) return null;
+  const items = useSelector(
+    FormHostToken,
+    (capability) => capability.listWidgets(page.ref),
+    shallowArray,
+  );
+  const looks = useFieldLooks(page);
+  const shown = mode === 'design' ? NO_ITEMS : items;
+  // The boxes a control of the app's draws, by widget: each draws its field's picture itself.
+  const custom = useMemo(() => {
+    const drawn = new Map<string, FieldControl>();
+    if (controls?.length) {
+      for (const item of shown) {
+        const control = fieldControlFor(item, controls);
+        if (control) drawn.set(annotationKey(item.ref), control);
+      }
+    }
+    return drawn;
+  }, [shown, controls]);
+  // The pictures the layer draws itself: all of them, unless a control of the app's draws some.
+  const pictures = useMemo(
+    () => (custom.size === 0 ? looks : looks.filter(({ key }) => !custom.has(key))),
+    [looks, custom],
+  );
+  const lookOf = useMemo(
+    () => (custom.size === 0 ? NO_LOOK : new Map(looks.map(({ key, look }) => [key, look]))),
+    [looks, custom],
+  );
 
   return (
-    <div style={{ position: 'absolute', inset: 0 }}>
-      {items.map((item) =>
-        item.control === 'text' ? (
-          <FillText key={`${item.key}:${item.annotObjectNumber}`} item={item} page={page} />
-        ) : item.control === 'toggle' ? (
-          <FillToggle key={`${item.key}:${item.annotObjectNumber}`} item={item} page={page} />
-        ) : item.control === 'choice' ? (
-          <FillChoice key={`${item.key}:${item.annotObjectNumber}`} item={item} page={page} />
-        ) : item.control === 'button' ? (
-          <FillButton key={`${item.key}:${item.annotObjectNumber}`} item={item} page={page} />
-        ) : item.control === 'signature' ? (
-          <FillSignature key={`${item.key}:${item.annotObjectNumber}`} item={item} page={page} />
-        ) : null,
-      )}
+    <div
+      style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+      {...(mode === 'show' ? INERT : {})}
+    >
+      <FieldPictures page={page} looks={pictures} />
+      {shown.map((item) => {
+        const key = `${item.key}:${item.annotObjectNumber}`;
+        const widget = annotationKey(item.ref);
+        const control = custom.get(widget);
+        return control ? (
+          <CustomControl
+            key={key}
+            item={item}
+            control={control}
+            page={page}
+            colors={colors}
+            look={lookOf.get(widget) ?? null}
+          />
+        ) : (
+          nativeControlOf(item, page, colors, key)
+        );
+      })}
     </div>
   );
 }
 
-/* ═══════════════════════════════ hooks ═══════════════════════════════ */
+const NO_ITEMS: readonly FormWidgetItem[] = Object.freeze([]);
+const NO_LOOK: ReadonlyMap<string, FieldLook | null> = new Map();
 
-/** The form capability — values, interchange, design-mode verbs. */
-export function useForm() {
-  return useCapability(FormToken);
-}
+/** How a widget shows now: its picture, or the painter's drawing of it. */
+type FieldLook = NonNullable<PictureOrPainting<WidgetPainting>>;
 
-/** The reconciled form snapshot (null until the first load lands),
- *  re-rendering on every form model change. */
-export function useFormSnapshot() {
-  return useSelector(FormToken, (c) => c.snapshot());
+/** One widget the page shows: where it stands, and its look, `null` while it has nothing to show. */
+interface ShownLook {
+  key: string;
+  widget: ShownWidget;
+  look: FieldLook | null;
 }
 
 /**
- * The FIELD behind the currently selected widget annotation (single
- * selection), or null. The design-mode join: widget selection lives in the
- * annotation plane, field properties live here.
+ * The page's fields as they look now. Each widget shows its picture, as the
+ * engine draws it (the form plugin's, every state loaded, so a check box
+ * shows its new state at once), or the painter's drawing while its look is
+ * pending or its picture is of an older version (`pictureOrPainting`): a
+ * value, a calculation, a restyle shows at once. Hidden widgets aren't
+ * listed; a widget with nothing to show yet has no look. The same list
+ * while the page's widgets and their pictures stay the same.
  */
-export function useFormField(): FormFieldDTO | null {
-  const selected = useAnnotationSelected();
-  const widget = selected.length === 1 && selected[0]!.subtype === 'widget' ? selected[0]! : null;
-  const objnum = widget && widget.ref.kind === 'objectNumber' ? widget.ref.annotObjectNumber : 0;
-  return useSelector(FormToken, (c) => (objnum > 0 ? c.fieldForWidget(objnum) : null));
+function useFieldLooks(page: PageContextValue): readonly ShownLook[] {
+  const form = useCapability(FormHostToken);
+  const widgets = useSelector(
+    FormHostToken,
+    (form) => form.listShownWidgets(page.ref),
+    shallowArray,
+  );
+  // Loaded again when one of the page's widgets is drawn again, and at appearance-scale crossings.
+  const epoch = useSelector(FormHostToken, (form) => form.getAppearanceEpoch(page.ref));
+  const scale = useOptionalSelector(
+    RenderToken,
+    (render) => render.getAppearanceScale(page.transform.renderScale),
+    0,
+  );
+  // `null` until the page's first pictures arrive.
+  const [urls, setUrls] = useState<Record<string, AppearanceUrl> | null>(null);
+  // The pictures shown stay valid until the next ones are shown.
+  const [shown] = useState(createShownUrls);
+  useEffect(() => () => shown.release(), [shown]);
+
+  useEffect(() => {
+    if (!scale) return;
+    return loadAppearanceUrls(
+      shown,
+      (signal) => form.renderAppearances(page.ref, scale, signal),
+      annotationKey,
+      setUrls,
+    );
+  }, [shown, form, page.ref, scale, epoch]);
+
+  // The painter's drawing changes only with the widgets: the form plugin lists them again
+  // whenever a value, a format or a font it draws with does.
+  return useMemo(
+    () =>
+      widgets.map((widget) => {
+        const key = annotationKey(widget.ref);
+        return {
+          key,
+          widget,
+          look: pictureOrPainting({
+            pending: widget.pending,
+            picture: urls && shownAppearance(urls, key, widget.appearanceState),
+            version: widget.pictureVersion,
+            loaded: urls !== null,
+            paint: () => form.getWidgetPainting(widget.ref),
+          }),
+        };
+      }),
+    [form, widgets, urls],
+  );
+}
+
+/**
+ * The pictures the layer draws itself, each where its widget stands. They render again when
+ * the page's looks or its geometry change, apart from the controls.
+ */
+const FieldPictures = React.memo(function FieldPictures({
+  page,
+  looks,
+}: {
+  page: PageContextValue;
+  looks: readonly ShownLook[];
+}) {
+  return (
+    <>
+      {looks.map(({ key, widget, look }) => {
+        if (!look) return null;
+        // Where the widget is now: a move keeps its picture, which comes along with it.
+        const frame = rectInPixels(widget.rect, page.transform);
+        return fieldPictureOf(
+          look,
+          widget.rect,
+          {
+            position: 'absolute',
+            left: frame.left,
+            top: frame.top,
+            width: frame.width,
+            height: frame.height,
+          },
+          key,
+        );
+      })}
+    </>
+  );
+});
+
+/**
+ * One widget as it looks now, at `place`: where the widget stands, in the
+ * page layer or inside its own box. Its picture and the painter's drawing
+ * both fill `rect`, the rect the widget stands in, with its turn in them.
+ */
+function fieldPictureOf(
+  look: FieldLook,
+  rect: ShownWidget['rect'],
+  place: React.CSSProperties,
+  key?: string,
+): React.ReactElement {
+  if (look.kind === 'painting') {
+    const { x, y, width, height } = rect;
+    return (
+      <svg
+        key={key}
+        viewBox={`${x} ${y} ${width} ${height}`}
+        style={{ ...place, overflow: 'visible', pointerEvents: 'none' }}
+      >
+        <SvgShapes shapes={svgShapesOf(look.painting.scene, { miterLimit: MITER_LIMIT })} />
+      </svg>
+    );
+  }
+  return (
+    <img
+      key={key}
+      src={look.picture.url}
+      alt=""
+      draggable={false}
+      style={{
+        ...place,
+        // A global `img { max-width: 100% }` reset would clamp it.
+        maxWidth: 'none',
+        maxHeight: 'none',
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
+const NO_PROGRAMS: readonly MountableFontProgram[] = Object.freeze([]);
+
+// ── hooks ──────────────────────────────────────────────────────────────────
+
+/** The form API for the surrounding document: reading, filling, form data and building. */
+export function useForm(): FormCapability {
+  return useCapability(FormToken);
+}
+
+/**
+ * An anchor for `<Anchored>` that keeps a tag or a card attached to one box
+ * of a form field (a widget's `ref`): its page and where the box stands,
+ * following the box as it is moved in design mode. `null` for `null`, or a
+ * box that isn't here. The component re-renders when the box moves, not while
+ * people scroll or zoom.
+ */
+export function useFormWidgetAnchor(widget: AnnotationRef | null): FormWidgetAnchor | null {
+  const key = widget ? annotationKey(widget) : null;
+  // Keyed by value, so an inline ref never subscribes again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stable = useMemo(() => widget, [key]);
+  return useOptionalSelector(
+    FormHostToken,
+    (form) => (stable ? form.getWidgetAnchor(stable) : null),
+    null,
+    samePageBounds,
+  );
+}
+
+/** Subscribe to one form event while mounted: `useFormEvent((form) => form.onValueChanged, handler)`. */
+export function useFormEvent<T>(
+  select: (form: FormCapability) => EventHook<T>,
+  handler: (event: T) => void,
+): void {
+  useCapabilityEvent(FormToken, select, handler);
+}
+
+/**
+ * The form's state: every field, whether it's read, what kind of form the
+ * document has, and the field of the selected widget (the page's State
+ * table, declared once in `formState`). Takes a selector, and re-renders only
+ * when what it returns changes.
+ */
+export const useFormState = stateHook(formState);
+
+/** The form settings (`validation`, `focus`, `fields`), with or without a document. Takes a selector. */
+export const useFormSettings = settingsHook(FormToken);
+
+/**
+ * One field's value, in the shape `setValue()` takes, or `null`: re-renders
+ * only when that field's value changes. Empty without a document.
+ */
+export function useFormValue(ref: FormFieldRef): FormFieldValue | null {
+  const scoped = useDocumentScope();
+  const key = ref.kind === 'fqn' ? `n:${ref.name}` : `o:${ref.objectNumber}`;
+  // Keyed by value, so an inline `toFieldRef('total')` never subscribes again.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const stable = useMemo(() => ref, [key]);
+  return useKernelValue(
+    (kernel) => kernel.tryCapability(FormToken, scoped ?? undefined)?.getValue(stable) ?? null,
+  );
 }

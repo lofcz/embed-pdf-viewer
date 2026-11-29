@@ -1,6 +1,6 @@
 import type { Kysely } from 'kysely';
 
-import type { Database as Schema, TenantStatus } from '../schema';
+import type { Database as Schema, TenantFeature, TenantStatus } from '../schema';
 
 export interface TenantRow {
   id: string;
@@ -8,9 +8,11 @@ export interface TenantRow {
   config: Record<string, unknown> | null;
   /** True when the namespace materialized on first use rather than via explicit create. */
   autoProvisioned: boolean;
-  /** `suspended` fails the namespace closed for every JWT and share exchange. */
+  /** `suspended` fails the namespace closed for every JWT and grant exchange. */
   status: TenantStatus;
   suspendedAt: number | null;
+  /** The server modules the tenant may use; empty until the operator sets them. */
+  features: TenantFeature[];
   createdAt: number;
 }
 
@@ -44,8 +46,8 @@ export class TenantsRepo {
   }
 
   /**
-   * Insert if absent. Returns the row. Race-safe via ON CONFLICT DO
-   * NOTHING (both dialects).
+   * Insert if absent. Returns the row. Race-safe via on CONFLICT do
+   * nothing (both dialects).
    */
   async ensure(input: {
     id: string;
@@ -95,7 +97,7 @@ export class TenantsRepo {
       .orderBy('id', 'desc');
     if (opts.before) {
       const { createdAt, id } = opts.before;
-      // OR-spelled keyset comparison, planned against idx_tenants_created_id.
+      // Or-spelled keyset comparison, planned against idx_tenants_created_id.
       q = q.where((eb) =>
         eb.or([
           eb('created_at', '<', createdAt),
@@ -126,6 +128,19 @@ export class TenantsRepo {
   }
 
   /**
+   * Replace the tenant's features with `features`. Returns false when the
+   * tenant does not exist.
+   */
+  async setFeatures(tenantId: string, features: ReadonlyArray<TenantFeature>): Promise<boolean> {
+    const res = await this.db
+      .updateTable('tenants')
+      .set({ features_json: JSON.stringify(features) })
+      .where('id', '=', tenantId)
+      .execute();
+    return Number(res[0]?.numUpdatedRows ?? 0) > 0;
+  }
+
+  /**
    * Remove every DB row in the tenant's namespace, children before
    * parents, ending with the tenant row itself. Storage bytes are the
    * caller's job (one `deletePrefix(tenantRoot)` sweep) — kept out of
@@ -138,19 +153,10 @@ export class TenantsRepo {
     // Grants reference both tenants and documents — they go before
     // documents. Usage facts are ours to drop with the namespace; the
     // security-events trail deliberately survives (no FK, by design).
-    await this.db.deleteFrom('share_grants').where('tenant_id', '=', tenantId).execute();
+    await this.db.deleteFrom('grants').where('tenant_id', '=', tenantId).execute();
     await this.db.deleteFrom('tenant_usage_counter').where('tenant_id', '=', tenantId).execute();
+    await this.db.deleteFrom('tenant_usage_once').where('tenant_id', '=', tenantId).execute();
 
-    await this.db
-      .deleteFrom('weak_annotation_session_pages')
-      .where('session_id', 'in', (eb) =>
-        eb.selectFrom('weak_annotation_sessions').select('id').where('tenant_id', '=', tenantId),
-      )
-      .execute();
-    await this.db
-      .deleteFrom('weak_annotation_sessions')
-      .where('tenant_id', '=', tenantId)
-      .execute();
     await this.db
       .deleteFrom('layer_pages')
       .where('layer_id', 'in', (eb) =>
@@ -172,7 +178,9 @@ export class TenantsRepo {
       .where('tenant_id', '=', tenantId)
       .execute();
     await this.db.deleteFrom('revoked_jtis').where('tenant_id', '=', tenantId).execute();
+    await this.db.deleteFrom('upload_token_uses').where('tenant_id', '=', tenantId).execute();
     await this.db.deleteFrom('documents').where('tenant_id', '=', tenantId).execute();
+    await this.db.deleteFrom('folders').where('tenant_id', '=', tenantId).execute();
     await this.db.deleteFrom('tenants').where('id', '=', tenantId).execute();
 
     return existing !== null;
@@ -187,6 +195,7 @@ function mapRow(r: {
   auto_provisioned: number;
   status: TenantStatus;
   suspended_at: number | null;
+  features_json: string;
 }): TenantRow {
   return {
     id: r.id,
@@ -195,6 +204,7 @@ function mapRow(r: {
     autoProvisioned: r.auto_provisioned !== 0,
     status: r.status,
     suspendedAt: r.suspended_at === null ? null : Number(r.suspended_at),
+    features: JSON.parse(r.features_json) as TenantFeature[],
     createdAt: r.created_at,
   };
 }

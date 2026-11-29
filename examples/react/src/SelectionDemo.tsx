@@ -10,17 +10,17 @@
  */
 import * as React from 'react';
 import { useEffect, useState } from 'react';
-import { interactionPlugin } from '@embedpdf/plugin-interaction';
-import { selectionPlugin } from '@embedpdf/plugin-selection';
-import { renderPlugin } from '@embedpdf/plugin-render';
 import {
   PageView,
-  PagePointerSource,
   RenderLayer,
   SelectionLayer,
   Viewer,
+  useInteraction,
+  useInteractionState,
   useSelection,
-  useTool,
+  interactionPlugin,
+  selectionPlugin,
+  renderPlugin,
 } from '@embedpdf/react';
 import { bootstrap } from './engine';
 import type { Boot } from './engine';
@@ -32,11 +32,12 @@ const PAGES = [0, 1, 2];
 const WIDTH = 760;
 
 function Toolbar() {
-  const { activeToolId, activate } = useTool();
+  const interaction = useInteraction();
+  const { activeToolId } = useInteractionState();
   const selection = useSelection();
   const btn = (id: string, label: string) => (
     <button
-      onClick={() => activate(id)}
+      onClick={() => interaction.activateTool(id)}
       style={{
         padding: '6px 12px',
         borderRadius: 6,
@@ -89,7 +90,6 @@ function Shell() {
             <PageView page={i} width={WIDTH}>
               <RenderLayer />
               <SelectionLayer />
-              <PagePointerSource />
             </PageView>
           </div>
         ))}

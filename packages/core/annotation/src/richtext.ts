@@ -6,16 +6,24 @@
  * maps DOM selections to these offsets and renders the result; the plugin
  * applies these functions and commits.
  *
- * Offsets are positions in the plain projection: paragraphs joined by `\r`,
- * runs concatenated. Every character counts one, including the `\r` a run
- * carries as a hard break and the `\r` that separates two paragraphs.
+ * Offsets are positions in the plain projection: paragraphs joined by `\n`,
+ * runs concatenated. Every character counts one, including the `\n` a run
+ * carries as a hard break and the `\n` that separates two paragraphs.
  */
-import type {
-  RichTextDocumentInput,
-  RichTextParagraph,
-  RichTextRun,
-  RichTextRunStyle,
+import {
+  faceForFontName,
+  type Annotation,
+  type FaceRequest,
+  type RichTextBody,
+  type RichTextDocument,
+  type RichTextDocumentInput,
+  type RichTextParagraph,
+  type RichTextRun,
+  type RichTextRunStyle,
 } from '@embedpdf/engine-core/runtime';
+
+import { textOf } from './record/text';
+import type { TextStyle } from './types';
 
 export type RichTextStyleDelta = Partial<RichTextRunStyle>;
 
@@ -27,12 +35,12 @@ export interface RichTextRange {
 
 /** Length of the plain projection. */
 export function richTextLength(doc: { paragraphs: readonly RichTextParagraph[] }): number {
-  let n = 0;
-  doc.paragraphs.forEach((p, i) => {
-    if (i > 0) n += 1;
-    for (const r of p.runs) n += r.text.length;
+  let length = 0;
+  doc.paragraphs.forEach((paragraph, i) => {
+    if (i > 0) length += 1;
+    for (const run of paragraph.runs) length += run.text.length;
   });
-  return n;
+  return length;
 }
 
 const DELTA_KEYS: readonly (keyof RichTextRunStyle)[] = [
@@ -49,24 +57,24 @@ const DELTA_KEYS: readonly (keyof RichTextRunStyle)[] = [
 ];
 
 function sameDecoration(
-  a: readonly string[] | undefined,
-  b: readonly string[] | undefined,
+  left: readonly string[] | undefined,
+  right: readonly string[] | undefined,
 ): boolean {
-  if (a === b) return true;
-  if (!a || !b || a.length !== b.length) return false;
-  const sorted = (x: readonly string[]) => [...x].sort();
-  const sa = sorted(a);
-  const sb = sorted(b);
-  return sa.every((v, i) => v === sb[i]);
+  if (left === right) return true;
+  if (!left || !right || left.length !== right.length) return false;
+  const sorted = (values: readonly string[]) => [...values].sort();
+  const sa = sorted(left);
+  const sb = sorted(right);
+  return sa.every((value, i) => value === sb[i]);
 }
 
 /** Two deltas override the same properties with the same values. */
 export function sameStyleDelta(
-  a: RichTextStyleDelta | undefined,
-  b: RichTextStyleDelta | undefined,
+  left: RichTextStyleDelta | undefined,
+  right: RichTextStyleDelta | undefined,
 ): boolean {
-  const da = a ?? {};
-  const db = b ?? {};
+  const da = left ?? {};
+  const db = right ?? {};
   for (const key of DELTA_KEYS) {
     if (key === 'decoration') {
       if (!sameDecoration(da.decoration, db.decoration)) return false;
@@ -98,9 +106,9 @@ function cleanDelta(delta: RichTextStyleDelta | undefined): RichTextStyleDelta |
  * has somewhere to put the caret.
  */
 export function normalizeRuns<T extends { paragraphs: RichTextParagraph[] }>(doc: T): T {
-  const paragraphs = doc.paragraphs.map((p) => {
+  const paragraphs = doc.paragraphs.map((paragraph) => {
     const runs: RichTextRun[] = [];
-    for (const run of p.runs) {
+    for (const run of paragraph.runs) {
       if (run.text.length === 0) continue;
       const style = cleanDelta(run.style);
       const last = runs[runs.length - 1];
@@ -111,7 +119,7 @@ export function normalizeRuns<T extends { paragraphs: RichTextParagraph[] }>(doc
       }
     }
     if (runs.length === 0) runs.push({ text: '' });
-    return { ...p, runs };
+    return { ...paragraph, runs };
   });
   return { ...doc, paragraphs };
 }
@@ -124,7 +132,7 @@ export function locateOffset(
 ): { paragraph: number; offset: number } {
   let pos = 0;
   for (let i = 0; i < doc.paragraphs.length; i++) {
-    const length = doc.paragraphs[i]!.runs.reduce((n, r) => n + r.text.length, 0);
+    const length = doc.paragraphs[i]!.runs.reduce((sum, run) => sum + run.text.length, 0);
     if (offset <= pos + length || i === doc.paragraphs.length - 1) {
       return { paragraph: i, offset: Math.max(0, Math.min(length, offset - pos)) };
     }
@@ -173,7 +181,9 @@ export function applyStyleToRange<T extends { paragraphs: RichTextParagraph[] }>
     if (index < from.paragraph || index > to.paragraph) return paragraph;
     const localStart = index === from.paragraph ? from.offset : 0;
     const localEnd =
-      index === to.paragraph ? to.offset : paragraph.runs.reduce((n, r) => n + r.text.length, 0);
+      index === to.paragraph
+        ? to.offset
+        : paragraph.runs.reduce((sum, run) => sum + run.text.length, 0);
     if (localEnd <= localStart) return paragraph;
     const split = splitRunsAt(splitRunsAt(paragraph, localStart), localEnd);
     let pos = 0;
@@ -214,6 +224,80 @@ export function styleAt(
   return previous?.style ?? {};
 }
 
+/**
+ * The text an edit inserted at `at`, when inserting it there is all the edit
+ * did, as typing at a caret does; `null` for any other edit.
+ */
+function insertedAt(
+  before: { paragraphs: readonly RichTextParagraph[] },
+  after: { paragraphs: readonly RichTextParagraph[] },
+  at: number,
+): string | null {
+  const was = plainTextOf(before);
+  const is = plainTextOf(after);
+  const added = is.length - was.length;
+  if (added <= 0 || at > was.length) return null;
+  if (is.slice(0, at) !== was.slice(0, at) || is.slice(at + added) !== was.slice(at)) return null;
+  return is.slice(at, at + added);
+}
+
+/**
+ * Typing at a caret where the text typed next has a style of its own
+ * (`style`, chosen at the caret before anything was typed there): the text
+ * the edit inserted at `at` takes it, and `caret` is where the caret is after
+ * it. A line break carries the style on to that caret (`style` comes back);
+ * text takes it. `null` when the edit was no typing at `at` (a deletion, a
+ * replacement): the style is dropped.
+ */
+export function typeWithStyle<T extends { paragraphs: RichTextParagraph[] }>(
+  before: { paragraphs: readonly RichTextParagraph[] },
+  after: T,
+  at: number,
+  style: RichTextStyleDelta,
+): { doc: T; caret: number; style?: RichTextStyleDelta } | null {
+  const inserted = insertedAt(before, after, at);
+  if (inserted === null) return null;
+  const caret = at + inserted.length;
+  if (/^\n+$/.test(inserted)) return { doc: after, caret, style };
+  return { doc: applyStyleToRange(after, { start: at, end: caret }, style), caret };
+}
+
+const NO_STYLE: RichTextStyleDelta = Object.freeze({});
+
+/**
+ * The document with every run's own style passed through `change`,
+ * normalised; the same document when `change` gives back every style it was
+ * given.
+ */
+export function restyleRuns<T extends { paragraphs: RichTextParagraph[] }>(
+  doc: T,
+  change: (style: RichTextStyleDelta) => RichTextStyleDelta,
+): T {
+  let changed = false;
+  const paragraphs = doc.paragraphs.map((paragraph) => ({
+    ...paragraph,
+    runs: paragraph.runs.map((run) => {
+      const own = run.style ?? NO_STYLE;
+      const style = change(own);
+      if (style === own) return run;
+      changed = true;
+      return { ...run, style };
+    }),
+  }));
+  return changed ? normalizeRuns({ ...doc, paragraphs }) : doc;
+}
+
+/** `style` without `keys`, so a run follows the body for them; the same style when it has none of them. */
+export function withoutStyle(
+  style: RichTextStyleDelta,
+  keys: readonly (keyof RichTextRunStyle)[],
+): RichTextStyleDelta {
+  if (!keys.some((key) => style[key] !== undefined)) return style;
+  const out = { ...style };
+  for (const key of keys) delete out[key];
+  return out;
+}
+
 /** Every run overlapping the range satisfies `predicate` (an empty range
  *  tests the caret's style). */
 export function rangeHasStyle(
@@ -231,7 +315,9 @@ export function rangeHasStyle(
     const paragraph = doc.paragraphs[index]!;
     const localStart = index === from.paragraph ? from.offset : 0;
     const localEnd =
-      index === to.paragraph ? to.offset : paragraph.runs.reduce((n, r) => n + r.text.length, 0);
+      index === to.paragraph
+        ? to.offset
+        : paragraph.runs.reduce((sum, run) => sum + run.text.length, 0);
     let pos = 0;
     for (const run of paragraph.runs) {
       const runEnd = pos + run.text.length;
@@ -250,9 +336,11 @@ export function paragraphsFromPlainText(text: string): RichTextParagraph[] {
   return text.split(/\r\n|\r|\n/).map((line) => ({ runs: [{ text: line }] }));
 }
 
-/** The plain projection: paragraphs joined by `\r`, runs concatenated. */
+/** The plain projection: paragraphs joined by `\n`, runs concatenated. */
 export function plainTextOf(doc: { paragraphs: readonly RichTextParagraph[] }): string {
-  return doc.paragraphs.map((p) => p.runs.map((r) => r.text).join('')).join('\r');
+  return doc.paragraphs
+    .map((paragraph) => paragraph.runs.map((run) => run.text).join(''))
+    .join('\n');
 }
 
 /** True when nothing in the document overrides the body: no run delta, no
@@ -260,13 +348,69 @@ export function plainTextOf(doc: { paragraphs: readonly RichTextParagraph[] }): 
 export function isPlainRichText(doc: RichTextDocumentInput): boolean {
   if (doc.body && Object.keys(doc.body).length > 0) return false;
   return doc.paragraphs.every(
-    (p) =>
-      p.align === undefined &&
-      p.dir === undefined &&
-      p.lineHeight === undefined &&
-      p.margins === undefined &&
-      p.textIndent === undefined &&
-      p.unknown === undefined &&
-      p.runs.every((r) => cleanDelta(r.style) === undefined),
+    (paragraph) =>
+      paragraph.align === undefined &&
+      paragraph.dir === undefined &&
+      paragraph.lineHeight === undefined &&
+      paragraph.margins === undefined &&
+      paragraph.textIndent === undefined &&
+      paragraph.unknown === undefined &&
+      paragraph.runs.every((run) => cleanDelta(run.style) === undefined),
   );
+}
+
+/* ── a free text's document ──────────────────────────────────────────────── */
+
+/** A font a box can name other than a standard one: its name (`fontFamily`) and its face. */
+export interface NamedFont {
+  readonly key: string;
+  readonly familyName: string;
+  readonly weight: number;
+  readonly italic: boolean;
+}
+
+/** The fonts a box can name besides the standard ones: the document's
+ *  fonts list, or the local engine's registered fonts. */
+export type FontLookup = () => readonly NamedFont[];
+
+/** The face a DTO font names: a standard font's family, weight and italic, a
+ *  listed font's face, else the string itself as a family. */
+export const faceForFont = (font: string, fonts?: FontLookup): FaceRequest =>
+  faceForFontName(font, fonts && ((key) => fonts().find((handle) => handle.key === key)));
+
+const hex = (css: string): string => css.trim().toUpperCase();
+
+/** The rich body the `/DA` text style describes (a draft's body before its
+ *  DTO exists; also the fallback for a DTO without `richText`). */
+export function bodyFromTextStyle(style: TextStyle, fonts?: FontLookup): RichTextBody {
+  const face = faceForFont(style.fontFamily, fonts);
+  return {
+    family: face.family,
+    weight: style.bold ? 700 : (face.weight ?? 400),
+    italic: style.italic ?? face.italic ?? false,
+    size: style.fontSize,
+    color: hex(style.fontColor),
+    decoration: style.underline ? ['underline'] : [],
+    script: 'normal',
+    letterSpacing: 0,
+    horizontalScale: 1,
+    align: style.textAlign,
+    dir: 'ltr',
+  };
+}
+
+/** The annotation's rich document: a free text's own, else one made from
+ *  its plain text and how its text is set. */
+export function richDocOf(annotation: Annotation, fonts?: FontLookup): RichTextDocument {
+  if (annotation.subtype === 'free-text' && annotation.richText) return annotation.richText;
+  const style: TextStyle = textOf(annotation) ?? {
+    fontFamily: 'helvetica',
+    fontSize: 12,
+    fontColor: '#000000',
+    textAlign: 'left',
+  };
+  return {
+    body: bodyFromTextStyle(style, fonts),
+    paragraphs: paragraphsFromPlainText(annotation.contents ?? ''),
+  };
 }

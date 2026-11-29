@@ -1,0 +1,22 @@
+<script lang="ts">
+  import { DocumentGate, Viewer, type OpenInput } from '@embedpdf/svelte/runtime';
+  import { interactionPlugin } from '@embedpdf/svelte/interaction';
+  import { RenderLayer, renderPlugin } from '@embedpdf/svelte/render';
+  import { SelectionLayer, selectionPlugin } from '@embedpdf/svelte/selection';
+  import { Stage, stagePlugin } from '@embedpdf/svelte/stage';
+  import { cloudEngine } from '@cloudpdf/engine';
+
+  const engine = cloudEngine();
+  const plugins = [stagePlugin(), renderPlugin(), interactionPlugin(), selectionPlugin()];
+
+  const welcome: OpenInput = { kind: 'grant', grant: 'shr_gvpJcG1ULUMon19C0D1wODSY' };
+</script>
+
+<Viewer {engine} {plugins} initialDocuments={[{ source: welcome }]}>
+  <DocumentGate>
+    <Stage style="height: 500px">
+      <RenderLayer />
+      <SelectionLayer />
+    </Stage>
+  </DocumentGate>
+</Viewer>

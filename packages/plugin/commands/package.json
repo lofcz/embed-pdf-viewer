@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-plugin-commands",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "The command registry: the single vocabulary of verbs. Definitions are app content (mechanism/content split); state (label · icon · enabled · active · visible) derives purely from other capabilities, so every consumer is reactive through the kernel's one change stream — no events, no diffing.",
+  "description": "Commands for EmbedPDF: named actions with a label, an icon, a state and a shortcut, for toolbars, menus and the keyboard.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -10,6 +10,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./contract": "./src/contract.ts",
+    "./contract/host": "./src/host-contract.ts",
+    "./standard": "./src/standard.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -25,6 +27,14 @@
         "import": "./dist/contract.js",
         "require": "./dist/contract.cjs"
       },
+      "./contract/host": {
+        "import": "./dist/contract/host.js",
+        "require": "./dist/contract/host.cjs"
+      },
+      "./standard": {
+        "import": "./dist/standard.js",
+        "require": "./dist/standard.cjs"
+      },
       "./package.json": "./package.json"
     }
   },
@@ -39,9 +49,14 @@
   },
   "dependencies": {
     "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
+    "@embedpdf/core-ui": "workspace:@lofcz/embedpdf-core-ui@*",
+    "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
     "@embedpdf/plugin-i18n": "workspace:@lofcz/embedpdf-plugin-i18n@*",
+    "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
+    "@embedpdf/plugin-render": "workspace:@lofcz/embedpdf-plugin-render@*",
+    "@embedpdf/plugin-selection": "workspace:@lofcz/embedpdf-plugin-selection@*",
     "@embedpdf/plugin-shell": "workspace:@lofcz/embedpdf-plugin-shell@*",
-    "@embedpdf/core-ui": "workspace:@lofcz/embedpdf-core-ui@*"
+    "@embedpdf/plugin-stage": "workspace:@lofcz/embedpdf-plugin-stage@*"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

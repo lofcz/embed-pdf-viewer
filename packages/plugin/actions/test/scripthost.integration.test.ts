@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest';
 import { createKernel } from '@embedpdf/core';
 import { createQuickJsSandbox } from '@embedpdf/core-js-sandbox';
 import { createLocalEngine } from '@embedpdf/engine';
-import type { PdfActionNode, PdfActionTree } from '@embedpdf/engine-core/runtime';
+import { toPageRef, type PdfActionNode, type PdfActionTree } from '@embedpdf/engine-core/runtime';
 
 import { actionsPlugin } from '../src/actions.plugin';
-import { ActionsToken } from '../src/internal';
-import type { ActionsHostCapability, AnnotCommitEntry } from '../src/types';
+import { ActionsToken } from '../src/host-contract';
+import type { ActionsHostCapability, AnnotationCommitEntry } from '../src/host-contract';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturePath = resolve(
@@ -28,17 +28,16 @@ const fixturePath = resolve(
 const tree = (root: PdfActionNode): PdfActionTree => ({
   root,
   incomplete: false,
-  warningFlags: 0,
   warnings: [],
 });
-const js = (script: string, next: PdfActionNode[] = []): PdfActionNode => ({
+const script = (source: string, next: PdfActionNode[] = []): PdfActionNode => ({
   type: 'javascript',
   subtype: 'JavaScript',
-  script,
+  script: source,
   next,
 });
 
-async function boot() {
+async function boot(identity?: { name: string; corporation?: string }) {
   const engine = await createLocalEngine({ runtime: { prefer: 'wasm' } });
   const kernel = createKernel({
     engine,
@@ -47,6 +46,7 @@ async function boot() {
         openSequence: 'off',
         javascript: {
           enabled: true,
+          ...(identity ? { identity } : {}),
           sandboxFactory: createQuickJsSandbox,
           now: () => Date.UTC(2026, 6, 15),
           utcOffsetMinutes: () => 0,
@@ -59,7 +59,7 @@ async function boot() {
   const bytes = new Uint8Array(await readFile(fixturePath));
   await kernel.documents.open({ kind: 'bytes', id: 'scripthost', bytes });
   const actions = kernel.capability(ActionsToken) as ActionsHostCapability;
-  const committed: AnnotCommitEntry[] = [];
+  const committed: AnnotationCommitEntry[] = [];
   actions.registerAnnotCommitSink(async (entries) => {
     committed.push(...entries);
     return {
@@ -79,33 +79,33 @@ async function boot() {
   };
 }
 
-const hoverCtx = {
+const hoverContext = {
   origin: 'hover' as const,
   source: {
     kind: 'annotation' as const,
-    annotation: { kind: 'objectNumber' as const, pageObjectNumber: 3, annotObjectNumber: 5 },
-    pon: 3,
+    annotation: { kind: 'objectNumber' as const, page: toPageRef(3), objectNumber: 5 },
+    page: toPageRef(3),
   },
-  event: { scope: 'annotation' as const, name: 'cursorEnter' as const },
+  event: { type: 'annotation' as const, event: 'cursorEnter' as const },
 };
 
 describe('the ScriptHost executor (real VM, real engine world)', () => {
   it("runs 02's shape end-to-end: getAnnot → recolor → the annotation commit sink", async () => {
-    await using t = await boot();
-    const result = await t.actions.execute(
+    await using booted = await boot();
+    const result = await booted.actions.execute(
       tree(
-        js(
+        script(
           `var a = this.getAnnot(0, 'tip');
            if (a) { a.strokeColor = ['RGB', 0.14, 0.43, 0.89]; a.contents = event.type + ':' + event.name; }`,
         ),
       ),
-      hoverCtx,
+      hoverContext,
     );
     expect(result.nodes[0]?.status).toBe('executed');
-    expect(t.committed).toHaveLength(1);
-    expect(t.committed[0]).toMatchObject({
+    expect(booted.committed).toHaveLength(1);
+    expect(booted.committed[0]).toMatchObject({
       annotObjectNumber: 6, // the `tip` square
-      pageObjectNumber: 3,
+      page: toPageRef(3),
       patch: {
         strokeColor: ['RGB', 0.14, 0.43, 0.89],
         // Trigger provenance reached the VM: an Annot-plane hover event.
@@ -114,34 +114,68 @@ describe('the ScriptHost executor (real VM, real engine world)', () => {
     });
   });
 
-  it('reports refused commits as failed nodes (authority-shaped honesty)', async () => {
-    await using t = await boot();
-    t.actions.registerAnnotCommitSink(async (entries) => ({
+  it('reports refused commits as failed nodes', async () => {
+    await using booted = await boot();
+    booted.actions.registerAnnotCommitSink(async (entries) => ({
       results: entries.map((entry) => ({
         annotObjectNumber: entry.annotObjectNumber,
         status: 'failed' as const,
         error: 'PermissionDenied: doc.annotate.modify',
       })),
     }));
-    const result = await t.actions.execute(
-      tree(js(`var a = this.getAnnot(0, 'tip'); if (a) a.opacity = 0.5;`)),
-      hoverCtx,
+    const result = await booted.actions.execute(
+      tree(script(`var a = this.getAnnot(0, 'tip'); if (a) a.opacity = 0.5;`)),
+      hoverContext,
     );
     expect(result.nodes[0]?.status).toBe('failed');
-    expect(result.diagnostics.some((d) => d.message.includes('PermissionDenied'))).toBe(true);
+    expect(
+      result.diagnostics.some((diagnostic) => diagnostic.message.includes('PermissionDenied')),
+    ).toBe(true);
   });
 
-  it('caps JS nodes per dispatch deterministically (D11)', async () => {
-    await using t = await boot();
+  it('caps JS nodes per dispatch deterministically', async () => {
+    await using booted = await boot();
     const chain = tree(
-      js('void 0;', [js('void 0;', [js('void 0;', [js('void 0;', [js('void 0;')])])])]),
+      script('void 0;', [
+        script('void 0;', [script('void 0;', [script('void 0;', [script('void 0;')])])]),
+      ]),
     );
-    const result = await t.actions.execute(chain, hoverCtx);
-    const statuses = result.nodes.map((n) => n.status);
+    const result = await booted.actions.execute(chain, hoverContext);
+    const statuses = result.nodes.map((node) => node.status);
     expect(statuses.slice(0, 3)).toEqual(['executed', 'executed', 'executed']);
     expect(statuses.slice(3)).toEqual(['inert', 'inert']); // budget exhausted
     expect(
-      result.diagnostics.some((d) => d.message.includes('dispatch script budget exhausted')),
+      result.diagnostics.some((diagnostic) =>
+        diagnostic.message.includes('dispatch script budget exhausted'),
+      ),
     ).toBe(true);
+  });
+
+  it('scripts see the identity setting, live, and alert through the UI adapter', async () => {
+    await using booted = await boot({ name: 'Dana Smith', corporation: 'Acme' });
+    const alerts: string[] = [];
+    booted.actions.setUiAdapter({
+      openUri: () => {},
+      print: () => {},
+      alert: (message) => alerts.push(message),
+    });
+    const greet = tree(script(`app.alert(identity.name + ' / ' + identity.corporation);`));
+    await booted.actions.execute(greet, hoverContext);
+    // A change applies to the next script; the fields left out stay.
+    booted.actions.updateSettings({ javascript: { identity: { name: 'Lee' } } });
+    await booted.actions.execute(greet, hoverContext);
+    expect(alerts).toEqual(['Dana Smith / Acme', 'Lee / Acme']);
+  });
+
+  it('a script that throws fires onScriptFailed with what started it', async () => {
+    await using booted = await boot();
+    const failures: Array<{ message: string; source: unknown }> = [];
+    booted.actions.onScriptFailed(({ error, source }) =>
+      failures.push({ message: error.message, source }),
+    );
+    const result = await booted.actions.execute(tree(script('app.alrt("typo");')), hoverContext);
+    expect(result.nodes[0]?.status).toBe('failed');
+    expect(failures).toHaveLength(1);
+    expect(failures[0]?.source).toEqual(hoverContext.source);
   });
 });

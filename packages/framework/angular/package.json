@@ -1,8 +1,8 @@
 {
   "name": "@lofcz/embedpdf-angular",
-  "version": "3.0.0-next.13",
+  "version": "3.4.0",
   "private": false,
-  "description": "Angular adapter for EmbedPDF v3: one generic signal binding + structural components (EpdfViewer, EpdfStage) + headless layers & inject functions. The whole framework surface, one secondary entry point per feature.",
+  "description": "Angular services and components for building your own PDF viewer with EmbedPDF.",
   "sideEffects": false,
   "module": "./dist/fesm2022/embedpdf-angular.mjs",
   "types": "./dist/index.d.ts",
@@ -26,15 +26,112 @@
     "./actions": {
       "types": "./dist/actions/index.d.ts",
       "default": "./dist/fesm2022/embedpdf-angular-actions.mjs"
+    },
+    "./anchored": {
+      "types": "./dist/anchored/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-anchored.mjs"
+    },
+    "./annotation": {
+      "types": "./dist/annotation/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-annotation.mjs"
+    },
+    "./attachment": {
+      "types": "./dist/attachment/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-attachment.mjs"
+    },
+    "./interaction": {
+      "types": "./dist/interaction/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-interaction.mjs"
+    },
+    "./testing": {
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-testing.mjs"
+    },
+    "./link": {
+      "types": "./dist/link/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-link.mjs"
+    },
+    "./search": {
+      "types": "./dist/search/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-search.mjs"
+    },
+    "./selection": {
+      "types": "./dist/selection/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-selection.mjs"
+    },
+    "./page-view": {
+      "types": "./dist/page-view/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-page-view.mjs"
+    },
+    "./view-manager": {
+      "types": "./dist/view-manager/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-view-manager.mjs"
+    },
+    "./page-edit": {
+      "types": "./dist/page-edit/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-page-edit.mjs"
+    },
+    "./fonts": {
+      "types": "./dist/fonts/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-fonts.mjs"
+    },
+    "./metadata": {
+      "types": "./dist/metadata/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-metadata.mjs"
+    },
+    "./outline": {
+      "types": "./dist/outline/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-outline.mjs"
+    },
+    "./history": {
+      "types": "./dist/history/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-history.mjs"
+    },
+    "./commands": {
+      "types": "./dist/commands/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-commands.mjs"
+    },
+    "./toolbar": {
+      "types": "./dist/toolbar/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-toolbar.mjs"
+    },
+    "./shell": {
+      "types": "./dist/shell/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-shell.mjs"
+    },
+    "./i18n": {
+      "types": "./dist/i18n/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-i18n.mjs"
+    },
+    "./stamp": {
+      "types": "./dist/stamp/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-stamp.mjs"
+    },
+    "./measurement": {
+      "types": "./dist/measurement/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-measurement.mjs"
+    },
+    "./redaction": {
+      "types": "./dist/redaction/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-redaction.mjs"
+    },
+    "./form": {
+      "types": "./dist/form/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-form.mjs"
+    },
+    "./signature": {
+      "types": "./dist/signature/index.d.ts",
+      "default": "./dist/fesm2022/embedpdf-angular-signature.mjs"
     }
   },
   "files": [
     "dist"
   ],
   "scripts": {
-    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json",
+    "build": "ng-packagr -p ng-package.json -c tsconfig.lib.json && node ../../../tooling/build/src/drop-entry-manifests.mjs && node scripts/check-declarations.mjs",
     "clean": "rimraf dist",
-    "test": "node scripts/check-parity.mjs"
+    "typecheck": "ngc -p tsconfig.json && tsc -p tsconfig.spec.json",
+    "test": "node scripts/check-parity.mjs && node scripts/check-methods.mjs && vitest run"
   },
   "dependencies": {
     "tslib": "^2.6.0",
@@ -45,11 +142,44 @@
     "@embedpdf/plugin-render": "workspace:@lofcz/embedpdf-plugin-render@*",
     "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
     "@embedpdf/plugin-actions": "workspace:@lofcz/embedpdf-plugin-actions@*",
-    "@embedpdf/web": "workspace:@lofcz/embedpdf-web@*"
+    "@embedpdf/web": "workspace:@lofcz/embedpdf-web@*",
+    "@embedpdf/core-annotation": "workspace:@lofcz/embedpdf-core-annotation@*",
+    "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
+    "@embedpdf/plugin-attachment": "workspace:@lofcz/embedpdf-plugin-attachment@*",
+    "@embedpdf/plugin-commands": "workspace:@lofcz/embedpdf-plugin-commands@*",
+    "@embedpdf/plugin-form": "workspace:@lofcz/embedpdf-plugin-form@*",
+    "@embedpdf/plugin-i18n": "workspace:@lofcz/embedpdf-plugin-i18n@*",
+    "@embedpdf/plugin-link": "workspace:@lofcz/embedpdf-plugin-link@*",
+    "@embedpdf/plugin-fonts": "workspace:@lofcz/embedpdf-plugin-fonts@*",
+    "@embedpdf/plugin-metadata": "workspace:@lofcz/embedpdf-plugin-metadata@*",
+    "@embedpdf/plugin-outline": "workspace:@lofcz/embedpdf-plugin-outline@*",
+    "@embedpdf/plugin-history": "workspace:@lofcz/embedpdf-plugin-history@*",
+    "@embedpdf/plugin-page-edit": "workspace:@lofcz/embedpdf-plugin-page-edit@*",
+    "@embedpdf/plugin-redaction": "workspace:@lofcz/embedpdf-plugin-redaction@*",
+    "@embedpdf/plugin-search": "workspace:@lofcz/embedpdf-plugin-search@*",
+    "@embedpdf/plugin-selection": "workspace:@lofcz/embedpdf-plugin-selection@*",
+    "@embedpdf/plugin-shell": "workspace:@lofcz/embedpdf-plugin-shell@*",
+    "@embedpdf/plugin-signature": "workspace:@lofcz/embedpdf-plugin-signature@*",
+    "@embedpdf/plugin-stamp": "workspace:@lofcz/embedpdf-plugin-stamp@*",
+    "@embedpdf/core-signature": "workspace:@lofcz/embedpdf-core-signature@*",
+    "@embedpdf/plugin-view-manager": "workspace:@lofcz/embedpdf-plugin-view-manager@*",
+    "@embedpdf/core-ui": "workspace:@lofcz/embedpdf-core-ui@*",
+    "@embedpdf/plugin-measurement": "workspace:@lofcz/embedpdf-plugin-measurement@*"
   },
   "peerDependencies": {
+    "@angular/cdk": ">=20.2.0 <23.0.0",
     "@angular/common": ">=20.2.0 <23.0.0",
-    "@angular/core": ">=20.2.0 <23.0.0"
+    "@angular/core": ">=20.2.0 <23.0.0",
+    "@angular/forms": ">=20.2.0 <23.0.0",
+    "rxjs": "^7.4.0"
+  },
+  "peerDependenciesMeta": {
+    "@angular/cdk": {
+      "optional": true
+    },
+    "@angular/forms": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@angular/common": "~20.2.0",
@@ -59,7 +189,13 @@
     "ng-packagr": "~20.2.0",
     "rimraf": "^5.0.0",
     "rxjs": "^7.8.0",
-    "typescript": "~5.8.3"
+    "typescript": "~5.8.3",
+    "@angular/platform-browser": "~20.2.0",
+    "@angular/forms": "~20.2.0",
+    "@angular/cdk": "~20.2.0",
+    "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*",
+    "happy-dom": "^20.11.0",
+    "vitest": "^2.1.9"
   },
   "license": "Apache-2.0",
   "repository": {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createScope, isCancelled, CancelledError } from '../src/scope';
 
-const tick = () => new Promise((r) => setTimeout(r, 0));
+const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('scope', () => {
   it('disposes LIFO and awaits async teardowns in order', async () => {
@@ -18,7 +18,7 @@ describe('scope', () => {
       order.push('third-registered');
     });
 
-    await scope.dispose();
+    await scope.destroy();
     expect(order).toEqual(['third-registered', 'second-registered', 'first-registered']);
   });
 
@@ -26,14 +26,18 @@ describe('scope', () => {
     const report = vi.fn();
     const ran: string[] = [];
     const scope = createScope(report);
-    scope.defer(() => ran.push('a'));
+    scope.defer(() => {
+      ran.push('a');
+    });
     scope.defer(() => {
       throw new Error('sync boom');
     });
     scope.defer(() => Promise.reject(new Error('async boom')));
-    scope.defer(() => ran.push('b'));
+    scope.defer(() => {
+      ran.push('b');
+    });
 
-    await scope.dispose();
+    await scope.destroy();
     expect(ran).toEqual(['b', 'a']);
     expect(report).toHaveBeenCalledTimes(2);
   });
@@ -43,20 +47,20 @@ describe('scope', () => {
     const scope = createScope(() => {});
     scope.defer(teardown);
 
-    const first = scope.dispose();
-    const second = scope.dispose();
+    const first = scope.destroy();
+    const second = scope.destroy();
     expect(first).toBe(second);
     await first;
     expect(teardown).toHaveBeenCalledTimes(1);
-    await scope.dispose(); // post-completion call: still the same settled promise
+    await scope.destroy(); // post-completion call: still the same settled promise
     expect(teardown).toHaveBeenCalledTimes(1);
   });
 
   it('a disposed scope never swallows a teardown — late defer runs immediately', async () => {
     const late = vi.fn();
     const scope = createScope(() => {});
-    await scope.dispose();
-    expect(scope.disposed).toBe(true);
+    await scope.destroy();
+    expect(scope.destroyed).toBe(true);
 
     scope.defer(late); // e.g. an in-flight init registering cleanup after close
     expect(late).not.toHaveBeenCalled(); // async, but...
@@ -70,13 +74,15 @@ describe('scope', () => {
     const scope = createScope(() => {});
     scope.defer(
       () =>
-        new Promise<void>((r) => {
-          releaseSlow = r;
+        new Promise<void>((resolve) => {
+          releaseSlow = resolve;
         }),
     );
 
-    const disposal = scope.dispose();
-    scope.defer(() => order.push('late'));
+    const disposal = scope.destroy();
+    scope.defer(() => {
+      order.push('late');
+    });
     order.push('registered-late');
     releaseSlow();
     await disposal;
@@ -87,7 +93,7 @@ describe('scope', () => {
   it('a throwing late defer is reported, not unhandled', async () => {
     const report = vi.fn();
     const scope = createScope(report);
-    await scope.dispose();
+    await scope.destroy();
     scope.defer(() => {
       throw new Error('late boom');
     });

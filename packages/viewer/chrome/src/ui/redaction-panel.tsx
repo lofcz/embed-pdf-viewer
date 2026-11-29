@@ -1,29 +1,24 @@
-import { useEffect } from 'react';
 import { useCapability } from '@embedpdf/react/runtime';
 import { AnnotationToken } from '@embedpdf/react/annotation';
-import { usePendingRedactions, useRedaction } from '@embedpdf/react/redaction';
+import { annotationKey } from '@embedpdf/react/annotation';
+import { usePendingRedactions, useRedaction, useRedactionState } from '@embedpdf/react/redaction';
 import { useSurface } from '@embedpdf/react/shell';
 import { useT } from '@embedpdf/react/i18n';
 import { Icon } from './icons';
+import { TooltipButton } from './tooltip';
 
 /**
- * The pending-redactions review panel (right sidebar). The list is a LIVE view
+ * The pending-redactions review panel (right sidebar). The list is a live view
  * over the annotation plane — deleting a mark here is deleting the annotation.
  * "Apply all" routes through the confirm modal: the apply is irreversible.
  */
 export function RedactionPanel() {
   const t = useT();
   const redaction = useRedaction();
+  const applying = useRedactionState((state) => state.applying);
   const pending = usePendingRedactions();
   const anno = useCapability(AnnotationToken);
   const confirm = useSurface('redact-confirm');
-
-  // The annotation plane loads lazily per page; pull every page in so the
-  // panel shows marks on pages never scrolled to.
-  useEffect(() => {
-    void redaction.preparePending();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -36,13 +31,13 @@ export function RedactionPanel() {
         ) : (
           <ul className="flex flex-col gap-1">
             {pending.map((item) => (
-              <li key={item.id}>
+              <li key={annotationKey(item.ref)}>
                 <div
                   role="button"
                   tabIndex={0}
-                  onClick={() => anno.select(item.ref)}
-                  onKeyDown={(e) => e.key === 'Enter' && anno.select(item.ref)}
-                  className="hover:bg-hover group flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-left"
+                  onClick={() => anno.selection.select([item.ref])}
+                  onKeyDown={(event) => event.key === 'Enter' && anno.selection.select([item.ref])}
+                  className="hover:bg-hover group flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start"
                 >
                   <Icon
                     name={item.kind === 'area' ? 'redactArea' : 'redact'}
@@ -58,17 +53,16 @@ export function RedactionPanel() {
                       params: { page: item.pageIndex >= 0 ? String(item.pageIndex + 1) : '?' },
                     })}
                   </span>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
+                  <TooltipButton
+                    label={t('demo.redactionRemove')}
+                    onClick={(event) => {
+                      event.stopPropagation();
                       void anno.delete(item.ref);
                     }}
                     className="text-fg-muted hover:text-fg grid h-6 w-6 shrink-0 place-items-center rounded opacity-0 group-hover:opacity-100"
-                    title={t('demo.redactionRemove')}
                   >
                     <Icon name="trash" size={14} />
-                  </button>
+                  </TooltipButton>
                 </div>
               </li>
             ))}
@@ -88,7 +82,7 @@ export function RedactionPanel() {
         </button>
         <button
           type="button"
-          disabled={pending.length === 0 || !redaction.canApply() || redaction.applying}
+          disabled={pending.length === 0 || !redaction.canApply() || applying}
           onClick={() => confirm.open()}
           className="flex-1 rounded-md bg-red-600 px-3 py-1.5 text-sm text-white hover:bg-red-700 disabled:opacity-40"
         >

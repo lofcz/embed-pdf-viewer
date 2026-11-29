@@ -7,7 +7,7 @@
  *     stage plugin's job)
  *   • device-pixel-ratio observation → `setDevicePixelRatio` (dppx changes
  *     re-subscribe, since the media query's value itself moves)
- *   • pointer-sample normalization — the ONE place a PointerEvent becomes a
+ *   • pointer-sample normalization — the one place a PointerEvent becomes a
  *     page-resolved, source-stamped sample for the interaction hub
  *   • the gesture controller (wheel, Safari trackpad gestures, synthesized
  *     touch physics) from `./stage-gestures`
@@ -16,9 +16,9 @@
  * surfaces, cursor-style subscription, overlay slots.
  *
  * Dependency note: like the gesture controller, this module speaks to the
- * stage and the hub through STRUCTURAL interfaces ({@link StageSurfaceHost},
+ * stage and the hub through structural interfaces ({@link StageSurfaceHost},
  * {@link StageSurfaceHub}) — satisfied by `StageCapability` and
- * `InteractionCapability`, imported by neither. @embedpdf/web stays free of
+ * `InteractionHostCapability`, imported by neither. @embedpdf/web stays free of
  * plugin imports, per the layering law.
  *
  * Browser-only by nature (ResizeObserver, matchMedia): call from a mounted
@@ -26,26 +26,27 @@
  */
 import { createStageGestureController } from './stage-gestures';
 import type { StageGestureHost, StageGestureSink, StageWheelSample } from './stage-gestures';
+import type { PageRef } from './page-ref';
 
 interface SurfacePoint {
   x: number;
   y: number;
 }
 
-/** What the binding needs from the stage — `StageCapability` satisfies it. */
+/** What the binding needs from the stage — `StageHostCapability` satisfies it. */
 export interface StageSurfaceHost extends StageGestureHost {
-  setViewport(size: { width: number; height: number }): void;
+  setViewportSize(size: { width: number; height: number }): void;
   setDevicePixelRatio(ratio: number): void;
   /** Viewport point → the page under it (with per-page display context), or null over a gap. */
-  pageAt(screen: SurfacePoint): {
-    pon: number;
+  getPageAt(screen: SurfacePoint): {
+    ref: PageRef;
     point: SurfacePoint;
     scale?: number;
     rotation?: 0 | 90 | 180 | 270;
     zoom?: number;
   } | null;
-  /** Viewport point → a SPECIFIC page's content space, unclamped (frame-stable projection). */
-  pointOnPage(pon: number, screen: SurfacePoint): SurfacePoint | null;
+  /** Viewport point → a specific page's page space, unclamped (frame-stable projection). */
+  viewportToPage(page: PageRef, screen: SurfacePoint): SurfacePoint | null;
 }
 
 /**
@@ -58,13 +59,13 @@ export interface StageSurfaceSample {
   phase: 'down' | 'move' | 'up' | 'cancel';
   viewport: SurfacePoint;
   page?: {
-    pon: number;
+    ref: PageRef;
     point: SurfacePoint;
     scale?: number;
     rotation?: 0 | 90 | 180 | 270;
     zoom?: number;
   };
-  project: (pon: number) => SurfacePoint | null;
+  project: (page: PageRef) => SurfacePoint | null;
   modifiers: { shift: boolean; alt: boolean; ctrl: boolean; meta: boolean };
   clickCount: number;
   pointerType: 'mouse' | 'pen' | 'touch';
@@ -72,10 +73,10 @@ export interface StageSurfaceSample {
   source?: string;
 }
 
-/** What the binding needs from the interaction hub — `InteractionCapability` satisfies it. */
+/** What the binding needs from the interaction hub — `InteractionHostCapability` satisfies it. */
 export interface StageSurfaceHub {
-  dispatch(sample: StageSurfaceSample): void;
-  activeTool(): { touchDirect?: boolean };
+  dispatchPointer(sample: StageSurfaceSample): void;
+  getActiveTool(): { touch?: 'draw' | 'tap' };
   wouldClaimTouch(sample: StageSurfaceSample): boolean;
 }
 
@@ -83,7 +84,7 @@ export interface StageSurfaceOptions {
   /** Route pointer input to the interaction hub (page-resolved samples) instead
    *  of built-in drag-to-pan. Omit/null for a hub-less stage. */
   hub?: StageSurfaceHub | null;
-  /** The lens identity stamped on every sample (`StageCapability.lensId()`),
+  /** The lens identity stamped on every sample (`StageHostCapability.getLensId()`),
    *  so lens-scoped handlers only see their own stage's input. */
   source?: string;
   /** Ambient zoom gestures (see {@link StageGestureOptions}). Default true. */
@@ -94,7 +95,7 @@ export interface StageSurfaceOptions {
 
 /** Attach the full surface binding. Returns the detach fn. */
 export function createStageSurface(
-  el: HTMLElement,
+  element: HTMLElement,
   stage: StageSurfaceHost,
   options: StageSurfaceOptions = {},
 ): () => void {
@@ -104,9 +105,10 @@ export function createStageSurface(
   // Only report the viewport size. Initial placement (home) is the stage
   // plugin's job — it places when it first learns a real size (and a
   // higher-priority initial-view provider can override). The shell stays dumb.
-  const setViewport = () => stage.setViewport({ width: el.clientWidth, height: el.clientHeight });
+  const setViewport = () =>
+    stage.setViewportSize({ width: element.clientWidth, height: element.clientHeight });
   const ro = new ResizeObserver(setViewport);
-  ro.observe(el);
+  ro.observe(element);
   setViewport();
   cleanups.push(() => ro.disconnect());
 
@@ -123,58 +125,80 @@ export function createStageSurface(
   reportDpr();
   cleanups.push(() => mq?.removeEventListener('change', reportDpr));
 
+  // The camera is the only scroll. The viewport clips (`overflow: hidden`), yet the browser
+  // still scrolls it to show something inside: a field reached with Tab, an element code calls
+  // `focus()` or `scrollIntoView()` on, the caret at a text box's edge. The camera never hears of
+  // that offset, so the pages would stay shifted under it, out of reach of every scroll after.
+  // Take what the browser scrolled, put the viewport back and pan the camera as far: the scroll
+  // event comes before the frame is painted, so the target shows where the browser meant it to.
+  const takeNativeScroll = () => {
+    const dx = element.scrollLeft;
+    const dy = element.scrollTop;
+    if (dx === 0 && dy === 0) return;
+    element.scrollLeft = 0;
+    element.scrollTop = 0;
+    stage.panBy(-dx, -dy);
+  };
+  element.addEventListener('scroll', takeNativeScroll);
+  cleanups.push(() => element.removeEventListener('scroll', takeNativeScroll));
+
   // The sink is the hub bridge: it converts events to page-resolved samples
   // (`pageAt` per event, so a drag can cross pages) and stamps the lens source.
   const sampleOf = (
     phase: StageSurfaceSample['phase'],
-    e: PointerEvent,
+    event: PointerEvent,
     clickCount = 1,
     gesture?: StageSurfaceSample['gesture'],
   ): StageSurfaceSample => {
-    const r = el.getBoundingClientRect();
-    const viewport = { x: e.clientX - r.left, y: e.clientY - r.top };
+    const rect = element.getBoundingClientRect();
+    const viewport = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     return {
       phase,
       viewport,
-      page: stage.pageAt(viewport) ?? undefined,
+      page: stage.getPageAt(viewport) ?? undefined,
       // Page-anchored gestures (annotation move/resize) track the origin
       // page's frame through this even when the cursor is off that page.
-      project: (pon) => stage.pointOnPage(pon, viewport),
-      modifiers: { shift: e.shiftKey, alt: e.altKey, ctrl: e.ctrlKey, meta: e.metaKey },
+      project: (page) => stage.viewportToPage(page, viewport),
+      modifiers: {
+        shift: event.shiftKey,
+        alt: event.altKey,
+        ctrl: event.ctrlKey,
+        meta: event.metaKey,
+      },
       clickCount,
-      pointerType: (e.pointerType || 'mouse') as StageSurfaceSample['pointerType'],
+      pointerType: (event.pointerType || 'mouse') as StageSurfaceSample['pointerType'],
       ...(gesture ? { gesture } : {}),
       ...(options.source ? { source: options.source } : {}),
     };
   };
   const forward = (
     phase: StageSurfaceSample['phase'],
-    e: PointerEvent,
+    event: PointerEvent,
     clickCount = 1,
     gesture?: StageSurfaceSample['gesture'],
   ) => {
-    hub?.dispatch(sampleOf(phase, e, clickCount, gesture));
+    hub?.dispatchPointer(sampleOf(phase, event, clickCount, gesture));
   };
   const sink: StageGestureSink | null = hub
     ? {
-        down: (e, clickCount) => forward('down', e, clickCount),
-        move: (e) => forward('move', e),
-        up: (e) => forward('up', e),
-        cancel: (e) => forward('cancel', e),
-        hover: (e) => forward('move', e), // no owner → the hub routes to onHover
+        down: (event, clickCount) => forward('down', event, clickCount),
+        move: (event) => forward('move', event),
+        up: (event) => forward('up', event),
+        cancel: (event) => forward('cancel', event),
+        hover: (event) => forward('move', event), // no owner → the hub routes to onHover
         // Touch long-press = a word-select down (clickCount 2 keeps the
         // word-selection contract; the `gesture` marker is the honest
         // long-press signal for haptics/pickup handlers).
-        longPress: (e) => forward('down', e, 2, 'long-press'),
+        longPress: (event) => forward('down', event, 2, 'long-press'),
         // Touch consent: an armed drawing/markup tool takes fingers wholesale;
         // otherwise per-point claims (a selected annotation's body or handles)
         // decide. A pure pre-flight — nothing captures.
-        claimsPoint: (e) =>
-          !!hub.activeTool().touchDirect || hub.wouldClaimTouch(sampleOf('down', e)),
+        claimsPoint: (event) =>
+          hub.getActiveTool().touch === 'draw' || hub.wouldClaimTouch(sampleOf('down', event)),
       }
     : null;
   cleanups.push(
-    createStageGestureController(el, stage, {
+    createStageGestureController(element, stage, {
       zoomGestures: options.zoomGestures,
       wheelZoomFactor: options.wheelZoomFactor,
       sink,

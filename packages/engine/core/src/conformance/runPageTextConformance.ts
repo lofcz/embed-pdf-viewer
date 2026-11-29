@@ -7,8 +7,10 @@ import type { PageTextSnapshot } from '../dto/PageTextSnapshot';
 import type { Engine } from '../engine/Engine';
 import { EngineError } from '../errors/EngineError';
 import { EngineErrorCode } from '../errors/EngineErrorCode';
+import { toPageRef } from '../identity/PageRef';
 import { AbortError } from '../promise/AbortError';
 import { PageTextSnapshotSchema } from '../wire/schemas';
+import { EVERY_PERMISSION } from './fixtureScope';
 
 /**
  * Per-fixture expectations for the text-extraction harness. Concrete
@@ -36,15 +38,15 @@ export interface PageTextConformanceOptions extends Omit<ConformanceOptions, 'fi
 
 export function runPageTextConformance(
   runner: ConformanceTestRunner,
-  opts: PageTextConformanceOptions,
+  options: PageTextConformanceOptions,
 ): void {
   const { describe, test, beforeAll, afterAll, expect } = runner;
 
-  describe(`page text conformance: ${opts.label}`, () => {
+  describe(`page text conformance: ${options.label}`, () => {
     let engine: Engine;
 
     beforeAll(async () => {
-      engine = await opts.makeEngine();
+      engine = await options.makeEngine();
     });
 
     afterAll(async () => {
@@ -52,12 +54,12 @@ export function runPageTextConformance(
     });
 
     test('read() returns a PageTextSnapshot with non-empty text', async () => {
-      const doc = await openFixture(engine, opts);
+      const doc = await openFixture(engine, options);
       try {
-        const page = doc.page(opts.fixture.pageObjectNumber);
-        const snap = await page.text.read();
+        const page = doc.page(toPageRef(options.fixture.pageObjectNumber));
+        const snap = await page.text.get();
         expect(PageTextSnapshotSchema.safeParse(snap).success).toBe(true);
-        expect(snap.charCount >= opts.fixture.minCharCount).toBe(true);
+        expect(snap.charCount >= options.fixture.minCharCount).toBe(true);
         expect(snap.text.length > 0).toBe(true);
       } finally {
         await doc.close();
@@ -65,23 +67,23 @@ export function runPageTextConformance(
     });
 
     test('extracted text contains the expected substring', async () => {
-      const doc = await openFixture(engine, opts);
+      const doc = await openFixture(engine, options);
       try {
-        const page = doc.page(opts.fixture.pageObjectNumber);
-        const snap = await page.text.read();
-        expect(snap.text.includes(opts.fixture.expectedSubstring)).toBe(true);
+        const page = doc.page(toPageRef(options.fixture.pageObjectNumber));
+        const snap = await page.text.get();
+        expect(snap.text.includes(options.fixture.expectedSubstring)).toBe(true);
       } finally {
         await doc.close();
       }
     });
 
     test('read() on an unknown pageObjectNumber throws NotFound', async () => {
-      const doc = await openFixture(engine, opts);
+      const doc = await openFixture(engine, options);
       try {
         let caught: unknown;
         try {
-          const ghost = doc.page(999_999_999);
-          await ghost.text.read();
+          const ghost = doc.page(toPageRef(999_999_999));
+          await ghost.text.get();
         } catch (err) {
           caught = err;
         }
@@ -93,10 +95,10 @@ export function runPageTextConformance(
     });
 
     test('abort() on read rejects with AbortError', async () => {
-      const doc = await openFixture(engine, opts);
+      const doc = await openFixture(engine, options);
       try {
-        const page = doc.page(opts.fixture.pageObjectNumber);
-        const p = page.text.read();
+        const page = doc.page(toPageRef(options.fixture.pageObjectNumber));
+        const p = page.text.get();
         p.abort('test');
         await expect(p).rejects.toBeInstanceOf(AbortError);
       } finally {
@@ -105,12 +107,12 @@ export function runPageTextConformance(
     });
 
     test('read after close throws DocNotOpen', async () => {
-      const doc = await openFixture(engine, opts);
-      const page = doc.page(opts.fixture.pageObjectNumber);
+      const doc = await openFixture(engine, options);
+      const page = doc.page(toPageRef(options.fixture.pageObjectNumber));
       await doc.close();
       let caught: unknown;
       try {
-        await page.text.read();
+        await page.text.get();
       } catch (err) {
         caught = err;
       }
@@ -123,7 +125,7 @@ export function runPageTextConformance(
 async function openFixture(engine: Engine, opts: PageTextConformanceOptions) {
   if (opts.openKind === 'bytes') {
     const bytes = await opts.fixture.bytes();
-    return engine.open({ kind: 'bytes', id: opts.fixture.id, bytes });
+    return engine.open({ kind: 'bytes', id: opts.fixture.id, bytes }, EVERY_PERMISSION);
   }
   return engine.open({ kind: 'id', id: opts.fixture.cloudId ?? opts.fixture.id });
 }

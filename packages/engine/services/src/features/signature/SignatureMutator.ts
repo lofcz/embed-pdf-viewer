@@ -1,13 +1,23 @@
 import type {
+  PdfCoordinates,
   DigestAlgorithm,
   DocumentVersionRef,
-  SignatureAbortResult,
+  SignatureCancelResult,
   SignatureCompleteInput,
   SignatureCompleteResult,
   SignaturePrepareInput,
   SignaturePrepared,
 } from '@embedpdf/engine-core/runtime';
-import { EngineError, EngineErrorCode } from '@embedpdf/engine-core/runtime';
+import {
+  authorizeCapability,
+  authorizeFieldWrite,
+  EngineError,
+  EngineErrorCode,
+  signatureAppearanceBytes,
+  toPageRef,
+  type ChangeAuthority,
+  type FieldLockSpec,
+} from '@embedpdf/engine-core/runtime';
 import { NULL_PTR, type PdfRuntimeModule, type Ptr } from '@embedpdf/engine-runtime';
 
 import {
@@ -16,8 +26,10 @@ import {
   type CandidateStore,
   scratchPath,
 } from './internal/candidateStore';
+import { DrawingIndex } from '../../document-session/DrawingIndex';
 import { bakeWidgetAppearance } from './internal/appearance';
-import { assertSealedSignature, bytesEqual, type SealExpectation } from './internal/sealCheck';
+import { assertSealedSignature, type SealExpectation } from './internal/sealCheck';
+import { createTimestampField } from './internal/timestampField';
 import { disposeSignatureModel } from './internal/signatureModelCache';
 import { DIGEST_CODE, SignatureReader } from './SignatureReader';
 import type { DocumentSession } from '../../document-session/DocumentSession';
@@ -29,9 +41,12 @@ import {
   type OpenedPdfDocument,
 } from '../../document-session/lifecycle/PdfDocumentOpener';
 import { withScratch } from '../../runtime/memory/scratch';
+import { bytesEqual } from '../../shared/bytesEqual';
+import { formatPdfDate } from '../../shared/pdf-date';
 import { generateUuid } from '../../shared/uuid';
+import { filledAnyoneFields, groupLockFields, groupOfField } from '../forms/internal/fieldGroups';
 import { disposeFormModel } from '../forms/internal/formModelCache';
-import { withWideStringArray } from '../forms/internal/wideStringArray';
+import { withWideStringArray } from '../../runtime/memory/wideStringArray';
 import { DocumentSaver } from '../save/DocumentSaver';
 
 // Mirrors public/epdf_signature.h.
@@ -106,14 +121,14 @@ const PREPARE_LP64: PrepareLayout = {
 /**
  * The two-phase signing protocol on a session, local and native alike.
  *
- * `prepare` never touches the live document: it builds a CANDIDATE — a
+ * `prepare` never touches the live document: it builds a candidate — a
  * fresh layer over the session's own immutable base (see `openCandidate`)
  * — writes the signature there, saves it through a `CandidateStore`
  * (memory locally, a file beside the base on file-backed sessions), seals
  * it, and parks the saved candidate on the session. `complete` writes the
  * CMS into it, opens it as a new base with a fresh layer, proves the new
  * signature seals a whole revision, and installs it as the session's
- * document. `abort` discards the candidate.
+ * document. `cancel` discards the candidate.
  */
 export class SignatureMutator {
   constructor(
@@ -124,25 +139,56 @@ export class SignatureMutator {
     private readonly candidatePath?: (basePath: string, signingId: string) => string,
   ) {}
 
-  prepare(input: SignaturePrepareInput): SignaturePrepared {
+  /**
+   * Prepare a signing of `input.field`, which `authority` must be allowed to
+   * sign (its group, `fields:sign`). A signature without a `lock` of its own
+   * locks what its signer has seen ({@link defaultLock}): the rest of its
+   * group, and the fields anyone fills in that hold a value; a field that
+   * carries its own `/Lock` signs with that lock alone.
+   *
+   * A document timestamp may name no field: one is made for it on the
+   * candidate, so it joins the document with the timestamp, in one revision.
+   * That takes `doc.sign` itself, not the right to sign a group's fields.
+   */
+  prepare(input: SignaturePrepareInput, authority: ChangeAuthority): SignaturePrepared {
     if (this.session.pendingSigning) {
       throw new EngineError(
         EngineErrorCode.SigningPending,
-        `a signing is pending (${this.session.pendingSigning.prepared.signingId}); complete or abort it first`,
+        `a signing is pending (${this.session.pendingSigning.prepared.signingId}); complete or cancel it first`,
+      );
+    }
+    if (!input.field && (input.kind ?? 'signature') !== 'timestamp') {
+      throw new EngineError(
+        EngineErrorCode.InvalidArg,
+        "a signature needs a `field`: only a document timestamp (`kind: 'timestamp'`) can be given one by the engine",
+        { details: { field: 'field' } },
       );
     }
     const reader = new SignatureReader(this.runtime, this.session);
-    const field = reader.resolveField(input.field);
-    if (field.signed) {
+    // Null: the field is made on the candidate, below.
+    const field = input.field ? reader.resolveField(input.field) : null;
+    const groupId = field
+      ? groupOfField(this.runtime, this.session, field.fieldObjectNumber)
+      : null;
+    // A timestamp with no field is the document's to sign, not a group's: a caller whose
+    // signing is narrowed to a group's fields still adds it, when they hold `doc.sign`.
+    if (field) authorizeFieldWrite(authority, groupId, 'sign');
+    else authorizeCapability(authority, 'doc.sign');
+    const lock: FieldLockSpec | undefined =
+      input.lock ??
+      this.defaultLock(groupId, (input.kind ?? 'signature') === 'signature', field?.lock ?? null);
+    if (field?.signed) {
       throw new EngineError(
         EngineErrorCode.SignatureRefused,
         'the signature field is already signed',
       );
     }
-    if (input.appearance && !field.widget) {
+    if (input.appearance && !field?.widget) {
       throw new EngineError(
         EngineErrorCode.SignatureRefused,
-        'the signature field has no widget to carry an appearance',
+        field
+          ? 'the signature field has no widget to carry an appearance'
+          : 'a timestamp with a field of its own shows nowhere, so it carries no appearance',
       );
     }
     const algorithm: Exclude<DigestAlgorithm, 'sha1'> = input.digest ?? 'sha256';
@@ -158,7 +204,7 @@ export class SignatureMutator {
         `unsupported subFilter '${subFilter}'`,
       );
     }
-    const contentsSize = input.contentsSize ?? DEFAULT_CONTENTS_SIZE;
+    const contentsSize = input.contentsSizeBytes ?? DEFAULT_CONTENTS_SIZE;
     if (
       !Number.isInteger(contentsSize) ||
       contentsSize < MIN_CONTENTS_SIZE ||
@@ -180,23 +226,22 @@ export class SignatureMutator {
       const candidate = this.openCandidate(signingId, stack);
       stack.push(() => candidate.close());
 
-      // `signer` is the pre-rename wire spelling: older clients still send it.
-      const attribution =
-        input.attribution ??
-        (input as { signer?: SignaturePrepareInput['attribution'] }).signer;
-      const valueObjNum = this.callPrepare(candidate.docPtr, field.fieldObjectNumber, {
+      const made = field ? null : createTimestampField(this.runtime, candidate.docPtr);
+      const fieldObjectNumber = field ? field.fieldObjectNumber : made!.fieldObjectNumber;
+      const signer = input.signer;
+      const valueObjNum = this.callPrepare(candidate.docPtr, fieldObjectNumber, {
         subfilter: SUBFILTER_CODE[subFilter],
         digest: DIGEST_CODE[algorithm],
         contentsSize,
-        name: attribution?.name ?? null,
-        reason: attribution?.reason ?? null,
-        location: attribution?.location ?? null,
-        contactInfo: attribution?.contactInfo ?? null,
-        signingTime: input.signingTime ?? null,
+        name: signer?.name ?? null,
+        reason: signer?.reason ?? null,
+        location: signer?.location ?? null,
+        contactInfo: signer?.contactInfo ?? null,
+        signingTime: signer?.signedAt !== undefined ? formatPdfDate(signer.signedAt) : null,
         docmdpPermission: input.certify?.permission ?? 0,
-        fieldmdpAction: input.lock ? FIELD_ACTION_CODE[input.lock.action] : 0,
-        fieldmdpFields: input.lock?.action === 'all' ? [] : (input.lock?.fields ?? []),
-        lockPermission: input.lock?.permission ?? 0,
+        fieldmdpAction: lock ? FIELD_ACTION_CODE[lock.action] : 0,
+        fieldmdpFields: lock?.action === 'all' ? [] : (lock?.fields ?? []),
+        lockPermission: lock?.permission ?? 0,
       });
       if (valueObjNum === 0) {
         throw new EngineError(
@@ -204,12 +249,16 @@ export class SignatureMutator {
           'the engine refused to author the signature (the field is signed, read-only or locked, a certification is not allowed here, the seed value requires what is not implemented, or the request is inconsistent)',
         );
       }
-      if (input.appearance && field.widget) {
-        bakeWidgetAppearance(this.runtime, 
+      const mark = signatureAppearanceBytes(input.appearance ?? null);
+      if (mark && field?.widget) {
+        // The candidate is a document of its own, so its drawings are found
+        // in it: a mark the document already shows is placed again.
+        bakeWidgetAppearance(
+          this.runtime,
           candidate.docPtr,
+          new DrawingIndex(),
           field.widget,
-          input.appearance.pdf,
-          input.appearance.pageIndex ?? 0,
+          mark,
         );
       }
 
@@ -227,14 +276,16 @@ export class SignatureMutator {
         digest: sealed.digest,
         algorithm,
         byteRange: sealed.byteRange,
-        contentsSize,
+        contentsSizeBytes: contentsSize,
         subFilter,
         expectedVersion,
         expiresAt: null,
+        ...(made ? { field: { kind: 'fqn', name: made.name } } : {}),
       };
       this.session.pendingSigning = {
         prepared,
-        fieldObjectNumber: field.fieldObjectNumber,
+        fieldObjectNumber,
+        madeField: made !== null,
         saved,
         contentsOffset: sealed.contentsOffset,
         contentsHexLength: sealed.contentsHexLength,
@@ -245,7 +296,17 @@ export class SignatureMutator {
     }
   }
 
-  complete(input: SignatureCompleteInput): SignatureCompleteResult {
+  /**
+   * `opId` names the write. A signing runs outside a layer transaction (it
+   * replaces the document's bytes), so it takes its id here, and it is final:
+   * never undoable.
+   */
+  /** Complete the pending signing; `authority` must still be allowed to sign its field. */
+  complete(
+    input: SignatureCompleteInput,
+    opId: string,
+    authority: ChangeAuthority,
+  ): SignatureCompleteResult {
     const pending = this.session.pendingSigning;
     if (!pending || pending.prepared.signingId !== input.signingId) {
       const last = this.session.lastCompletion;
@@ -260,6 +321,16 @@ export class SignatureMutator {
       }
       throw new EngineError(EngineErrorCode.NotFound, `no pending signing '${input.signingId}'`);
     }
+    // The right `prepare` took: the document's for a field made for a timestamp, else the field's.
+    if (pending.madeField) {
+      authorizeCapability(authority, 'doc.sign');
+    } else {
+      authorizeFieldWrite(
+        authority,
+        groupOfField(this.runtime, this.session, pending.fieldObjectNumber),
+        'sign',
+      );
+    }
     if (!sameVersion(pending.prepared.expectedVersion, input.expectedVersion)) {
       throw new EngineError(
         EngineErrorCode.SigningVersionMismatch,
@@ -269,10 +340,10 @@ export class SignatureMutator {
     if (input.cms.byteLength === 0 || input.cms[0] !== 0x30) {
       throw new EngineError(EngineErrorCode.SignatureRefused, 'the CMS is not a DER SEQUENCE');
     }
-    if (input.cms.byteLength > pending.prepared.contentsSize) {
+    if (input.cms.byteLength > pending.prepared.contentsSizeBytes) {
       throw new EngineError(
         EngineErrorCode.SignatureRefused,
-        `the CMS (${input.cms.byteLength} bytes) does not fit the reserved ${pending.prepared.contentsSize} bytes`,
+        `the CMS (${input.cms.byteLength} bytes) does not fit the reserved ${pending.prepared.contentsSizeBytes} bytes`,
       );
     }
 
@@ -299,8 +370,7 @@ export class SignatureMutator {
     const reader = new SignatureReader(this.runtime, this.session);
     const snapshot = reader.readSnapshot();
     const signature = snapshot.signatures.find(
-      (s) =>
-        s.field.kind === 'objectNumber' && s.field.fieldObjectNumber === pending.fieldObjectNumber,
+      (s) => s.field.kind === 'objectNumber' && s.field.objectNumber === pending.fieldObjectNumber,
     );
     if (!signature) {
       throw new EngineError(
@@ -315,22 +385,22 @@ export class SignatureMutator {
       previous: pending.prepared.expectedVersion,
       protection: snapshot.protection,
       meta: {
-        affectedPages: this.session
-          .allRecords()
-          .map((r) => this.session.pageState(r.pageObjectNumber)),
+        affectedPages: this.session.allRecords().map((r) => toPageRef(r.pageObjectNumber)),
         cacheDelta: null,
+        opId,
+        undoable: false,
       },
     };
     this.session.lastCompletion = { signingId: input.signingId, cms: input.cms.slice(), result };
     return result;
   }
 
-  abort(signingId: string): SignatureAbortResult {
+  cancel(signingId: string): SignatureCancelResult {
     const pending = this.session.pendingSigning;
     if (pending && pending.prepared.signingId === signingId) {
       this.session.pendingSigning = null;
       this.storeFor().discard(pending.saved);
-      return { status: 'aborted' };
+      return { status: 'cancelled' };
     }
     if (this.session.lastCompletion?.signingId === signingId) {
       return { status: 'already-completed' };
@@ -339,6 +409,31 @@ export class SignatureMutator {
   }
 
   // -------------------------------------------------------------------------
+
+  /**
+   * What a signing that names no lock locks: nobody changes what its signer
+   * has seen. A field in a group locks the rest of its group (the buyer's
+   * fields once the buyer signed), and a signature locks every field anyone
+   * fills in that holds a value now, whoever filled it in; one still empty
+   * stays open for the next signer. A document timestamp is no signer's, so
+   * it adds none of those. `undefined` when there is nothing to lock.
+   *
+   * A signature field that carries a lock of its own (`ownLock`, its `/Lock`)
+   * adds nothing: the PDF's author decided what its signature locks, the
+   * signature's lock is derived from it (ISO 32000-2, 12.7.5.5), and the
+   * runtime refuses a signing that asks for another.
+   */
+  private defaultLock(
+    groupId: string | null,
+    signature: boolean,
+    ownLock: FieldLockSpec | null,
+  ): FieldLockSpec | undefined {
+    if (ownLock) return undefined;
+    const anyone = signature ? filledAnyoneFields(this.runtime, this.session) : [];
+    if (groupId === null && anyone.length === 0) return undefined;
+    const group = groupId === null ? [] : groupLockFields(this.runtime, this.session, groupId);
+    return { action: 'include', fields: [...group, ...anyone] };
+  }
 
   private callPrepare(
     docPtr: Ptr,
@@ -408,7 +503,7 @@ export class SignatureMutator {
   /**
    * File-backed sessions (a file base in the registry: the server) persist
    * the candidate as a file beside the base; everything else keeps it in
-   * memory. The choice follows the SESSION's base, not the candidate's.
+   * memory. The choice follows the session's base, not the candidate's.
    */
   private storeFor(): CandidateStore {
     const base = this.session.source.base;
@@ -456,7 +551,7 @@ export class SignatureMutator {
 
   /**
    * The candidate the signature is authored on. A layer session reopens a
-   * fresh layer over ITS OWN immutable base (a registry retain, no copy of
+   * fresh layer over its own immutable base (a registry retain, no copy of
    * the file), fed the layer it was opened with — or, with unsaved edits,
    * the artifact a save would write, which is cumulative: the edits and
    * the signature then share one revision, as Acrobat saves a
@@ -473,14 +568,15 @@ export class SignatureMutator {
     // layer-sized goes through scratch files beside the base (the signing
     // root the file candidate store owns); the wasm client keeps buffers —
     // its bytes are in memory anyway.
-    const scratch = saver.canWriteScratchFiles() && source.base?.kind === 'file' ? source.base.path : null;
+    const scratch =
+      saver.canWriteScratchFiles() && source.base?.kind === 'file' ? source.base.path : null;
     if (this.session.kind === 'layer' && source.base && !this.loadedDeltaHoldsSignedBytes()) {
       const base = this.baseDocuments.retainByKey(source.base.key);
       if (base) {
         // With unsaved edits, the artifact a save would write — unless the
         // save pass finds nothing reachable changed since load (an
         // annotation added and removed again): then the layer the session
-        // was opened with IS the document, and the candidate seals it.
+        // was opened with is the document, and the candidate seals it.
         let layer: LayerSource = source.layer ?? { kind: 'fresh' };
         if (this.session.hasUnsavedEdits()) {
           if (scratch) {

@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@embedpdf/core-geometry": "workspace:@lofcz/embedpdf-core-geometry@*",
+    "@embedpdf/core-text": "workspace:@lofcz/embedpdf-core-text@*",
     "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
     "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*"
   },

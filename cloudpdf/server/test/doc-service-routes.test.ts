@@ -18,6 +18,7 @@ import {
 } from '../src/index';
 import { buildAppForTesting } from '../src/app/buildApp';
 import { createValidTestLicenseGate } from '../src/licensing/testing';
+import { ENGINE } from './_helpers/pins';
 
 const TEST_K = Number(process.env['CLOUDPDF_TEST_SHARDS'] ?? '1');
 
@@ -116,9 +117,8 @@ function tenantOnlyToken(tenantId: string): string {
 
 /**
  * Seed a `ready` document by inserting a tenant row + documents row
- * directly + uploading the bytes. Phase 5's lifecycle service will
- * do this for us; for Phase 3 we sidestep it because the upload
- * pipeline isn't the unit under test.
+ * directly + uploading the bytes, bypassing the lifecycle service
+ * because the upload pipeline isn't the unit under test.
  *
  * The stub worker interprets the first byte of the payload as the
  * page count, so callers can vary `pageCount` via the bytes pattern.
@@ -245,13 +245,13 @@ describe('Phase 3 doc routes — GET /v1/docs/:docId/head', () => {
     const body = (await res.json()) as Record<string, unknown>;
     expect(body).toMatchObject({
       id: docId,
-      baseSha: seed.sha,
+      baseSha256: seed.sha,
       docVersion: 1,
       state: 'ready',
       encryption: { state: 'unknown', requiresPassword: null },
       permissions: {
         known: false,
-        bits: null,
+        flags: null,
         allAllowed: null,
         openedAs: null,
         securityHandlerRevision: null,
@@ -393,14 +393,17 @@ describe('Phase 3 doc routes — GET /v1/docs/:docId/manifest@dN', () => {
     const docId = 'docmmm111';
     await seedDocument(fx, tenantId, docId, { pageCount: 4 });
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(200);
     const body = (await res.json()) as {
       docVersion: number;
       pages: Array<{
-        state: { weakAnnotationState: { kind: string; hasAnyWeakAnnotations: boolean } };
+        page: { kind: string; objectNumber: number };
         cache: { contentVersion: number; annotationVersion: number };
       }>;
     };
@@ -409,10 +412,7 @@ describe('Phase 3 doc routes — GET /v1/docs/:docId/manifest@dN', () => {
     for (const page of body.pages) {
       expect(page.cache.contentVersion).toBe(1);
       expect(page.cache.annotationVersion).toBe(1);
-      expect(page.state.weakAnnotationState).toEqual({
-        kind: 'known',
-        hasAnyWeakAnnotations: false,
-      });
+      expect(page.page.kind).toBe('objectNumber');
     }
   });
 
@@ -421,9 +421,12 @@ describe('Phase 3 doc routes — GET /v1/docs/:docId/manifest@dN', () => {
     const docId = 'docstal111';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=2`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=2,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(404);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
   });
@@ -433,9 +436,12 @@ describe('Phase 3 doc routes — GET /v1/docs/:docId/manifest@dN', () => {
     const docId = 'docbad1111';
     await seedDocument(fx, tenantId, docId);
 
-    const res = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=XX`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
-    });
+    const res = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=XX,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docId)}` },
+      },
+    );
     expect(res.status).toBe(400);
   });
 });
@@ -621,10 +627,12 @@ describe('Phase 6 access route — POST /v1/access', () => {
           layer: 'default',
           scope: ['doc.open', 'doc.render', 'doc.download'],
           extras: {
-            user_id: '44',
-            group_id: '4',
-            groups: ['4', 'engineering'],
-            display_name: 'Alice Example',
+            identity: {
+              userId: '44',
+              groupId: '4',
+              displayName: 'Alice Example',
+              email: 'alice@example.com',
+            },
           },
         })}`,
         'Content-Type': 'application/json',
@@ -636,7 +644,7 @@ describe('Phase 6 access route — POST /v1/access', () => {
       security: { encryption: { state: string }; permissions: { known: boolean } };
       cdn: { adapter: string; cache: { immutableVersionedReads: boolean } };
       scope: string[];
-      identity: { user_id?: string; group_id?: string; groups?: string[]; display_name?: string };
+      identity: Record<string, unknown>;
     };
     expect(body.security.encryption.state).toBe('none');
     expect(body.security.permissions.known).toBe(true);
@@ -646,10 +654,10 @@ describe('Phase 6 access route — POST /v1/access', () => {
     });
     expect(body.scope).toEqual(['doc.open', 'doc.render', 'doc.download']);
     expect(body.identity).toEqual({
-      user_id: '44',
-      group_id: '4',
-      groups: ['4', 'engineering'],
-      display_name: 'Alice Example',
+      userId: '44',
+      groupId: '4',
+      displayName: 'Alice Example',
+      email: 'alice@example.com',
     });
   });
 
@@ -713,9 +721,12 @@ describe('Phase 6 access route — POST /v1/access', () => {
     });
     const token = docToken(tenantId, docId, { layer: 'default' });
 
-    const blocked = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const blocked = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(blocked.status).toBe(422);
     const blockedBody = (await blocked.json()) as { error?: { code?: string } };
     expect(blockedBody.error?.code).toBe('DocPasswordRequired');
@@ -730,9 +741,12 @@ describe('Phase 6 access route — POST /v1/access', () => {
     });
     expect(access.status, await access.clone().text()).toBe(200);
 
-    const allowed = await fetch(`${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+    const allowed = await fetch(
+      `${fx.baseUrl}/v1/docs/${docId}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
     expect(allowed.status).toBe(200);
   });
 
@@ -750,7 +764,7 @@ describe('Phase 6 access route — POST /v1/access', () => {
       },
     });
     const token = docToken(tenantId, docId, { layer: 'default' });
-    const annotationsUrl = `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/1/items`;
+    const annotationsUrl = `${fx.baseUrl}/v1/docs/${docId}/layers/default/annotations/pages/obj:1/items`;
 
     const blocked = await fetch(annotationsUrl, {
       headers: { Authorization: `Bearer ${token}` },
@@ -818,7 +832,7 @@ describe('Phase 6 access route — owner-password upgrade (permission-only encry
     // pdf.permissions against the document's bits — so page-text access
     // tracks the effective (post-unlock) bits exactly.
     const token = docToken(tenantId, docId, { layer: 'default', scope: ['pdf.permissions'] });
-    const textUrl = `${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data`;
+    const textUrl = `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data`;
 
     // Before unlock: user bits lack copy (bit 5) -> page-text denied.
     const before = await fetch(textUrl, { headers: { Authorization: `Bearer ${token}` } });
@@ -874,7 +888,7 @@ describe('Phase 6 access route — owner-password upgrade (permission-only encry
     expect(afterOwner).toHaveLength(1);
 
     // user password is empty (requiresPassword=false) and owner is cached,
-    // so a non-matching password is provably wrong: rejected WITHOUT the
+    // so a non-matching password is provably wrong: rejected without the
     // worker. The stub would otherwise return 'user' facts and write a new
     // verification row + downgrade the session, so we assert neither happens.
     const wrong = await postAccess(docId, token, { password: 'definitely-wrong', mode: 'any' });
@@ -929,7 +943,7 @@ describe('Phase 6 access route — owner-password upgrade (permission-only encry
     const docId = 'docperm005';
     await seedDocument(fx, tenantId, docId, { security: PERMISSION_ONLY });
     const token = docToken(tenantId, docId, { layer: 'default', scope: ['pdf.permissions'] });
-    const textUrl = `${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data`;
+    const textUrl = `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data`;
 
     // Elevate to owner; page-text becomes readable.
     const elevate = await postAccess(docId, token, { password: 'owner', mode: 'any' });
@@ -960,14 +974,14 @@ describe('Phase 6 access route — owner-password upgrade (permission-only encry
     const docId = 'docperm006';
     await seedDocument(fx, tenantId, docId, { security: PERMISSION_ONLY });
     const token = docToken(tenantId, docId, { layer: 'default', scope: ['pdf.permissions'] });
-    const textUrl = `${fx.baseUrl}/v1/docs/${docId}/text/pages/1/data`;
+    const textUrl = `${fx.baseUrl}/v1/docs/${docId}/text/pages/obj:1/data`;
 
     const elevate = await postAccess(docId, token, { password: 'owner', mode: 'any' });
     expect(elevate.status, await elevate.clone().text()).toBe(200);
     const { passwordGrant } = (await elevate.json()) as { passwordGrant: string | null };
     expect(passwordGrant).toBeTruthy();
 
-    // No password but a valid grant -> renew (NOT downgrade). Session
+    // No password but a valid grant -> renew (not downgrade). Session
     // persists and page-text stays readable.
     const renew = await postAccess(docId, token, { passwordGrant });
     expect(renew.status, await renew.clone().text()).toBe(200);
@@ -1026,15 +1040,21 @@ describe('Phase 3 doc routes — concurrency', () => {
     await seedDocument(fx, tenantId, docA, { pageCount: 1 });
     await seedDocument(fx, tenantId, docB, { pageCount: 2 });
 
-    const resA = await fetch(`${fx.baseUrl}/v1/docs/${docA}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docA)}` },
-    });
+    const resA = await fetch(
+      `${fx.baseUrl}/v1/docs/${docA}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docA)}` },
+      },
+    );
     expect(resA.status).toBe(200);
     expect(fx.bundle.baseFileCache!.stats().refcounted).toBe(1);
 
-    const resB = await fetch(`${fx.baseUrl}/v1/docs/${docB}/manifest@docVersion=1`, {
-      headers: { Authorization: `Bearer ${docToken(tenantId, docB)}` },
-    });
+    const resB = await fetch(
+      `${fx.baseUrl}/v1/docs/${docB}/manifest@docVersion=1,engine=${ENGINE.manifest},shape=1`,
+      {
+        headers: { Authorization: `Bearer ${docToken(tenantId, docB)}` },
+      },
+    );
     expect(resB.status).toBe(200);
 
     expect(fx.bundle.baseFileCache!.stats().refcounted).toBe(1);

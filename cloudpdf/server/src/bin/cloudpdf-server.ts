@@ -24,11 +24,13 @@ import { loadImportConnectionsFromEnv } from '../import/config/loadImportConnect
 import { loadImportPolicyFromEnv } from '../import/config/loadImportPolicyFromEnv';
 import { ConnectedUsageReporter } from '../licensing/ConnectedUsageReporter';
 import { LicenseRuntime } from '../licensing/LicenseRuntime';
+import { createLicenseRuntime, licenseRuntimeOf } from '../licensing/public';
 import { UsageMeters } from '../licensing/UsageMeters';
+import { loadModules } from '../modules/load';
 import { PostgresRealtimeBus } from '../realtime/PostgresRealtimeBus';
 import { readCgroupMemory } from '../runtime/cgroup-memory';
 import { resolveRecycleConfig } from '../runtime/EngineRecycler';
-import { loadFallbackFontsFromEnv } from '../runtime/loadFallbackFontsFromEnv';
+import { loadServerFontsFromEnv } from '../runtime/loadServerFontsFromEnv';
 import { loadKmsConfigFromEnv } from '../security/kms/config/loadKmsConfigFromEnv';
 import { createKmsKeyring } from '../security/kms/createKmsKeyring';
 import type { KmsKeyring } from '../security/kms/KmsKeyring';
@@ -44,7 +46,7 @@ import type { ObjectStore } from '../storage/ObjectStore';
 /**
  * @license FCL-1.0-ALv2
  *
- * WARNING: The license bootstrap imported below is part of CloudPDF's
+ * Warning: The license bootstrap imported below is part of CloudPDF's
  * license-key functionality. Removing or modifying it to disable or circumvent
  * license enforcement, enable protected functionality without a valid license
  * key, or remove protected functionality is a breach of FCL-1.0-ALv2 while
@@ -68,13 +70,14 @@ import type { ObjectStore } from '../storage/ObjectStore';
  *   cloudpdf-server --help
  *
  * Config is read from env (12-factor friendly). `serve` runs the full
- * adapter bootstrap (secrets -> storage -> CDN -> KMS, see ADAPTERS.md)
+ * adapter bootstrap (secrets -> storage -> CDN -> KMS, see
+ * `docs/conventions/server-adapters.md`)
  * so the same binary scales from zero-config SQLite + filesystem to
  * Postgres + S3/GCS/Azure purely by changing env:
  *   CLOUDPDF_DB_DRIVER     sqlite|postgres   (default: sqlite)
  *   CLOUDPDF_DB_SQLITE_PATH                  (default: ./data/cloudpdf.db)
  *   CLOUDPDF_DB_URL         postgres://...    (required for postgres)
- *   CLOUDPDF_REALTIME       in-process        (opt OUT of LISTEN/NOTIFY; postgres
+ *   CLOUDPDF_REALTIME       in-process        (opt out of LISTEN/NOTIFY; postgres
  *                                              defaults to cross-replica delivery)
  *   CLOUDPDF_JWT_SECRET    (default: dev secret — allowed only on development licenses)
  *   CLOUDPDF_API_AUTH_TOKENS  comma-separated static root credentials, valid on
@@ -100,7 +103,7 @@ import type { ObjectStore } from '../storage/ObjectStore';
  *   CLOUDPDF_IMPORT_MAX_BYTES / CLOUDPDF_IMPORT_TIMEOUT_MS / CLOUDPDF_IMPORT_MAX_CONCURRENT
  *   CLOUDPDF_IMPORT_ALLOW_HTTP=1 / CLOUDPDF_IMPORT_ALLOW_PRIVATE_NETWORKS=1   (dev / MinIO)
  *   CLOUDPDF_IMPORT_CONNECTIONS=name1,name2   operator-registered pull sources; per name:
- *     CLOUDPDF_IMPORT_CONNECTION_<NAME>_KIND=s3 + _S3_BUCKET/_S3_REGION[/_S3_ENDPOINT],
+ *     CLOUDPDF_IMPORT_CONNECTION_<name>_KIND=s3 + _S3_BUCKET/_S3_REGION[/_S3_ENDPOINT],
  *     _CREDENTIALS=api-token[,tenant-jwt] (default api-token)  _TENANTS=*|csv
  *     _SCOPE=whole-bucket|shared-prefixes|tenant-template (+_SCOPE_PREFIXES/_SCOPE_TEMPLATE)
  *   CLOUDPDF_CDN_KIND       none|bunny|...    (default: none)
@@ -109,10 +112,12 @@ import type { ObjectStore } from '../storage/ObjectStore';
  *   CLOUDPDF_AUTO_MIGRATE=0|1    apply migrations on boot (default: on for sqlite)
  *   CLOUDPDF_FAIL_ON_PENDING=1   refuse to start with pending migrations
  *   CLOUDPDF_AUTO_PROVISION_TENANT=1   lazily create tenant rows (dev)
- *   PORT                   (default: 3000)
- *   HOST                   (default: 0.0.0.0)
+ *   port                   (default: 3000)
+ *   host                   (default: 0.0.0.0)
  *   CLOUDPDF_WORKER_POOL_SIZE  int|max  (default: min(2, cpus))
- *   CLOUDPDF_FALLBACK_FONTS  JSON [{key,path,familyName?,...}]  (default: none)
+ *   CLOUDPDF_FONTS           JSON [{key,path,familyName?,...,serve?}]  (default: none)
+ *   CLOUDPDF_MODULES        comma-separated server modules (packages or paths);
+ *                           each reads its settings from CLOUDPDF_<ID>_*
  *   CLOUDPDF_LICENSE_MODE     connected|air-gapped
  *   CLOUDPDF_LICENSE_KEY      required for connected mode; usage reporting
  *                             derives its credential from this key
@@ -147,7 +152,13 @@ function readDbConfig(): {
     }
     return {
       dialect: 'postgres',
-      pgOpts: { connectionString: url! },
+      pgOpts: {
+        connectionString: url!,
+        // The message only: pg-pool hangs the client, with its
+        // connection parameters (password included), on the error.
+        onIdleConnectionError: (err) =>
+          console.warn(`[cloudpdf] idle database connection closed: ${err.message}`),
+      },
       describe: `postgres ${redact(url!)}`,
     };
   }
@@ -367,7 +378,9 @@ function printHelp(): void {
       '    CLOUDPDF_CACHE_MAX_BYTES                 (default: 4 GiB)',
       '    CLOUDPDF_SIGNING_TMP                     (default: <tmpdir>/cloudpdf-signing)',
       '  Fonts',
-      '    CLOUDPDF_FALLBACK_FONTS  JSON [{key,path,familyName?,...}]  (default: none)',
+      '    CLOUDPDF_FONTS           JSON [{key,path,familyName?,...,serve?}]  (default: none)',
+      '  Modules',
+      '    CLOUDPDF_MODULES       comma-separated packages or paths; each module reads CLOUDPDF_<ID>_*',
       '  Optional adapters (see ADAPTERS.md)',
       '    CLOUDPDF_CDN_KIND      none|bunny|cloud-cdn|cloudfront|azure-fd|custom-hmac (default: none)',
       '    CLOUDPDF_KMS_KIND      static|aws-kms|gcp-kms|azure-kv  (opt-in; needed for encrypted-PDF sessions)',
@@ -846,7 +859,7 @@ async function cmdServe(): Promise<void> {
   const CACHE_MAX_BYTES = process.env['CLOUDPDF_CACHE_MAX_BYTES']
     ? Number(process.env['CLOUDPDF_CACHE_MAX_BYTES'])
     : undefined;
-  // Shutdown posture: keep the app.close() budget BELOW the supervisor's
+  // Shutdown posture: keep the app.close() budget below the supervisor's
   // kill deadline (k8s terminationGracePeriodSeconds, docker stop -t).
   const SHUTDOWN_TIMEOUT_MS = process.env['CLOUDPDF_SHUTDOWN_TIMEOUT_MS']
     ? Number(process.env['CLOUDPDF_SHUTDOWN_TIMEOUT_MS'])
@@ -881,8 +894,8 @@ async function cmdServe(): Promise<void> {
   // boots the full admin + document pipeline with zero external infra.
   const dbCtx = openDb();
 
-  // Auto-migrate defaults ON for SQLite (frictionless local/try-it-out)
-  // and OFF for Postgres (production runs `migrate up` explicitly and
+  // Auto-migrate defaults on for SQLite (frictionless local/try-it-out)
+  // and off for Postgres (production runs `migrate up` explicitly and
   // sets CLOUDPDF_FAIL_ON_PENDING=1). Override with CLOUDPDF_AUTO_MIGRATE.
   const autoMigrateEnv = process.env['CLOUDPDF_AUTO_MIGRATE'];
   const autoMigrate =
@@ -901,10 +914,9 @@ async function cmdServe(): Promise<void> {
   // adapters. This keeps secret:// license keys out of environment values
   // while preserving the same provider/cache behavior as every other secret.
   const resolver = buildSecretResolver();
-  const licenseRuntime = await LicenseRuntime.create({
-    db: dbCtx.db,
-    secretResolver: resolver,
-  });
+  // The license as any embedder makes it; its runtime also feeds usage reporting.
+  const license = await createLicenseRuntime({ db: dbCtx.db, secretResolver: resolver });
+  const licenseRuntime = licenseRuntimeOf(license);
   const initialLicense = licenseRuntime.getStatus();
   if (initialLicense.access === 'none') {
     await licenseRuntime.close();
@@ -957,15 +969,16 @@ async function cmdServe(): Promise<void> {
     }
   }
 
-  // Adapter bootstrap (see ADAPTERS.md): secrets registry -> resolver,
-  // then storage / CDN / KMS. Storage defaults to filesystem and CDN to
-  // `none`, so this works with no extra env. KMS is opt-in.
+  // Adapter bootstrap (see `docs/conventions/server-adapters.md`):
+  // secrets registry -> resolver, then storage / CDN / KMS. Storage
+  // defaults to filesystem and CDN to `none`, so this works with no
+  // extra env. KMS is opt-in.
   const objectStore = await createObjectStoreOrExit(resolver);
   const cdnSigner = await createCdnSigner(loadCdnConfigFromEnv(process.env), { resolver });
   const kms = await buildKms(resolver);
 
   // Cross-replica realtime doorbell. With Postgres the default is
-  // LISTEN/NOTIFY — REQUIRED for multi-replica deployments (compose
+  // LISTEN/NOTIFY — required for multi-replica deployments (compose
   // --scale / Helm replicas), where in-process delivery would silently
   // hide other replicas' mutations from SSE subscribers. Opt out with
   // CLOUDPDF_REALTIME=in-process (single-replica Postgres only).
@@ -994,7 +1007,11 @@ async function cmdServe(): Promise<void> {
       fail(2, (err as Error).message);
     }
     for (const w of recycleConfig!.warnings) console.warn(`[cloudpdf] ${w}`);
+    // Server modules: each named package's default export, mounted after
+    // the core's routes. One that won't load or lacks config stops the boot.
+    const modules = await loadModules(process.env['CLOUDPDF_MODULES']);
     bundle = await buildApp({
+      ...(modules.length > 0 ? { modules } : {}),
       // Engine recycling (opt-in; fail-fast validated above).
       ...(recycleConfig.enabled ? { recycle: recycleConfig.policy } : {}),
       // Engine shard dial (buildApp validates divisibility against the
@@ -1008,14 +1025,14 @@ async function cmdServe(): Promise<void> {
       encodeInEngine:
         process.env.CLOUDPDF_ENCODE_IN_ENGINE !== '0' &&
         process.env.CLOUDPDF_ENCODE_IN_ENGINE !== 'false',
-      licenseGate: licenseRuntime,
+      license,
       ...(usageReporter ? { usageReporter } : {}),
       verifier: { mode: 'hs256', secret: JWT_SECRET },
       ...(API_AUTH_TOKENS.length > 0 ? { apiAuthTokens: API_AUTH_TOKENS } : {}),
       ...(corsOrigins !== undefined ? { corsOrigins } : {}),
       ...(enableRevocation ? { enableRevocation: true } : {}),
       workerEntry: WORKER_ENTRY_URL,
-      fallbackFonts: loadFallbackFontsFromEnv(),
+      fonts: loadServerFontsFromEnv(),
       db: dbCtx.db,
       objectStore,
       cdnSigner,

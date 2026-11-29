@@ -1,308 +1,278 @@
 /**
- * The static chrome around the toolbars: the left/right sidebars (shell
- * surfaces) and the bottom page-controls overlay. Deliberately minimal —
- * chrome-parity scope. Panels read their open state from plugin-shell; the
- * app owns their DOM.
+ * The layout's panels, drawn: on each side of the pages, the panel open on
+ * that side, in the frame that opens it (docked beside the pages, over them,
+ * or as a sheet: panel-frame.tsx). The panels on one side take turns: opening
+ * one closes the other, however it was opened. The header switches between
+ * the panels on the side; under it go the bars the layout puts in the panel
+ * (`place: { panel }`); the body is the slot `panel:<id>`, which holds the
+ * built-in content, so content of your own replaces it, and a panel of your
+ * own with nothing in its slot is empty.
  *
- * There is no built-in header: branding, a locale picker and a theme switch
- * are the EMBEDDER's chrome, not the viewer's. The frame keeps a `header`
- * socket for a slotted one (see Shell).
+ * A built-in panel with nothing to list opens as a bar instead (search whose
+ * hits come without their text: the find bar).
+ *
+ * Which panels are open is each document's own (the shell plugin keeps them
+ * per document), so switching documents brings back that document's panels.
+ * A panel whose button no longer shows (its feature turned off, or not
+ * allowed) closes. A side with nothing open opens what the layout says opens
+ * by itself where it docks (`panelOpeningOnSide`): a panel that can't close,
+ * and in a new document a panel that opens from the start.
+ *
+ * The title in a panel's header is its button's label, its `panel:<id>`
+ * command's, so one string or one `title` renames both.
  */
-import { useEffect, useRef, useState } from 'react';
-import { useDocumentId } from '@embedpdf/react/runtime';
-import { Stage, usePages } from '@embedpdf/react/stage';
-import { RenderLayer } from '@embedpdf/react/render';
-import { useSurface } from '@embedpdf/react/shell';
-import { useT } from '@embedpdf/react/i18n';
-import { useHighlightedPageRanges } from '../config-context';
-import { ThumbsStageToken } from '../config/stage';
-import { pageIndexIsHighlighted } from '../page-highlights';
+import { panelCommandOf } from '@embedpdf/core-ui';
+import { useCommands } from '@embedpdf/react/commands';
 import {
-  PAGE_CURRENT_MARKER,
-  acceptPageDraft,
-  commitPageDraft,
-  splitPageLabel,
-} from '../page-input';
-import { Icon } from './icons';
-import { AnnotationStylePanel } from './annotation-style';
-import { OutlineList } from './outline-list';
-import { CommentsPanel } from './comments-panel';
-import { RedactionPanel } from './redaction-panel';
-import { SearchPanel } from './search-panel';
-import { StampsPanel } from './stamps-panel';
-import { SignaturesPanel } from './signatures-panel';
+  useDocumentId,
+  useKernelValue,
+  useOptionalCapability,
+  type Kernel,
+} from '@embedpdf/react/runtime';
+import { SearchToken } from '@embedpdf/react/search';
+import { ShellToken, useShellEvent } from '@embedpdf/react/shell';
+import { Fragment, useLayoutEffect, useMemo, type ReactNode } from 'react';
 
-type LeftTab = 'thumbnails' | 'outline';
+import { panelOpeningOnSide, panelsOnSide } from '../config/panels';
+import { DEFAULT_ENV, useResolvedLayout } from '../config-context';
+import { PanelBars } from '../places';
+import { lazyComponent } from './lazy';
+import { OutlineFilterScope } from './outline-filter';
+import { PanelBar, PanelFrame } from './panel-frame';
+import { docksAt, type PanelSide } from './panel-layout';
+import { PanelSwitcher } from './panel-switcher';
+import { ThumbnailList } from './thumbnail-list';
 
-// ── left sidebar (thumbnails / outline tabs) ─────────────────────────────────
-export function LeftSidebar() {
-  const t = useT();
-  const sidebar = useSurface('sidebar');
-  const [tab, setTab] = useState<LeftTab>('thumbnails');
-  if (!sidebar.isOpen) return null;
-  return (
-    <aside className="border-border-subtle bg-surface flex w-60 shrink-0 flex-col border-r">
-      <div className="border-border-subtle flex items-center gap-1 border-b p-2">
-        <button
-          type="button"
-          onClick={() => setTab('thumbnails')}
-          className={`rounded-md px-2 py-1 text-xs font-medium ${
-            tab === 'thumbnails' ? 'bg-accent-light text-accent' : 'text-fg-muted'
-          }`}
-        >
-          {t('demo.thumbnails')}
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('outline')}
-          className={`rounded-md px-2 py-1 text-xs font-medium ${
-            tab === 'outline' ? 'bg-accent-light text-accent' : 'text-fg-muted'
-          }`}
-        >
-          {t('demo.outline')}
-        </button>
-        <div className="flex-1" />
-        <button
-          type="button"
-          onClick={sidebar.close}
-          className="text-fg-muted hover:bg-hover grid h-7 w-7 place-items-center rounded-md"
-        >
-          <Icon name="x" size={16} />
-        </button>
-      </div>
-      {tab === 'thumbnails' ? <ThumbnailList /> : <OutlineList />}
-    </aside>
-  );
-}
+// Each feature's panel loads the first time it opens.
+const SearchPanel = lazyComponent(() => import('./search-panel').then((ui) => ui.SearchPanel));
+const FindBar = lazyComponent(() => import('./search-panel').then((ui) => ui.FindBar));
+const CommentsPanel = lazyComponent(() =>
+  import('./comments-panel').then((ui) => ui.CommentsPanel),
+);
+const MeasurementSection = lazyComponent(() =>
+  import('./measurement').then((ui) => ui.MeasurementSection),
+);
+const AnnotationStylePanel = lazyComponent(() =>
+  import('./annotation-style').then((ui) => ui.AnnotationStylePanel),
+);
+const StampsPanel = lazyComponent(() => import('./stamps-panel').then((ui) => ui.StampsPanel));
+const SignaturesPanel = lazyComponent(() =>
+  import('./signatures-panel').then((ui) => ui.SignaturesPanel),
+);
+const RedactionPanel = lazyComponent(() =>
+  import('./redaction-panel').then((ui) => ui.RedactionPanel),
+);
+const OutlinePanel = lazyComponent(() => import('./outline-panel').then((ui) => ui.OutlinePanel));
+const AttachmentsPanel = lazyComponent(() =>
+  import('./attachments-panel').then((ui) => ui.AttachmentsPanel),
+);
+const FormDesignPanel = lazyComponent(() =>
+  import('./form-design-panel').then((ui) => ui.FormDesignPanel),
+);
 
-// The thumbnail rail: the SAME document through the thumbnail Stage lens (a
-// single-column, fixed-zoom grid — see App's `stage-thumbs` plugin). Click a
-// thumb to navigate the MAIN lens; the rail follows the main view. Read-only —
-// no page edits (rotate/move/delete), just the page bitmap and its number.
-function ThumbnailList() {
-  const { currentPage, goToPage } = usePages(); // the MAIN lens
-  const { reveal } = usePages(ThumbsStageToken); // the SIDEBAR lens
-  const highlighted = useHighlightedPageRanges();
-  // Follow the main viewport page — never snap back to a cited range.
-  useEffect(() => reveal(currentPage), [currentPage, reveal]);
-  return (
-    <Stage
-      token={ThumbsStageToken}
-      zoomGestures={false} // fixed-magnification rail: cmd+wheel/pinch scrolls, never zooms
-      className="flex-1"
-      style={{ position: 'relative' }}
-      pageChrome={(page) => {
-        const current = page.pageIndex === currentPage;
-        const cited = pageIndexIsHighlighted(page.pageIndex, highlighted);
-        return (
-        <>
-          {/* BOX-SPACE chrome: the click target + selection border hug the page
-              box; the number sits in the reserved bottom band. Neither rotates. */}
-          <button
-            type="button"
-            onClick={() => goToPage(page.pageIndex)}
-            title={`Page ${page.pageIndex + 1}${cited ? ' (cited)' : ''}`}
-            style={{
-              position: 'absolute',
-              top: page.frame.top,
-              left: page.frame.left,
-              right: page.frame.right,
-              bottom: page.frame.bottom,
-              cursor: 'pointer',
-              boxSizing: 'border-box',
-              borderRadius: 4,
-              border: current
-                ? '2px solid var(--ep-accent)'
-                : cited
-                  ? '2px solid var(--ep-accent)'
-                  : '1px solid var(--ep-border-subtle)',
-              boxShadow: current ? '0 0 0 2px var(--ep-accent-light)' : 'none',
-              // Translucent wash — `--ep-accent-light` is opaque and would
-              // hide the page bitmap under this chrome button.
-              background: cited
-                ? 'color-mix(in srgb, var(--ep-accent) 22%, transparent)'
-                : 'transparent',
-            }}
-          />
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 0,
-              left: 0,
-              right: 0,
-              height: page.frame.bottom,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontSize: 11,
-              color: 'var(--ep-fg-muted)',
-              pointerEvents: 'none',
-            }}
-          >
-            {page.pageIndex + 1}
-          </div>
-        </>
-        );
-      }}
-    >
-      {/* page-space content: the bitmap, which rotates with the page */}
-      {() => <RenderLayer />}
-    </Stage>
-  );
-}
-
-// ── right sidebar (search / comment / style / redaction / stamps) ────────────
-export function RightSidebar() {
-  const t = useT();
-  // Keys the SearchPanel below: the panel seeds its query box from the active
-  // document's search state on mount, so it must remount when the active
-  // document changes (switching tabs with the sidebar open) to re-seed.
-  const documentId = useDocumentId();
-  const search = useSurface('search');
-  const comment = useSurface('comment');
-  const style = useSurface('annotation-style');
-  const redaction = useSurface('redaction');
-  const stamps = useSurface('stamps');
-  const signatures = useSurface('signatures');
-  const active = search.isOpen
-    ? 'search'
-    : comment.isOpen
-      ? 'comment'
-      : style.isOpen
-        ? 'style'
-        : redaction.isOpen
-          ? 'redaction'
-          : stamps.isOpen
-            ? 'stamps'
-            : signatures.isOpen
-              ? 'signatures'
-              : null;
-  if (!active) return null;
-
-  const titleKey =
-    active === 'search'
-      ? 'demo.searchTitle'
-      : active === 'comment'
-        ? 'demo.commentsTitle'
-        : active === 'redaction'
-          ? 'demo.redactionTitle'
-          : active === 'stamps'
-            ? 'demo.stampsTitle'
-            : active === 'signatures'
-              ? 'demo.signaturesTitle'
-              : 'demo.styleTitle';
-  const close =
-    active === 'search'
-      ? search.close
-      : active === 'comment'
-        ? comment.close
-        : active === 'redaction'
-          ? redaction.close
-          : active === 'stamps'
-            ? stamps.close
-            : active === 'signatures'
-              ? signatures.close
-              : style.close;
-
-  return (
-    <aside className="border-border-subtle bg-surface flex w-72 shrink-0 flex-col border-l">
-      <div className="border-border-subtle flex items-center justify-between border-b p-3">
-        <span className="text-fg text-sm font-semibold">{t(titleKey)}</span>
-        <button
-          type="button"
-          onClick={close}
-          className="text-fg-muted hover:bg-hover grid h-7 w-7 place-items-center rounded-md"
-        >
-          <Icon name="x" size={16} />
-        </button>
-      </div>
-      {active === 'style' ? (
-        <AnnotationStylePanel />
-      ) : active === 'search' ? (
-        <SearchPanel key={documentId ?? 'none'} />
-      ) : active === 'redaction' ? (
-        <RedactionPanel />
-      ) : active === 'stamps' ? (
-        <StampsPanel />
-      ) : active === 'signatures' ? (
-        <SignaturesPanel />
-      ) : (
-        <CommentsPanel key={documentId ?? 'none'} />
-      )}
-    </aside>
-  );
-}
-
-// ── bottom page-controls overlay ─────────────────────────────────────────────
-export function PageControls() {
-  const t = useT();
-  const { currentPage, pageCount, goToPage } = usePages();
-  // the Stage cursor is a 0-based display index; people count from 1
-  const current = currentPage + 1;
-  const total = pageCount;
-  const [draft, setDraft] = useState<string | null>(null);
-  const closedRef = useRef(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  if (!total) return null;
-
-  const { lead, tail } = splitPageLabel(
-    t('demo.page', { params: { current: PAGE_CURRENT_MARKER, total } }),
-  );
-  const value = draft ?? String(current);
-  const widthCh = Math.max(String(total).length, value.length || 1);
-
-  const close = (raw: string | null, apply: boolean) => {
-    if (closedRef.current) return;
-    closedRef.current = true;
-    setDraft(null);
-    if (!apply || raw === null) return;
-    const next = commitPageDraft(raw, total, current);
-    if (next !== current) goToPage(next - 1, { behavior: 'instant' });
+/** What a built-in panel draws in its slot. */
+interface BuiltInContent {
+  readonly draw: (documentId: string | null) => ReactNode;
+  /** It holds a list: in a sheet or an overlay, picking one of its items closes the panel. */
+  readonly list?: boolean;
+  /** Holds what its bar and its body share: around both. */
+  readonly scope?: (props: { readonly children: ReactNode }) => ReactNode;
+  /** What it draws instead, as a bar ({@link PanelBar}), while `when` says its list would be empty. */
+  readonly bar?: {
+    readonly when: (kernel: Kernel, documentId: string | null) => boolean;
+    readonly draw: (documentId: string | null) => ReactNode;
   };
+}
 
+const BUILT_IN_CONTENT: ReadonlyMap<string, BuiltInContent> = new Map<string, BuiltInContent>([
+  ['thumbnails', { draw: () => <ThumbnailList />, list: true }],
+  // Each document's own outline and its rows; the filter its bar and its rows share.
+  [
+    'outline',
+    {
+      draw: (documentId) => <OutlinePanel key={documentId ?? 'none'} />,
+      list: true,
+      scope: OutlineFilterScope,
+    },
+  ],
+  // Each document's files: its attachments and the files on its pages.
+  [
+    'attachments',
+    { draw: (documentId) => <AttachmentsPanel key={documentId ?? 'none'} />, list: true },
+  ],
+  // These read the document as they mount, so each document gets its own.
+  [
+    'search',
+    {
+      draw: (documentId) => <SearchPanel key={documentId ?? 'none'} />,
+      list: true,
+      // Without snippets (copying isn't allowed) every hit would be a blank row.
+      bar: {
+        when: (kernel, documentId) =>
+          kernel
+            .tryCapability(SearchToken, documentId ?? undefined)
+            ?.canSearch({ snippets: true }) === false,
+        draw: (documentId) => <FindBar key={documentId ?? 'none'} />,
+      },
+    },
+  ],
+  ['comments', { draw: (documentId) => <CommentsPanel key={documentId ?? 'none'} /> }],
+  ['measurement', { draw: (documentId) => <MeasurementSection key={documentId ?? 'none'} /> }],
+  ['style', { draw: () => <AnnotationStylePanel /> }],
+  ['stamps', { draw: () => <StampsPanel /> }],
+  ['signatures', { draw: () => <SignaturesPanel /> }],
+  ['redaction', { draw: () => <RedactionPanel /> }],
+  // The form's fields and their settings: each document's own.
+  ['form-design', { draw: (documentId) => <FormDesignPanel key={documentId ?? 'none'} /> }],
+]);
+
+const NONE: readonly string[] = [];
+
+const sameStrings = (left: readonly string[], right: readonly string[]): boolean =>
+  left.length === right.length && left.every((value, i) => value === right[i]);
+
+/**
+ * One side's panels: which show (their buttons do), which are turned off, which are open, and
+ * which would open as a bar now ({@link BuiltInContent.bar}).
+ */
+interface SideState {
+  readonly shown: readonly string[];
+  readonly off: readonly string[];
+  readonly open: readonly string[];
+  readonly bars: readonly string[];
+}
+
+const sameSide = (left: SideState, right: SideState): boolean =>
+  sameStrings(left.shown, right.shown) &&
+  sameStrings(left.off, right.off) &&
+  sameStrings(left.open, right.open) &&
+  sameStrings(left.bars, right.bars);
+
+/**
+ * Each document's panels that opened from the start or had their turn to, per side, by the
+ * document's shell: gone with the document.
+ */
+const startedPanels = new WeakMap<object, Record<PanelSide, Set<string>>>();
+
+function startedPanelsOf(shell: object, side: PanelSide): Set<string> {
+  let sides = startedPanels.get(shell);
+  if (!sides) {
+    sides = { start: new Set(), end: new Set() };
+    startedPanels.set(shell, sides);
+  }
+  return sides[side];
+}
+
+/** The panel open on one side of the pages, if any, of the layout's panels on that side. */
+export function SidePanel({ side }: { side: PanelSide }) {
+  const { data, env } = useResolvedLayout();
+  const commands = useCommands();
+  const shell = useOptionalCapability(ShellToken);
+  const documentId = useDocumentId();
+  const ids = useMemo(() => panelsOnSide(data, side), [data, side]);
+  const { shown, off, open, bars } = useKernelValue((kernel): SideState => {
+    const visibleOf = (id: string) =>
+      commands.resolveCommand(panelCommandOf(id), documentId ?? undefined)?.visible;
+    return {
+      shown: ids.filter((id) => visibleOf(id) === true),
+      // A panel whose command isn't registered is neither: it isn't drawn, and it isn't closed.
+      off: ids.filter((id) => visibleOf(id) === false),
+      open: shell ? ids.filter((id) => shell.isOpen(id)) : NONE,
+      bars: ids.filter((id) => BUILT_IN_CONTENT.get(id)?.bar?.when(kernel, documentId) === true),
+    };
+  }, sameSide);
+
+  // Opening a panel closes the one open on its side, however it was opened.
+  useShellEvent(
+    (current) => current.onSurfaceOpened,
+    (event) => {
+      if (!shell || !ids.includes(event.id)) return;
+      for (const id of ids) if (id !== event.id && shell.isOpen(id)) shell.close(id);
+    },
+  );
+
+  // The first open panel that shows is drawn. A turned-off one closes, and so does any other
+  // open on this side (opened while another document showed). With none open, the side opens
+  // what opens by itself where it docks; before the viewer is measured, where that is isn't known.
+  const current = open.find((id) => shown.includes(id)) ?? null;
+  useLayoutEffect(() => {
+    if (!shell) return;
+    for (const id of open) {
+      if (id !== current && (current !== null || off.includes(id))) shell.close(id);
+    }
+    if (env === DEFAULT_ENV) return;
+    const panels = data.panels ?? {};
+    const started = startedPanelsOf(shell, side);
+    const opening = panelOpeningOnSide(
+      panels,
+      {
+        ids,
+        shown,
+        current,
+        // A panel drawn as a bar doesn't dock, whatever its `present` says.
+        docks: (id) => docksAt(env.size, panels[id]?.present) && !bars.includes(id),
+      },
+      started,
+    );
+    for (const id of opening.started) started.add(id);
+    if (opening.open !== null) shell.open(opening.open);
+  }, [shell, side, data, env, ids, shown, open, off, bars, current]);
+
+  if (current === null) return null;
+  return <OpenPanel key={current} id={current} side={side} siblings={shown} />;
+}
+
+/** One open panel in its frame: its title or the switcher in the header, its slot as the body. */
+function OpenPanel({
+  id,
+  side,
+  siblings,
+}: {
+  id: string;
+  side: PanelSide;
+  siblings: readonly string[];
+}) {
+  const panel = useResolvedLayout().data.panels?.[id];
+  const commands = useCommands();
+  const shell = useOptionalCapability(ShellToken);
+  const documentId = useDocumentId();
+  const content = BUILT_IN_CONTENT.get(id);
+  const bar = useKernelValue((kernel) => content?.bar?.when(kernel, documentId) === true);
+  // Its button's label: the string under `panel:<id>`, else the layout's title, else the built-in.
+  const label = useKernelValue(
+    () => commands.resolveCommand(panelCommandOf(id), documentId ?? undefined)?.label ?? null,
+  );
+  if (!panel) return null;
+  const title = label ?? panel.title ?? id;
+  if (bar) {
+    return (
+      <PanelBar id={id} side={side} title={title} onClose={() => shell?.close(id)}>
+        <slot name={`panel:${id}`}>{content?.bar?.draw(documentId)}</slot>
+      </PanelBar>
+    );
+  }
+  const Scope = content?.scope ?? Fragment;
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-5 flex justify-center">
-      <div
-        role="group"
-        aria-label={t('demo.page', { params: { current, total } })}
-        className="border-border-subtle bg-elevated/95 text-fg-secondary pointer-events-auto flex items-center rounded-full border px-4 py-1.5 text-sm shadow-lg backdrop-blur"
+    <Scope>
+      <PanelFrame
+        id={id}
+        side={side}
+        present={panel.present}
+        width={panel.width}
+        resizable={panel.resizable}
+        closable={panel.closable !== false}
+        title={title}
+        header={
+          siblings.length > 1 ? (
+            <PanelSwitcher id={id} title={title} panels={siblings} />
+          ) : undefined
+        }
+        bars={<PanelBars panel={id} />}
+        list={content?.list}
+        onClose={() => shell?.close(id)}
       >
-        <span>{lead}</span>
-        <input
-          ref={inputRef}
-          type="text"
-          inputMode="numeric"
-          autoComplete="off"
-          spellCheck={false}
-          aria-label={t('demo.pageGo')}
-          value={value}
-          size={widthCh}
-          onFocus={() => {
-            closedRef.current = false;
-            setDraft(String(current));
-            queueMicrotask(() => inputRef.current?.select());
-          }}
-          onChange={(e) => {
-            const next = acceptPageDraft(e.target.value, total);
-            if (next !== null) setDraft(next);
-          }}
-          onBlur={() => close(draft, true)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              e.preventDefault();
-              close(draft, true);
-              e.currentTarget.blur();
-            } else if (e.key === 'Escape') {
-              e.preventDefault();
-              close(null, false);
-              e.currentTarget.blur();
-            }
-          }}
-          className="text-fg mx-1 min-w-[1ch] rounded px-1 text-center tabular-nums outline-none focus:bg-accent focus:text-on-accent"
-          style={{ width: `${widthCh}ch` }}
-        />
-        <span>{tail}</span>
-      </div>
-    </div>
+        <slot name={`panel:${id}`}>{content?.draw(documentId)}</slot>
+      </PanelFrame>
+    </Scope>
   );
 }

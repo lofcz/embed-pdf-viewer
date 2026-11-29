@@ -1,0 +1,27 @@
+<script lang="ts" module>
+  import { DocumentGate, Viewer, type OpenInput } from '@embedpdf/svelte/runtime';
+  import { actionsPlugin } from '@embedpdf/svelte/actions';
+  import { cloudEngine } from '@cloudpdf/engine';
+  import ScriptConsole from './ScriptConsole.svelte';
+
+  import '../javascript.css';
+
+  const engine = cloudEngine();
+  // JavaScript on, and two fields scripts often ask for about the user.
+  const plugins = [
+    actionsPlugin({
+      javascript: { enabled: true, identity: { name: 'Dana Smith', corporation: 'Acme' } },
+    }),
+  ];
+
+  const links: OpenInput = { kind: 'grant', grant: 'shr_xs-9Y5qwuYrJ2BKtWzuo_2xy' };
+</script>
+
+<Viewer {engine} {plugins} initialDocuments={[{ source: links }]}>
+  <DocumentGate>
+    {#snippet fallback()}
+      <p class="loading">Loading…</p>
+    {/snippet}
+    <ScriptConsole />
+  </DocumentGate>
+</Viewer>

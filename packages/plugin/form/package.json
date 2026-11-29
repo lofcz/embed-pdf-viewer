@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-plugin-form",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "Document-scoped interactive forms: reactive field state over doc.forms, fill-mode controls (FillItem projection), and form-data interchange. Widgets stay annotations; this plugin owns the field plane.",
+  "description": "PDF forms for EmbedPDF: fills in fields and builds forms.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -11,8 +11,7 @@
     ".": "./src/index.ts",
     "./contract": "./src/contract.ts",
     "./contract/host": "./src/host-contract.ts",
-    "./internal": "./src/internal.ts",
-    "./scripting": "./src/scripting.ts",
+    "./scripting": "./src/scripting/controller.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -32,10 +31,6 @@
         "import": "./dist/contract/host.js",
         "require": "./dist/contract/host.cjs"
       },
-      "./internal": {
-        "import": "./dist/internal.js",
-        "require": "./dist/internal.cjs"
-      },
       "./scripting": {
         "import": "./dist/scripting.js",
         "require": "./dist/scripting.cjs"
@@ -53,19 +48,28 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@embedpdf/core-acrojs": "workspace:@lofcz/embedpdf-core-acrojs@*",
-    "@embedpdf/core-js-sandbox": "workspace:@lofcz/embedpdf-core-js-sandbox@*",
     "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
-    "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
-    "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
+    "@embedpdf/core-acrojs": "workspace:@lofcz/embedpdf-core-acrojs@*",
+    "@embedpdf/core-annotation": "workspace:@lofcz/embedpdf-core-annotation@*",
+    "@embedpdf/core-fonts": "workspace:@lofcz/embedpdf-core-fonts@*",
+    "@embedpdf/core-form": "workspace:@lofcz/embedpdf-core-form@*",
+    "@embedpdf/core-geometry": "workspace:@lofcz/embedpdf-core-geometry@*",
+    "@embedpdf/core-js-sandbox": "workspace:@lofcz/embedpdf-core-js-sandbox@*",
     "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*",
-    "@embedpdf/plugin-actions": "workspace:@lofcz/embedpdf-plugin-actions@*"
+    "@embedpdf/plugin-actions": "workspace:@lofcz/embedpdf-plugin-actions@*",
+    "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
+    "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
+    "@embedpdf/plugin-render": "workspace:@lofcz/embedpdf-plugin-render@*",
+    "@embedpdf/plugin-fonts": "workspace:@lofcz/embedpdf-plugin-fonts@*",
+    "@embedpdf/plugin-i18n": "workspace:@lofcz/embedpdf-plugin-i18n@*",
+    "@embedpdf/plugin-stage": "workspace:@lofcz/embedpdf-plugin-stage@*"
   },
   "devDependencies": {
     "typescript": "^5.0.0",
     "vitest": "^2.1.9",
     "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*",
-    "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*"
+    "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*",
+    "@embedpdf/plugin-history": "workspace:@lofcz/embedpdf-plugin-history@*"
   },
   "license": "Apache-2.0",
   "sideEffects": false,

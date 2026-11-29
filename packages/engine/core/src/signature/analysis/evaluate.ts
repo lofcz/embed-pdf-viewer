@@ -12,6 +12,7 @@ import type {
   RevisionStructure,
   StepInput,
   StepVerdict,
+  UnwrittenObject,
 } from './types';
 
 type Side = 'old' | 'new';
@@ -43,7 +44,7 @@ const ACROFORM_KEYS = new Set(['DR', 'DA', 'Q', 'SigFlags', 'NeedAppearances', '
  *   are allowed"): everything but the field's identity and its place in
  *   the tree. v1/08 /V+/AP, 09 /Ff, 10 /Rect, 11 /F, 18 /TU, 21 /DA; 13 /T
  *   forbidden. /AA (v1/12) and /A are accepted by Acrobat and deliberately
- *   NOT listed: an action on a signed form is executable content.
+ *   not listed: an action on a signed form is executable content.
  *
  *   fill (a P=2 certification): value and appearance. v1/26 /V+/AP, v3/64
  *   /Ff (ReadOnly added), 65 /DA, 68 /AP stream; v3/66 /TU, 67 /F, v2/50
@@ -51,7 +52,22 @@ const ACROFORM_KEYS = new Set(['DR', 'DA', 'Q', 'SigFlags', 'NeedAppearances', '
  */
 const FIELD_KEYS_BY_LEVEL: Record<'annotate' | 'fill', ReadonlySet<string>> = {
   annotate: new Set([
-    'V', 'AS', 'AP', 'I', 'DA', 'Ff', 'RV', 'MK', 'Q', 'TU', 'F', 'Rect', 'BS', 'Opt', 'DV', 'MaxLen',
+    'V',
+    'AS',
+    'AP',
+    'I',
+    'DA',
+    'Ff',
+    'RV',
+    'MK',
+    'Q',
+    'TU',
+    'F',
+    'Rect',
+    'BS',
+    'Opt',
+    'DV',
+    'MaxLen',
   ]),
   fill: new Set(['V', 'AS', 'AP', 'I', 'RV', 'DA', 'Ff']),
 };
@@ -61,7 +77,7 @@ const WIDGET_KEYS_BY_LEVEL: Record<'annotate' | 'fill', ReadonlySet<string>> = {
   fill: new Set(['AS', 'AP', 'DA']),
 };
 /**
- * Signing an EXISTING field: its value, appearance and ReadOnly at any
+ * Signing an existing field: its value, appearance and ReadOnly at any
  * level; after an approval signature also its tooltip and a /Lock installed
  * with the signature (v1/18, 19: both valid; under P=2 the combination is
  * rejected, v3/69, so neither is allowed at `fill`).
@@ -80,31 +96,59 @@ function widgetKeysFor(level: ModificationLevel): ReadonlySet<string> {
   return level === 'annotate' ? WIDGET_KEYS_BY_LEVEL.annotate : WIDGET_KEYS_BY_LEVEL.fill;
 }
 function signedFieldKeysFor(level: ModificationLevel): ReadonlySet<string> {
-  return level === 'annotate' ? SIGNED_FIELD_KEYS_BY_LEVEL.annotate : SIGNED_FIELD_KEYS_BY_LEVEL.fill;
+  return level === 'annotate'
+    ? SIGNED_FIELD_KEYS_BY_LEVEL.annotate
+    : SIGNED_FIELD_KEYS_BY_LEVEL.fill;
 }
 
 /**
- * Rules whose permitted findings do not make a revision a CHANGE of the
+ * Rules whose permitted findings do not make a revision a change of the
  * document: an object written again with the sealed value, an object nobody
  * references, a cross-reference container, the trailer's own bookkeeping.
  * A window with nothing else is `unchanged` (Acrobat: "not modified").
  */
 const NON_EFFECTIVE_RULES = new Set(['identical-rewrite', 'orphan', 'xref-container', 'trailer']);
 
-/** The level a step runs at, and the locks it enforces: what the OLDER revision's signatures established. */
+/** The level a step runs at, and the locks it enforces: what the older revision's signatures established. */
 export function restrictionsOf(before: RevisionStructure): {
   level: ModificationLevel;
   locks: DocumentFieldLock[];
 } {
   const protection = deriveProtection(before.signatures);
-  // The JUDGED level: what a validator holds this step to. Nothing signed
+  // The judged level: what a validator holds this step to. Nothing signed
   // yet: nothing forbids, the rule set explains what it can.
   return { level: protection.judged ?? 'annotate', locks: protection.fieldLocks };
 }
 
 /**
+ * The objects the rules read that `changes` does not hold, for the transport
+ * to read from the revisions' bytes and hand over as `StepInput.unwritten`.
+ *
+ * One kind so far: the annotation list of a page this step wrote, when the
+ * list is an object of its own that the step left alone. Acrobat adds a
+ * signature field to such a page by pointing it at a new list object, so
+ * what the page listed before is in no object the revision wrote (fixture
+ * `signature-long-term/acrobat-lta+acrobat-timestamp.pdf`).
+ */
+export function unwrittenObjectsToRead(
+  input: Pick<StepInput, 'changes' | 'before' | 'after'>,
+): number[] {
+  const pages = new Set([...input.before.pages, ...input.after.pages]);
+  const written = new Set(input.changes.map((c) => c.objectNumber));
+  const out = new Set<number>();
+  for (const c of input.changes) {
+    if (!pages.has(c.objectNumber)) continue;
+    for (const side of SIDES) {
+      const list = dictEntries(c.value[side])?.Annots;
+      if (list?.t === 'ref' && !written.has(list.num)) out.add(list.num);
+    }
+  }
+  return [...out].sort((a, b) => a - b);
+}
+
+/**
  * Judge one pairwise step. Every reference to a changed object, in the
- * older AND the newer revision, must be claimed by a rule that inspected
+ * older and the newer revision, must be claimed by a rule that inspected
  * that use; an unclaimed reference is `unexplained` and forbidden. A
  * truncated value is `incomplete`, never permitted. Pure: JSON in, JSON
  * out, the same code in the browser worker, on the server and in tests.
@@ -118,18 +162,24 @@ export function evaluateStep(input: StepInput): RevisionAnalysis {
   ruleRevisionHealth(ctx);
   ruleXrefContainer(ctx);
   ruleIdenticalRewrite(ctx);
-  // Locks first: a frozen object is condemned before any rule could vouch for it.
-  ruleFieldLock(ctx);
-  ruleTrailer(ctx);
-  ruleInfo(ctx);
-  ruleMetadata(ctx);
-  ruleCatalog(ctx);
-  ruleAcroForm(ctx);
-  ruleDss(ctx);
-  ruleSignatureFieldAdded(ctx);
-  ruleSignatureAdded(ctx);
-  ruleFormFill(ctx);
-  ruleAnnotation(ctx);
+  if (ctx.allows('fill')) {
+    // Locks first: a frozen object is condemned before any rule could vouch for it.
+    ruleFieldLock(ctx);
+    ruleTrailer(ctx);
+    ruleInfo(ctx);
+    ruleMetadata(ctx);
+    ruleCatalog(ctx);
+    ruleAcroForm(ctx);
+    ruleDss(ctx);
+    ruleSignatureFieldAdded(ctx);
+    ruleSignatureAdded(ctx);
+    ruleUnsignedSignatureAppearance(ctx);
+    ruleFormFill(ctx);
+    ruleAnnotation(ctx);
+  } else {
+    ruleTrailer(ctx);
+    ruleNoChangesCertification(ctx);
+  }
   ruleUnexplained(ctx);
 
   const verdict: StepVerdict = conclude(
@@ -177,7 +227,9 @@ function ruleRevisionHealth(ctx: StepContext): void {
   const base = health.old;
   if (base.sparseXref || base.bareReferences > 0) {
     const why = [
-      base.sparseXref ? 'its cross-reference table has no entry for some object numbers below /Size' : null,
+      base.sparseXref
+        ? 'its cross-reference table has no entry for some object numbers below /Size'
+        : null,
       base.bareReferences > 0
         ? `${base.bareReferences} reachable indirect object(s) consist of a bare reference`
         : null,
@@ -239,13 +291,12 @@ function indexRoles(s: RevisionStructure): RoleIndex {
   const sigFields = new Set<number>();
   for (const f of s.fields) {
     fieldByObj.set(f.objectNumber, f);
-    if (f.family === 'signature') sigFields.add(f.objectNumber);
+    if (f.kind === 'signature') sigFields.add(f.objectNumber);
     for (const w of f.widgets) widgetToField.set(w, f.objectNumber);
   }
   const signedFields = new Set<number>();
   for (const sig of s.signatures) {
-    if (sig.signed && sig.field.kind === 'objectNumber')
-      signedFields.add(sig.field.fieldObjectNumber);
+    if (sig.signed && sig.field.kind === 'objectNumber') signedFields.add(sig.field.objectNumber);
   }
   return { fieldByObj, widgetToField, pages: new Set(s.pages), signedFields, sigFields };
 }
@@ -257,12 +308,14 @@ function edgeKey(e: ObjectReferrer): string {
 class StepContext {
   readonly findings: ChangeFinding[] = [];
   readonly byNum = new Map<number, ObjectChange>();
+  /** The objects the step left alone that the transport read for the rules. */
+  readonly unwritten = new Map<number, UnwrittenObject>();
   readonly before: RoleIndex;
   readonly after: RoleIndex;
   /**
    * `${objectNumber}:${side}:${edge}` → the rule that inspected the use, and
    * whether it allowed it. A claim explains an edge in the report; only an
-   * ALLOWING claim can vouch for a shared object joining a subtree.
+   * allowing claim can vouch for a shared object joining a subtree.
    */
   private readonly claims = new Map<string, { rule: string; allow: boolean }>();
   /** Objects a lock forbids touching this step. */
@@ -274,6 +327,10 @@ class StepContext {
     readonly locks: DocumentFieldLock[],
   ) {
     for (const c of input.changes) this.byNum.set(c.objectNumber, c);
+    for (const kept of input.unwritten ?? []) {
+      // A step's own object is read from the step, never from here.
+      if (!this.byNum.has(kept.objectNumber)) this.unwritten.set(kept.objectNumber, kept);
+    }
     this.before = indexRoles(input.before);
     this.after = indexRoles(input.after);
   }
@@ -293,7 +350,8 @@ class StepContext {
   }
 
   claimAll(c: ObjectChange, rule: string, allow = true): void {
-    for (const side of SIDES) for (const e of c.usage[side]) this.claimEdge(c, side, e, rule, allow);
+    for (const side of SIDES)
+      for (const e of c.usage[side]) this.claimEdge(c, side, e, rule, allow);
   }
 
   /**
@@ -345,17 +403,18 @@ class StepContext {
    * the DSS): objects whose references come from `parents` through labels
    * `accept`, then everything referenced from those objects, and so on.
    * Runs per side, because a replaced appearance stream exists on one
-   * side only.
+   * side only. `admit` narrows which changed objects may join.
    */
   claimSubtree(
     side: Side,
     roots: Set<number>,
-    accept: (label: string) => boolean,
+    accept: (label: string, parent: number) => boolean,
     rule: string,
+    admit: (c: ObjectChange) => boolean = () => true,
   ): void {
-    // Two sets, never merged: an edge from a ROOT is inside the subtree
+    // Two sets, never merged: an edge from a root is inside the subtree
     // only through an accepted label, on every pass; an edge from an object
-    // that JOINED is inside through any label. Folding the roots into the
+    // that joined is inside through any label. Folding the roots into the
     // frontier would let one accepted child (an appearance stream, a DSS
     // update) vouch for every other edge off the same parent.
     const joined = new Set<number>();
@@ -364,16 +423,17 @@ class StepContext {
       grew = false;
       for (const c of this.changes) {
         if (roots.has(c.objectNumber) || joined.has(c.objectNumber)) continue;
-        if (this.locked.has(c.objectNumber)) continue;
+        // An object the rule doesn't admit stays out, and so does what hangs off it.
+        if (this.locked.has(c.objectNumber) || !admit(c)) continue;
         const edges = c.usage[side];
         if (edges.length === 0) continue;
         const inside = edges.filter(
-          (e) => (roots.has(e.parent) && accept(e.label)) || joined.has(e.parent),
+          (e) => (roots.has(e.parent) && accept(e.label, e.parent)) || joined.has(e.parent),
         );
         if (inside.length === 0) continue;
         for (const e of inside) this.claimEdge(c, side, e, rule);
         // A changed object joins the subtree - and brings its own children
-        // in - only when EVERY use of it is allowed: by this subtree, or by
+        // in - only when every use of it is allowed: by this subtree, or by
         // another rule that permitted the owner (a font shared between a
         // filled field's appearance and /AcroForm /DR, corpus v1/16, 21). A
         // use nobody allowed - a signed page's content (v1/30, v2/39, 52),
@@ -400,8 +460,8 @@ class StepContext {
       [];
     for (const sig of this.input.after.signatures) {
       if (!sig.signed || sig.field.kind !== 'objectNumber') continue;
-      if (this.before.signedFields.has(sig.field.fieldObjectNumber)) continue;
-      out.push({ fieldObjectNumber: sig.field.fieldObjectNumber, sig });
+      if (this.before.signedFields.has(sig.field.objectNumber)) continue;
+      out.push({ fieldObjectNumber: sig.field.objectNumber, sig });
     }
     return out;
   }
@@ -449,6 +509,31 @@ function ruleIdenticalRewrite(ctx: StepContext): void {
         `written again with the sealed value under level '${ctx.level}' (not established for this level)`,
       );
     }
+  }
+}
+
+/**
+ * After a certification that allows no changes, nothing may follow. ISO
+ * 32000-2 lets validation data and document timestamps through, and pyHanko
+ * follows it. Acrobat does not: it reports the certification as altered for
+ * validation data alone, for a document information dictionary alone and for
+ * a document timestamp alone, in a PDF 1.7 file and in a PDF 2.0 file
+ * (fixtures `signature-long-term`). Acrobat is the validator recipients use,
+ * so every object such a revision writes is forbidden. The trailer and the
+ * cross-reference containers are the revision's own bookkeeping, and an
+ * object written again unchanged is judged by its own rule.
+ */
+function ruleNoChangesCertification(ctx: StepContext): void {
+  const rule = 'no-changes-certification';
+  for (const c of ctx.changes) {
+    if (c.objectNumber === 0 || c.kind === 'xref' || c.kind === 'objstm') continue;
+    if (ctx.isIdentical(c)) continue;
+    ctx.claimAll(c, rule, false);
+    ctx.forbidden(
+      c,
+      rule,
+      `${c.change} after a certification that allows no changes: Acrobat reports the certification as altered (ISO 32000-2 allows validation data and document timestamps here, Acrobat does not)`,
+    );
   }
 }
 
@@ -517,7 +602,7 @@ function ruleCatalog(ctx: StepContext): void {
     ctx.forbidden(c, 'catalog-housekeeping', `catalog keys changed: ${bad.join(', ')}`);
     return;
   }
-  // A DIRECT /AcroForm dictionary changes with the catalog: judge it by the
+  // A direct /AcroForm dictionary changes with the catalog: judge it by the
   // AcroForm rules, and let its default resources ride the catalog's edges.
   if (changed.has('AcroForm') && !ctx.input.after.acroForm && !ctx.input.before.acroForm) {
     const problem = acroFormProblem(
@@ -613,6 +698,79 @@ function appendedRefs(c: ObjectChange, key: string): number[] | null {
   return newRefs.slice(oldRefs.length);
 }
 
+/**
+ * The array objects of this step that are one page's /Annots and nothing
+ * else, with their page. Acrobat keeps a page's annotation list this way,
+ * as an object of its own, and every entry a reference.
+ */
+function annotsHolders(ctx: StepContext): Map<number, number> {
+  const pages = new Set([...ctx.before.pages, ...ctx.after.pages]);
+  const out = new Map<number, number>();
+  for (const c of ctx.changes) {
+    if (c.kind !== 'array' || c.value.truncated) continue;
+    const uses = [...c.usage.old, ...c.usage.new];
+    // Every use is one page's /Annots: nothing else points at the array.
+    if (uses.length === 0 || !uses.every((e) => pages.has(e.parent) && e.label === 'Annots')) {
+      continue;
+    }
+    const owners = new Set(uses.map((e) => e.parent));
+    if (owners.size !== 1) continue;
+    const onlyReferences = [c.value.old, c.value.new].every(
+      (value) =>
+        value === null || (value.t === 'array' && refsOf(value).length === value.items.length),
+    );
+    if (onlyReferences) out.set(c.objectNumber, uses[0].parent);
+  }
+  return out;
+}
+
+/** A page's annotation list on one side of a step, and where it is kept. */
+interface PageList {
+  refs: number[];
+  /** The object that holds the list when it is one of its own; 0 when the array is inside the page. */
+  object: number;
+  /** That object's change, when this step wrote it. */
+  holder: ObjectChange | null;
+}
+
+/**
+ * Read a page's annotation list on one side: from the page when the array
+ * is inside it; from the list's own object when this step wrote that
+ * object; and from the revision's bytes (`StepInput.unwritten`) when the
+ * step left that object alone. Null when it cannot be read: the transport
+ * handed over no such object, or it holds something other than a list of
+ * references.
+ */
+function pageList(
+  ctx: StepContext,
+  holders: ReadonlyMap<number, number>,
+  page: ObjectChange,
+  side: Side,
+): PageList | null {
+  const value = dictEntries(page.value[side])?.Annots;
+  if (!value) return { refs: [], object: 0, holder: null };
+  if (value.t === 'array') return { refs: refsOf(value), object: 0, holder: null };
+  if (value.t !== 'ref') return null;
+  const holder = ctx.byNum.get(value.num);
+  if (!holder) {
+    const kept = ctx.unwritten.get(value.num);
+    if (!kept || kept.read !== 'ok' || kept.value?.t !== 'array') return null;
+    const refs = refsOf(kept.value);
+    if (refs.length !== kept.value.items.length) return null;
+    return { refs, object: value.num, holder: null };
+  }
+  if (holders.get(holder.objectNumber) !== page.objectNumber) return null;
+  const list = holder.value[side];
+  return list ? { refs: refsOf(list), object: holder.objectNumber, holder } : null;
+}
+
+/** What `after` has beyond `before`, when `before` is its beginning; null otherwise. */
+function appendedTo(before: number[], after: number[]): number[] | null {
+  if (before.length > after.length) return null;
+  for (let i = 0; i < before.length; i++) if (before[i] !== after[i]) return null;
+  return after.slice(before.length);
+}
+
 function newSignatureFields(ctx: StepContext): Set<number> {
   const out = new Set<number>();
   for (const n of ctx.after.sigFields) if (!ctx.before.fieldByObj.has(n)) out.add(n);
@@ -663,16 +821,51 @@ function ruleSignatureFieldAdded(ctx: StepContext): void {
       }
     }
   }
-  // The page that lists the new widget: /Annots append-only.
+  // The page that lists the new widget: /Annots append-only. The list is an
+  // array inside the page, or an object of its own (Acrobat's way); when the
+  // field is added it may stay where it is, move from one to the other
+  // (fixture `signature-long-term/acrobat-lta.pdf`), or move to a new list
+  // object while the old one stays in the file unwritten
+  // (`signature-long-term/acrobat-lta+acrobat-timestamp.pdf`).
+  const holders = annotsHolders(ctx);
   for (const p of ctx.after.pages) {
     const c = ctx.byNum.get(p);
     if (!c || ctx.isIdentical(c)) continue;
     const changed = changedKeys(c.value.old, c.value.new);
     if (changed.size !== 1 || !changed.has('Annots')) continue;
-    const appended = appendedRefs(c, 'Annots');
-    if (appended && appended.every((n) => newWidgets.has(n))) {
+    const before = pageList(ctx, holders, c, 'old');
+    const after = pageList(ctx, holders, c, 'new');
+    if (!before || !after) continue;
+    const appended = appendedTo(before.refs, after.refs);
+    if (!appended || !appended.every((n) => newWidgets.has(n))) continue;
+    // A list that moved to another object must also have grown: a move alone
+    // is not something a new field explains.
+    const moved = before.object !== after.object;
+    if (moved && appended.length === 0) continue;
+    ctx.claimAll(c, rule);
+    ctx.permitted(c, rule, 'page /Annots gained the new signature widget');
+    const replaced = before.object !== 0 && after.object !== 0;
+    for (const holder of new Set([before.holder, after.holder])) {
+      if (!holder) continue;
+      ctx.claimAll(holder, rule);
+      ctx.permitted(
+        holder,
+        rule,
+        replaced
+          ? 'page /Annots moved to another list object, with the new signature widget'
+          : 'page /Annots moved into an object of its own, with the new signature widget',
+      );
+    }
+  }
+  // A list that already is an object of its own, and grows there: the page
+  // itself is not written (fixtures `signature-long-term/grow-acrobat-lta+*`).
+  for (const number of holders.keys()) {
+    const c = ctx.byNum.get(number)!;
+    if (c.change !== 'modified' || ctx.isIdentical(c)) continue;
+    const appended = appendedTo(refsOf(c.value.old), refsOf(c.value.new));
+    if (appended && appended.length > 0 && appended.every((n) => newWidgets.has(n))) {
       ctx.claimAll(c, rule);
-      ctx.permitted(c, rule, 'page /Annots gained the new signature widget');
+      ctx.permitted(c, rule, 'page /Annots, an object of its own, gained the new signature widget');
     }
   }
   // A parent field whose /Kids gained the new field.
@@ -718,7 +911,7 @@ function ruleSignatureAdded(ctx: StepContext): void {
     for (const w of field?.widgets ?? []) parents.add(w);
 
     // A field added in this very step was judged, and its edges claimed, by
-    // signature-field-added; the table below is for signing an EXISTING
+    // signature-field-added; the table below is for signing an existing
     // field. Before the first signature nothing governs the document, and
     // the /Lock mirror written at authoring time is legitimate whatever the
     // level.
@@ -811,6 +1004,66 @@ function ruleSignatureAdded(ctx: StepContext): void {
 }
 
 /**
+ * A new appearance on a signature field that is not signed, before the step
+ * or after it: the field and its widgets change `/AP` and nothing else, and
+ * every object under the new `/AP` is new (removed ones may go). Acrobat
+ * does not count it as a change after an approval signature ("not
+ * modified": whether the field had an appearance before or not, merged or
+ * with a widget of its own, a picture or a drawing, corpus v4/93, 94, 97,
+ * 99), and permits it under a P=2 certification (v4/101, 102). Runs at
+ * `fill` and above, as every rule in the step's form block does.
+ *
+ * A signed field is left alone on purpose. Acrobat reports the same drawing
+ * over a signed field as "not modified" too (v4/95), but there it replaces
+ * the look the signature was made with, so it stays unexplained.
+ */
+function ruleUnsignedSignatureAppearance(ctx: StepContext): void {
+  const rule = 'signature-appearance';
+  const isAp = (label: string) => label === 'AP' || label.startsWith('AP/');
+  const owners = new Set<number>();
+  for (const [num, field] of ctx.before.fieldByObj) {
+    const after = ctx.after.fieldByObj.get(num);
+    if (field.kind !== 'signature' || after?.kind !== 'signature') continue;
+    if (ctx.before.signedFields.has(num) || ctx.after.signedFields.has(num)) continue;
+    const parts = new Set([num, ...field.widgets]);
+    if (after.widgets.length !== field.widgets.length || after.widgets.some((w) => !parts.has(w))) {
+      continue;
+    }
+    const written = [...parts]
+      .map((n) => ctx.byNum.get(n))
+      .filter((c): c is ObjectChange => c !== undefined && !ctx.isIdentical(c));
+    // A lock has already condemned what it covers.
+    if (written.length === 0 || written.some((c) => ctx.locked.has(c.objectNumber))) continue;
+    const beyondAppearance = (c: ObjectChange) =>
+      [...changedKeys(c.value.old, c.value.new)].filter((k) => k !== 'AP');
+    if (written.some((c) => beyondAppearance(c).length > 0)) {
+      // Only the appearance has a case behind it. A condemned field still
+      // claims its stable edges: one cause in the report, not a cascade.
+      for (const c of written) {
+        const keys = beyondAppearance(c);
+        if (keys.length === 0) continue;
+        ctx.forbidden(
+          c,
+          rule,
+          `signature field "${field.name}", not signed, keys changed: ${keys.join(', ')}`,
+        );
+        ctx.claimStable(c, rule, false);
+      }
+      continue;
+    }
+    for (const c of written) {
+      ctx.claimStable(c, rule);
+      ctx.permitted(c, rule, `new appearance on signature field "${field.name}", not signed`);
+    }
+    for (const n of parts) owners.add(n);
+  }
+  if (owners.size === 0) return;
+  // Under the new /AP only new objects; under the old one only objects removed.
+  ctx.claimSubtree('new', owners, isAp, rule, (c) => c.change === 'added');
+  ctx.claimSubtree('old', owners, isAp, rule, (c) => c.change === 'freed');
+}
+
+/**
  * Did `/Ff` change by gaining ReadOnly and nothing else? `/Ff` is
  * inheritable, and a lock writes `effective | ReadOnly` into the terminal
  * dictionary, so a terminal that carried no `/Ff` of its own is judged
@@ -824,17 +1077,42 @@ function readOnlyOnlyChange(c: ObjectChange, effectiveBefore?: number): boolean 
   return (before | FF_READ_ONLY) === after;
 }
 
+/**
+ * Did a push button's `/MK` change in its image (`/I`) and nothing else? An
+ * image is filling the button in, as Acrobat counts it: "not modified" after
+ * an approval signature, "permitted by the certifying party" after a P=2
+ * certification (Acrobat 26, Nov 26 2026). Its caption, colors and layout
+ * (`/CA`, `/BC`, `/BG`, `/TP`) are design. An `/MK` held by reference is not
+ * read through, so a change of it stays design.
+ */
+function imageOnlyMkChange(c: ObjectChange): boolean {
+  const before = dictEntries(c.value.old)?.MK ?? null;
+  const after = dictEntries(c.value.new)?.MK ?? null;
+  if ((before && before.t !== 'dict') || (after && after.t !== 'dict')) return false;
+  const changed = changedKeys(before, after);
+  return changed.size > 0 && [...changed].every((key) => key === 'I');
+}
+
+/** A push button's image under its field or widget: the `/MK /I` drawing and what it holds. */
+const isButtonImage = (label: string) => label === 'MK/I' || label.startsWith('MK/I/');
+const isAppearance = (label: string) => label === 'AP' || label.startsWith('AP/');
+
 function ruleFormFill(ctx: StepContext): void {
   const rule = 'form-fill';
   const fieldKeys = fieldKeysFor(ctx.level);
   const widgetKeys = widgetKeysFor(ctx.level);
   const parents = new Set<number>();
+  /** The push buttons among `parents`: their image is claimed with their appearance. */
+  const buttons = new Set<number>();
   const fields = new Map<number, RevisionField>([
     ...ctx.before.fieldByObj,
     ...ctx.after.fieldByObj,
   ]);
   for (const [num, field] of fields) {
-    if (field.family === 'signature') continue;
+    if (field.kind === 'signature') continue;
+    const isButton = field.kind === 'pushbutton';
+    /** `/MK` as filling in: a push button's image, and no other part of it. */
+    const imageOnly = (c: ObjectChange) => isButton && imageOnlyMkChange(c);
     const fc = ctx.byNum.get(num);
     const widgetChanges = field.widgets
       .filter((w) => w !== num)
@@ -845,7 +1123,6 @@ function ruleFormFill(ctx: StepContext): void {
     // widget's /AP. Form filling at P=2 covers it (pyHanko agrees); what the
     // subtree may contain is still judged by the claim below.
     const owners = new Set([num, ...field.widgets]);
-    const isAp = (label: string) => label === 'AP' || label.startsWith('AP/');
     // An appearance object shared with another field's /AP is nobody's
     // regeneration (pyHanko: "used in multiple contexts"); its foreign edge
     // stays unexplained unless that field is filled in the same step.
@@ -854,10 +1131,10 @@ function ruleFormFill(ctx: StepContext): void {
         ? ctx.changes.filter(
             (c) =>
               SIDES.some((side) =>
-                c.usage[side].some((e) => owners.has(e.parent) && isAp(e.label)),
+                c.usage[side].some((e) => owners.has(e.parent) && isAppearance(e.label)),
               ) &&
               SIDES.every((side) =>
-                c.usage[side].every((e) => !isAp(e.label) || owners.has(e.parent)),
+                c.usage[side].every((e) => !isAppearance(e.label) || owners.has(e.parent)),
               ),
           )
         : [];
@@ -878,7 +1155,8 @@ function ruleFormFill(ctx: StepContext): void {
     let ok = true;
     if (fc && !ctx.isIdentical(fc)) {
       const changed = changedKeys(fc.value.old, fc.value.new);
-      const bad = [...changed].filter((k) => !fieldKeys.has(k));
+      const image = changed.has('MK') && imageOnly(fc);
+      const bad = [...changed].filter((k) => !fieldKeys.has(k) && !(k === 'MK' && image));
       if (bad.length > 0) {
         ctx.forbidden(fc, rule, `field "${field.name}" keys changed: ${bad.join(', ')}`);
         ctx.claimStable(fc, rule, false);
@@ -887,26 +1165,38 @@ function ruleFormFill(ctx: StepContext): void {
         changed.has('Ff') &&
         !readOnlyOnlyChange(fc, ctx.before.fieldByObj.get(num)?.flags)
       ) {
-        // ReadOnly may be ADDED, on its own (v1/09, v3/64, 76); no other bit
+        // ReadOnly may be added, on its own (v1/09, v3/64, 76); no other bit
         // has a case behind it.
         ctx.forbidden(fc, rule, `field "${field.name}" flags changed beyond adding ReadOnly`);
         ctx.claimStable(fc, rule, false);
         ok = false;
       } else {
         ctx.claimStable(fc, rule);
-        const properties = [...changed].filter((k) => k !== 'V' && k !== 'AP' && k !== 'AS' && k !== 'I' && k !== 'RV');
+        const properties = [...changed].filter(
+          (k) =>
+            k !== 'V' &&
+            k !== 'AP' &&
+            k !== 'AS' &&
+            k !== 'I' &&
+            k !== 'RV' &&
+            !(k === 'MK' && image),
+        );
         ctx.permitted(
           fc,
           rule,
           properties.length > 0
             ? `field "${field.name}" ${changed.has('V') || changed.has('AS') ? 'filled, ' : ''}properties changed: ${properties.join(', ')}`
-            : `field "${field.name}" filled`,
+            : image
+              ? `push button "${field.name}" image changed`
+              : `field "${field.name}" filled`,
         );
       }
     }
     for (const wc of widgetChanges) {
       if (ctx.isIdentical(wc)) continue;
-      const bad = [...changedKeys(wc.value.old, wc.value.new)].filter((k) => !widgetKeys.has(k));
+      const changed = changedKeys(wc.value.old, wc.value.new);
+      const image = changed.has('MK') && imageOnly(wc);
+      const bad = [...changed].filter((k) => !widgetKeys.has(k) && !(k === 'MK' && image));
       if (bad.length > 0) {
         ctx.forbidden(wc, rule, `widget of "${field.name}" keys changed: ${bad.join(', ')}`);
         ctx.claimStable(wc, rule, false);
@@ -914,15 +1204,47 @@ function ruleFormFill(ctx: StepContext): void {
         continue;
       }
       ctx.claimStable(wc, rule);
-      ctx.permitted(wc, rule, `widget of "${field.name}" appearance`);
+      ctx.permitted(wc, rule, `widget of "${field.name}" ${image ? 'image' : 'appearance'}`);
     }
     if (ok) {
       parents.add(num);
       for (const w of field.widgets) parents.add(w);
+      if (isButton) {
+        buttons.add(num);
+        for (const w of field.widgets) buttons.add(w);
+      }
     }
   }
+  // The appearances, and a push button's image (`/MK /I`), which its
+  // appearance draws: the drawing, and what it holds.
   for (const side of SIDES)
-    ctx.claimSubtree(side, parents, (label) => label === 'AP' || label.startsWith('AP/'), rule);
+    ctx.claimSubtree(
+      side,
+      parents,
+      (label, parent) => isAppearance(label) || (buttons.has(parent) && isButtonImage(label)),
+      rule,
+    );
+}
+
+/**
+ * What a change of a page's annotation list touches: `'widget'` when it adds
+ * or removes a form widget that no rule permitted (a field shown or hidden),
+ * `'annotations'` otherwise.
+ */
+function listChange(
+  ctx: StepContext,
+  widgets: ReadonlySet<number>,
+  before: number[],
+  after: number[],
+): 'widget' | 'annotations' {
+  const removed = before.filter((n) => !after.includes(n));
+  const added = after.filter((n) => !before.includes(n));
+  const touchesWidget = [...removed, ...added].some(
+    (n) =>
+      widgets.has(n) &&
+      !ctx.findings.some((f) => f.objectNumber === n && f.verdict === 'permitted'),
+  );
+  return touchesWidget ? 'widget' : 'annotations';
 }
 
 function ruleAnnotation(ctx: StepContext): void {
@@ -934,11 +1256,16 @@ function ruleAnnotation(ctx: StepContext): void {
     const sub = dictEntries(c.value.new ?? c.value.old)?.Subtype;
     return sub?.t === 'name' && sub.v === 'Widget';
   };
+  const holders = annotsHolders(ctx);
   const annots: ObjectChange[] = [];
   for (const c of ctx.changes) {
     if (c.kind !== 'dictionary' || ctx.isIdentical(c)) continue;
+    // Listed by a page: in the array inside the page, or in the page's list
+    // object.
     const onPage = [...c.usage.old, ...c.usage.new].some(
-      (e) => pages.has(e.parent) && e.label.startsWith('Annots/'),
+      (e) =>
+        (pages.has(e.parent) && e.label.startsWith('Annots/')) ||
+        (holders.has(e.parent) && /^\[\d+\]$/.test(e.label)),
     );
     if (onPage && !isWidget(c)) annots.push(c);
   }
@@ -958,26 +1285,59 @@ function ruleAnnotation(ctx: StepContext): void {
   for (const p of pages) {
     const c = ctx.byNum.get(p);
     if (!c || ctx.isIdentical(c)) continue;
+    // A page whose /Annots a new signature field explains is already judged.
+    if (
+      ctx.findings.some(
+        (f) =>
+          f.objectNumber === p && f.rule === 'signature-field-added' && f.verdict === 'permitted',
+      )
+    ) {
+      continue;
+    }
     const changed = changedKeys(c.value.old, c.value.new);
     if (changed.size === 1 && changed.has('Annots')) {
-      const removed = refsOf(dictEntries(c.value.old)?.Annots).filter(
-        (n) => !refsOf(dictEntries(c.value.new)?.Annots).includes(n),
-      );
-      const added = refsOf(dictEntries(c.value.new)?.Annots).filter(
-        (n) => !refsOf(dictEntries(c.value.old)?.Annots).includes(n),
-      );
-      const touchesWidget = [...removed, ...added].some(
-        (n) =>
-          widgets.has(n) &&
-          !ctx.findings.some((f) => f.objectNumber === n && f.verdict === 'permitted'),
-      );
-      if (touchesWidget) {
+      const before = pageList(ctx, holders, c, 'old');
+      const after = pageList(ctx, holders, c, 'new');
+      const listObjects = [before?.holder, after?.holder].filter((h) => h != null);
+      if (!before || !after) {
+        // A list in an object this step left alone, which the transport did
+        // not read or which does not read as a list of references. What it
+        // held is then not among the evidence, so nothing shows what the
+        // change kept.
+        ctx.claimAll(c, rule, false);
+        for (const holder of listObjects) ctx.claimAll(holder, rule, false);
+        ctx.forbidden(
+          c,
+          rule,
+          'page /Annots points at a list object this revision did not write, and that list could not be read: what it held cannot be compared',
+        );
+        continue;
+      }
+      if (listChange(ctx, widgets, before.refs, after.refs) === 'widget') {
         ctx.forbidden(c, rule, 'page /Annots added or removed a form widget');
         continue;
       }
       ctx.claimAll(c, rule);
       ctx.permitted(c, rule, 'page /Annots changed');
+      for (const holder of listObjects) {
+        ctx.claimAll(holder, rule);
+        ctx.permitted(holder, rule, 'page /Annots, an object of its own, changed');
+      }
     }
+  }
+  // A list that is an object of its own and changes there: the page itself is
+  // not written. Acrobat adds a comment this way (fixture
+  // `signature-long-term/acrobat-lta+acrobat-comment.pdf`).
+  for (const number of holders.keys()) {
+    const c = ctx.byNum.get(number)!;
+    if (c.change !== 'modified' || ctx.isIdentical(c)) continue;
+    if (ctx.findings.some((f) => f.objectNumber === number && f.verdict === 'permitted')) continue;
+    if (listChange(ctx, widgets, refsOf(c.value.old), refsOf(c.value.new)) === 'widget') {
+      ctx.forbidden(c, rule, 'page /Annots added or removed a form widget');
+      continue;
+    }
+    ctx.claimAll(c, rule);
+    ctx.permitted(c, rule, 'page /Annots, an object of its own, changed');
   }
   for (const side of SIDES) {
     ctx.claimSubtree(
@@ -1038,9 +1398,7 @@ function ruleFieldLock(ctx: StepContext): void {
     ctx.forbidden(
       c,
       'field-lock',
-      field
-        ? `field "${field.name}" is locked by the signature`
-        : 'part of a locked field changed',
+      field ? `field "${field.name}" is locked by the signature` : 'part of a locked field changed',
     );
   }
 }

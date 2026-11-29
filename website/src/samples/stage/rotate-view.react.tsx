@@ -1,40 +1,52 @@
 import { Viewer, DocumentGate } from '@embedpdf/react/runtime';
 import type { OpenInput } from '@embedpdf/react/runtime';
-import { Stage, stagePlugin, useStage } from '@embedpdf/react/stage';
+import { Stage, stagePlugin, useStage, useStageState } from '@embedpdf/react/stage';
 import { RenderLayer, renderPlugin } from '@embedpdf/react/render';
 import { localEngine } from '@embedpdf/engine';
 
-import { Demo, Toolbar, Button, StageFrame, stageFill } from './_shared/chrome';
+import './rotate-view.css';
 
 const engine = localEngine();
-const plugins = [stagePlugin(), renderPlugin()];
+// The pages start a quarter turn round, like a scan that came out sideways.
+const plugins = [stagePlugin({ viewRotation: 90 }), renderPlugin()];
 
-const ebook = async (): Promise<OpenInput> => {
-  const response = await fetch('https://snippet.embedpdf.com/ebook.pdf');
-  return { kind: 'bytes', id: 'ebook', bytes: new Uint8Array(await response.arrayBuffer()) };
+const welcome = async (): Promise<OpenInput> => {
+  const response = await fetch('https://www.embedpdf.com/pdfs/welcome.pdf');
+  return { kind: 'bytes', id: 'welcome', bytes: new Uint8Array(await response.arrayBuffer()) };
 };
 
 function RotateButtons() {
   const stage = useStage();
+  const viewRotation = useStageState((state) => state.viewRotation);
+
   return (
-    <Toolbar>
-      <Button onClick={() => stage.rotateView(-90)}>⟲ Rotate left</Button>
-      <Button onClick={() => stage.rotateView(90)}>⟳ Rotate right</Button>
-    </Toolbar>
+    <div className="toolbar">
+      <button type="button" className="button" onClick={() => stage.rotateViewBy(-90)}>
+        ⟲ Rotate left
+      </button>
+      <output className="readout">{viewRotation}°</output>
+      <button type="button" className="button" onClick={() => stage.rotateViewBy(90)}>
+        ⟳ Rotate right
+      </button>
+      <button
+        type="button"
+        className="button"
+        disabled={viewRotation === 0}
+        onClick={() => stage.setViewRotation(0)}
+      >
+        Upright
+      </button>
+    </div>
   );
 }
 
 export default function App() {
   return (
-    <Viewer engine={engine} plugins={plugins} initialDocuments={[{ source: ebook }]}>
-      <Demo>
-        <DocumentGate fallback={<p>Loading…</p>}>
-          <RotateButtons />
-          <StageFrame height={420}>
-            <Stage style={stageFill}>{() => <RenderLayer />}</Stage>
-          </StageFrame>
-        </DocumentGate>
-      </Demo>
+    <Viewer engine={engine} plugins={plugins} initialDocuments={[{ source: welcome }]}>
+      <DocumentGate fallback={<p className="loading">Loading…</p>}>
+        <RotateButtons />
+        <Stage className="stage">{() => <RenderLayer />}</Stage>
+      </DocumentGate>
     </Viewer>
   );
 }

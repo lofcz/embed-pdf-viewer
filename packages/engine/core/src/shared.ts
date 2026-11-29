@@ -14,15 +14,60 @@ export type {
   OpenInputLayerSource,
   OpenInputById,
   OpenInputToken,
-  OpenInputShare,
+  OpenInputGrant,
+  OpenInputLayerFile,
+  OpenInputLayerFileSource,
   OpenOptions,
   TokenSource,
 } from './dto/OpenInput';
+export type {
+  GrantOpenRequest,
+  VisitorAnswers,
+  VisitorIdentityField,
+  VisitorIdentityRequest,
+} from './dto/GrantVisitor';
+export { grantOpenRequestOf, visitorIdentityRequestOf } from './dto/GrantVisitor';
 export type { DocumentMetadata, DocumentMetadataTrapped } from './dto/DocumentMetadata';
+export type {
+  DocumentOutline,
+  OutlineItem,
+  OutlineItemDraft,
+  OutlineItemPatch,
+} from './dto/DocumentOutline';
+export { OUTLINE_READ_LIMITS } from './dto/DocumentOutline';
+export { outlineItemAfter, outlineItemOfDraft, outlineItemWithChildren } from './outline/predict';
 export type { MetadataPatch } from './dto/MetadataPatch';
+export type { CustomMetadata } from './dto/CustomMetadata';
+export type { CustomMetadataPatch } from './dto/CustomMetadataPatch';
 export type { PageListSnapshot } from './dto/PageListSnapshot';
+export type { PageLabelSection, PageLabelStyle } from './dto/PageLabelSection';
 export type { NamedPageEntry, NamedPageTarget } from './dto/NamedPage';
-export type { PageLayout, PageBoxes, PageRotation } from './dto/PageLayout';
+export type { PageLayout, PageBoxes, PageTabOrder } from './dto/PageLayout';
+export {
+  compareStructurePositions,
+  tabOrderOf,
+  type TabOrderItem,
+  type TabOrderPage,
+} from './pages/tabOrder';
+export {
+  pagesAfter,
+  pagesAfterRestore,
+  pagesRelabelled,
+  reorderBackOf,
+  restoredPagesOf,
+  rotateBackOf,
+  scaleBackOf,
+  type PageList,
+  type PredictablePageOp,
+  type RestoredPage,
+} from './pages/predict';
+export {
+  labelAt,
+  sameSections,
+  sectionsAfterDelete,
+  sectionsAfterInsert,
+  sectionsAfterMove,
+} from './pages/labels';
 export type {
   PdfActionType,
   PdfActionNode,
@@ -37,8 +82,26 @@ export type {
   ActionReadBudget,
   SubmitFormFlags,
   SubmitFormPayload,
+  PdfActionWrite,
+  FieldScriptWrite,
+  FieldScriptEvent,
+  FieldActionsPatch,
+  WidgetActionEvent,
+  WidgetActionsPatch,
 } from './dto/PdfAction';
-export { decodeSubmitFormFlags } from './dto/PdfAction';
+export {
+  actionReadOf,
+  actionWriteOf,
+  decodeSubmitFormFlags,
+  encodeSubmitFormFlags,
+  fieldScriptOf,
+  isFieldScript,
+  needsScriptRight,
+  widgetActionsAfter,
+  widgetActionsOf,
+  writesScripts,
+  WIDGET_ACTION_EVENTS,
+} from './dto/PdfAction';
 
 // Canonical PDF-document geometry vocabulary (y-up, edges, browser-free).
 export type {
@@ -46,9 +109,11 @@ export type {
   PdfRect,
   PdfSize,
   PdfQuad,
+  PdfQuadPoints,
   PdfRotation,
   PdfOriginSize,
-  PdfQuadCorners,
+  PdfPointTurn,
+  WrittenPageBoxes,
   LinePoints,
   InkStroke,
   InkList,
@@ -62,8 +127,28 @@ export {
   pdfRectToOriginSize,
   pdfRectFromOriginSize,
   pdfQuadBounds,
-  pdfQuadCorners,
-  pdfQuadFromCorners,
+  normalizePdfQuad,
+  pdfRectTurnedBounds,
+  pdfQuarterTurnBox,
+  quarterTurnOf,
+  pdfRectIntersection,
+  isSamePdfRect,
+  pdfPointsBounds,
+  pdfPointTurned,
+  pdfPointUnturned,
+  pdfTurnOfDrawn,
+  pdfTurnOfUpright,
+  renderSize,
+  PRINT_PAPER,
+  printScale,
+  pageTransform,
+  renderAreaTransform,
+  renderMatrix,
+  renderTargetArea,
+  renderTransform,
+  DEFAULT_MEDIA_BOX,
+  pageBoxesOf,
+  pageRotationOf,
 } from './geometry';
 export type { PageTextSnapshot } from './dto/PageTextSnapshot';
 export type {
@@ -78,37 +163,65 @@ export { glyphLooseBounds, glyphLooseQuad, isRotatedGeometryRun } from './dto/Pa
 export type {
   PageImageHandle,
   PageImageBlobSource,
+  ImageSource,
   PageImageOptions,
   PageImageObjectUrl,
   PageImageResult,
   PageImageSource,
   PageNetworkRenderFormat,
   PageRaster,
+  PageLayerRights,
+  PagePictureRights,
+  PrintDpi,
   PageRenderBackground,
   PageRenderEncodedFormat,
   PageRenderFormat,
+  PageRenderImage,
+  PageRenderLayers,
   PageRenderOptions,
+  PageRenderRaster,
   PageRenderQuery,
   PageRenderTarget,
   PageRenderViewport,
+  PageScreenViewport,
 } from './dto/PageRender';
-export { createPageImageHandle } from './dto/PageRender';
+export {
+  checkImageQuality,
+  checkRenderUsage,
+  createPageImageHandle,
+  PAGE_THUMBNAIL_SIZE,
+  printDpiOf,
+  imageSourceOfBytes,
+  resolvePageLayers,
+} from './dto/PageRender';
+export type {
+  PageExtractFlatten,
+  PageExtractInput,
+  PageExtractOptions,
+  PageExtractRights,
+} from './dto/PageExtract';
+export { resolvePageExtract } from './dto/PageExtract';
+export {
+  ANNOTATION_APPEARANCE_MODES,
+  appearanceModesOf,
+  shownAppearances,
+} from './dto/AnnotationRender';
 export type {
   AnnotationAppearanceMode,
   AnnotationAppearanceRenderOptions,
   AnnotationAppearanceImageOptions,
   AnnotationAppearancesQuery,
+  WidgetAppearancesQuery,
   AnnotationAppearanceRaster,
   AnnotationAppearancesResult,
   AnnotationAppearanceImage,
   AnnotationAppearanceImagesResult,
-  AnnotationAppearanceManifestEntry,
-  AnnotationAppearanceManifest,
+  AnnotationAppearanceBatchEntry,
+  AnnotationAppearanceBatch,
 } from './dto/AnnotationRender';
 export type { CachePins } from './dto/CachePins';
 export { DEFAULT_PDF_SAVE_MODE } from './dto/PdfSaveMode';
-export type { SessionKind } from './dto/SessionKind';
-export type { PdfSaveMode } from './dto/PdfSaveMode';
+export type { DownloadOptions, PdfSaveMode } from './dto/PdfSaveMode';
 export type {
   FontEmbeddingPermission,
   FontHandle,
@@ -116,6 +229,20 @@ export type {
   FontKey,
   FontSpec,
 } from './dto/FontSpec';
+export type {
+  CodePointRange,
+  Font,
+  FontFormat,
+  FontList,
+  FontProgram,
+  FontProgramInfo,
+  FontResolution,
+  FontResolveRequest,
+  FontResolveRun,
+  FontRestriction,
+  FontSource,
+  ResolvedFontRun,
+} from './dto/DocumentFonts';
 export type {
   RichTextAlign,
   RichTextBody,
@@ -130,50 +257,68 @@ export type {
   RichTextRunStyle,
   RichTextScript,
 } from './dto/RichText';
-export { richTextPlainText, richTextParagraphsFromPlainText } from './dto/RichText';
+export {
+  DEFAULT_RICH_TEXT_BODY,
+  richTextPlainText,
+  richTextParagraphsFromPlainText,
+} from './dto/RichText';
 
 export { EngineError, serializeError, deserializeError } from './errors/EngineError';
 export type { SerializedEngineError, EngineErrorOptions } from './errors/EngineError';
-export { EngineErrorCode } from './errors/EngineErrorCode';
+export { EngineErrorCode, isEngineErrorCode } from './errors/EngineErrorCode';
 
 export { isValidPageObjectNumber } from './identity/PageObjectNumber';
 export type { PageObjectNumber } from './identity/PageObjectNumber';
-export type { AnnotationStableId } from './identity/AnnotationStableId';
-export { encodeStableIdKey, decodeStableIdKey } from './identity/AnnotationStableId';
+export type { PageRef } from './identity/PageRef';
+export { toPageRef, pageRefsEqual, encodePageKey, decodePageKey } from './identity/PageRef';
+export type { OutlineItemRef } from './identity/OutlineItemRef';
+export { toOutlineItemRef, outlineItemRefsEqual } from './identity/OutlineItemRef';
+export { generateUuid, generateUuidV7 } from './identity/uuid';
 export type { AnnotationRef } from './identity/AnnotationRef';
-export type { AnnotationIdentityQuality } from './identity/AnnotationIdentityQuality';
-
-export { revisionTokensEqual } from './revision/RevisionToken';
-export type { RevisionToken } from './revision/RevisionToken';
-export type { PageState } from './revision/PageState';
 export {
-  UNKNOWN_WEAK_ANNOTATION_STATE,
-  knownWeakAnnotationState,
-} from './revision/WeakAnnotationState';
-export type { WeakAnnotationState } from './revision/WeakAnnotationState';
+  OBJECT_NUMBER_CEILING,
+  OBJECT_NUMBER_ISSUE_LIMIT,
+  formatObjectNumberRanges,
+  objectNumbersIn,
+  parseObjectNumberRanges,
+} from './identity/ObjectNumbers';
+export type {
+  EditSessionAccess,
+  EditSessionStatus,
+  ObjectNumberPool,
+  ObjectNumberRange,
+  ObjectNumbersLost,
+} from './identity/ObjectNumbers';
+export { encodeAnnotKey, decodeAnnotKey } from './identity/AnnotationRef';
 
+export { colorOf, rgbOf, sameColor } from './annotation/color';
 export type {
   Color,
-  Point,
-  Rect,
-  Size,
-  Rotation,
   LineEnding,
   LineEndings,
   AnnotationFlags,
   AnnotationReplyType,
   AnnotationBorderStyle,
-  PdfRectDifferences,
+  DrawnBorderStyle,
+  WidgetBorderStyle,
+  WidgetCheckStyle,
+  WidgetLayout,
   StandardFont,
-  FreeTextFont,
+  FontName,
   TextAlignment,
+  VerticalAlignment,
   FreeTextIntent,
   CaretIntent,
   StrikeoutIntent,
   InkIntent,
   BlendMode,
 } from './annotation/primitives';
+export { STANDARD_FONTS } from './annotation/primitives';
 export { NO_ANNOTATION_FLAGS } from './annotation/primitives';
+export { ANNOTATION_FIELD_NAMES, ANNOTATION_RESOURCE_ROLES } from './annotation/field-names';
+export { ANNOTATION_FIELD_SPACES } from './annotation/field-spaces';
+export type { MeasuredFieldSpace } from './annotation/field-spaces';
+export type { FieldSpace } from './annotation/declaration';
 
 export type { AnnotationBase } from './annotation/base';
 export type { AnnotationDraftBase } from './annotation/draft-base';
@@ -186,38 +331,142 @@ export {
   subtypeFromCode,
 } from './annotation/subtype';
 export type { AnnotationSubtype } from './annotation/subtype';
+export { familyOfSubtype } from './annotation/family';
+export type { AnnotationFamily } from './annotation/family';
+export { canChangeKind, fieldTheKindCannotHold, siblingKindsOf } from './annotation/siblings';
 
-// Inline binary payloads (stamp images, future embedded files) — zod-free.
+// Binary payloads — zod-free.
 export type {
   BinarySource,
   BinaryPayload,
   WireResource,
   WireResourceMap,
-  ResourceRef,
 } from './resource/BinarySource';
 export { resolveBinarySource } from './resource/BinarySource';
+export type { DateInput, IsoDateTime } from './dto/IsoDateTime';
+export { compareIsoDateTime } from './dto/IsoDateTime';
 export type { BinaryMetadata, BinaryMimeType } from './resource/binaryMetadata';
 export { sniffBinaryMetadata } from './resource/binaryMetadata';
-export { normalizeAnnotationDraft, normalizeAnnotationPatch } from './annotation/normalize';
-// Deep import keeps `shared` zod-free (the kind barrel pulls schemas).
-export { normalizeAttachmentFileSource } from './annotation/kinds/file-attachment/normalize';
-export type { NormalizedDraft, NormalizedPatch } from './annotation/normalize';
+export type {
+  AnnotationResources,
+  AnnotationResourceRole,
+  ResourceBytes,
+  WireAnnotationResources,
+} from './annotation/resources';
+export {
+  ANNOTATION_RESOURCE_ROLE_NAMES,
+  annotationResourceBuffers,
+  assertAnnotationResources,
+  hasAnnotationResources,
+  withFileFromResource,
+  resolveAnnotationResources,
+} from './annotation/resources';
+export { normalizeAttachmentFileSource } from './dto/normalizeAttachmentFileSource';
+
+// Bundles: rows and their resources, to move between documents in one call,
+// and the JSON file that holds one. What every family shares, then
+// annotations.
+export type {
+  BundleImportPages,
+  BundleImportTarget,
+  BundleKind,
+  BundlePage,
+  ResourceId,
+} from './transfer/bundle';
+export { bundlePageMapping, resourceIdOf } from './transfer/bundle';
+export type { BundleLimits } from './transfer/bundleLimits';
+export { assertWithinLimit, DEFAULT_BUNDLE_LIMITS, manifestBytesOf } from './transfer/bundleLimits';
+export type { BundleCodec, BundleFileSpec, BundleTransferOptions } from './transfer/codec';
+export { bundleCodec } from './transfer/codec';
+export type {
+  AnnotationBundle,
+  AnnotationBundleItem,
+  WireAnnotationBundle,
+} from './transfer/AnnotationBundle';
+export type { AnnotationExportSelection } from './transfer/exportSelection';
+export type {
+  AnnotationDropReason,
+  AnnotationImportDrop,
+  AnnotationImportOptions,
+  AnnotationImportBody,
+  AnnotationImportResult,
+} from './transfer/annotationImport';
+export { annotationImportFacts } from './transfer/annotationImport';
+export type {
+  AnnotationCopyOptions,
+  AnnotationCopyPlacement,
+  AnnotationCopyPlan,
+  AnnotationCopyResult,
+  PlannedAnnotationCopy,
+} from './transfer/annotationCopy';
+export { planAnnotationCopies } from './transfer/annotationCopy';
+export { closeExportSelection } from './transfer/exportSelection';
+export { mapPageRefs, pageRefsIn } from './transfer/pageRefs';
+export {
+  assertAnnotationBundle,
+  assertAnnotationBundleManifest,
+} from './transfer/AnnotationBundle';
+export { AnnotationTransfer } from './transfer/AnnotationTransfer';
+// Form bundles: whole fields with their widgets, to copy a form's design or
+// fill it again, and the JSON file that holds one.
+export type {
+  FormBundle,
+  FormBundleField,
+  FormBundleWidget,
+  WireFormBundle,
+} from './transfer/FormBundle';
+export {
+  assertFormBundle,
+  assertFormBundleManifest,
+  completeFormBundle,
+} from './transfer/FormBundle';
+export { FormTransfer } from './transfer/FormTransfer';
+export type { FormExportRows, FormExportSelection } from './transfer/formExport';
+export { fieldMatches, formExportRowsOf } from './transfer/formExport';
+export type {
+  FormImportBody,
+  FormImportDrop,
+  FormImportDropReason,
+  FormImportOptions,
+  FormImportResult,
+  FormValuesImportBody,
+  FormValuesImportDrop,
+  FormValuesImportDropReason,
+  FormValuesImportOptions,
+  FormValuesImportResult,
+  WidgetFlags,
+} from './transfer/formImport';
+export { formImportFacts, formValuesImportFacts, WIDGET_FLAG_NAMES } from './transfer/formImport';
+export type {
+  FormCopyOptions,
+  FormCopyPlacement,
+  FormCopyPlan,
+  FormCopyResult,
+  PlannedFieldCopy,
+} from './transfer/formCopy';
+export { copyNameOf, fieldNameTaken, planFormCopies } from './transfer/formCopy';
+export { widgetFlagsOf, widgetPlacementOf } from './transfer/formFieldCreates';
 
 // Attachment vocabulary — one set of file metadata fields shared by the
-// file-attachment kind and the document-level EmbeddedFiles service.
+// file-attachment kind and the document-level attachments service.
 export type {
   AttachmentFileBase,
   AttachmentFileSource,
   AttachmentFileInfo,
-  EmbeddedFileItem,
-  EmbeddedFileRef,
+  Attachment,
+  AttachmentList,
+  AttachmentRef,
   AttachmentContent,
+  WireAttachmentFile,
 } from './dto/Attachment';
+export { ATTACHMENT_LIMITS, toAttachmentRef } from './dto/Attachment';
 export type {
   AttachmentCreateResult,
   AttachmentDeleteResult,
-  AttachmentsCache,
+  AttachmentMutationMeta,
+  AttachmentRestoreResult,
 } from './mutation/AttachmentMutationResults';
+export { deletedAttachmentOf } from './mutation/AttachmentMutationResults';
 
 export type {
   AnnotationKindModule,
@@ -228,69 +477,63 @@ export type {
 export type {
   AnnotationKind,
   AnnotationSubtypeOfKind,
-  AnnotationDTO,
+  Annotation,
   AnnotationDraft,
   AnnotationPatch,
-  WireAnnotationDraft,
-  WireAnnotationPatch,
-  HighlightAnnotationDTO,
+  HighlightAnnotation,
   HighlightDraft,
   HighlightPatch,
-  UnderlineAnnotationDTO,
+  UnderlineAnnotation,
   UnderlineDraft,
   UnderlinePatch,
-  SquigglyAnnotationDTO,
+  SquigglyAnnotation,
   SquigglyDraft,
   SquigglyPatch,
-  StrikeoutAnnotationDTO,
+  StrikeoutAnnotation,
   StrikeoutDraft,
   StrikeoutPatch,
-  CircleAnnotationDTO,
+  CircleAnnotation,
   CircleDraft,
   CirclePatch,
-  SquareAnnotationDTO,
+  SquareAnnotation,
   SquareDraft,
   SquarePatch,
-  PolygonAnnotationDTO,
+  PolygonAnnotation,
   PolygonDraft,
   PolygonPatch,
-  PolylineAnnotationDTO,
+  PolylineAnnotation,
   PolylineDraft,
   PolylinePatch,
-  LineAnnotationDTO,
+  LineAnnotation,
   LineDraft,
   LinePatch,
-  LinkAnnotationDTO,
+  LinkAnnotation,
   LinkDraft,
   LinkPatch,
-  InkAnnotationDTO,
+  InkAnnotation,
   InkDraft,
   InkPatch,
-  FreeTextAnnotationDTO,
+  FreeTextAnnotation,
   FreeTextDraft,
   FreeTextPatch,
-  CaretAnnotationDTO,
+  CaretAnnotation,
   CaretDraft,
   CaretPatch,
-  RedactAnnotationDTO,
+  RedactAnnotation,
   RedactDraft,
   RedactPatch,
-  TextAnnotationDTO,
+  TextAnnotation,
   TextDraft,
   TextPatch,
   NoteIcon,
-  StampAnnotationDTO,
+  StampAnnotation,
   StampDraft,
   StampPatch,
-  StampWireDraft,
-  StampWirePatch,
   StampFit,
-  FileAttachmentAnnotationDTO,
+  FileAttachmentAnnotation,
   FileAttachmentDraft,
-  FileAttachmentWireDraft,
   FileAttachmentPatch,
   FileAttachmentIcon,
-  WireAttachmentFile,
   ShapeAnnotationFields,
   ShapeDraftFields,
   ShapePatchFields,
@@ -306,23 +549,33 @@ export type {
   VertexAnnotationFields,
   VertexDraftFields,
   VertexPatchFields,
-  UnsupportedAnnotationDTO,
+  UnsupportedAnnotation,
   UnsupportedDraft,
   UnsupportedPatch,
-  WidgetAnnotationDTO,
+  WidgetAnnotation,
   WidgetDraft,
   WidgetPatch,
+  PopupAnnotation,
+  PopupDraft,
+  PopupPatch,
+  AnnotationDeclaration,
+  CreateOf,
+  ReadOf,
+  UpdateOf,
 } from './annotation/kinds';
 
-export type {
-  AnnotationListPageSnapshot,
-  AnnotationListSnapshotAllPages,
-} from './annotation/AnnotationListSnapshot';
+export { concatAnnotationLists } from './annotation/AnnotationList';
+export type { AnnotationList, AnnotationListOptions } from './annotation/AnnotationList';
 
-export { classifyRelation, buildThreads, refKey } from './annotation/relationships';
+export { classifyRelation, buildThreads, deletedWith } from './annotation/relationships';
+export { annotationKey } from './identity/annotationKey';
 export type { AnnotationRelationKind, AnnotationThread } from './annotation/relationships';
 
-export { buildCommentThreads, isStateAnnotation } from './annotation/comments';
+export {
+  buildCommentThreads,
+  isStateAnnotation,
+  standardStateModelOf,
+} from './annotation/comments';
 export type {
   BuildCommentThreadsOptions,
   CommentThread,
@@ -332,57 +585,108 @@ export type {
 
 export type { DocumentManifest, ManifestPage } from './dto/DocumentManifest';
 export type { LayerScopes, LayerScopePlane } from './dto/LayerScopes';
-export type { PdfDestination } from './dto/PdfDestination';
-export type { PdfLinkTarget, PdfLinkTargetWritable } from './dto/PdfLinkTarget';
+export type { PageDestination, PdfDestination } from './dto/PdfDestination';
+export type {
+  PdfLinkTarget,
+  PdfLinkTargetWritable,
+  PdfStandardNamedAction,
+} from './dto/PdfLinkTarget';
+export { actionTreeOf } from './dto/PdfLinkTarget';
 export type { CacheDelta, MutationMeta } from './mutation/MutationMeta';
 export type { AnnotationListMutationMeta } from './mutation/AnnotationListMutationMeta';
-export {
-  changesAnnotationList,
-  shiftsExistingAnnotationIndices,
-  invalidatesWeakIndexRefs,
-} from './mutation/AnnotationMutationImpactPolicy';
-export type { AnnotationMutationKind } from './mutation/AnnotationMutationImpactPolicy';
-export type { RefetchReason } from './mutation/RefetchReason';
 export type {
   AnnotationCreateResult,
   AnnotationUpdateResult,
   AnnotationDeleteResult,
-  AnnotationMoveResult,
+  AnnotationReorderResult,
 } from './mutation/AnnotationMutationResults';
+export { deletedAnnotationsOf } from './mutation/AnnotationMutationResults';
 export type {
   AppearanceAction,
+  AppearanceChange,
   AppearanceImpact,
   AppearanceOutcome,
 } from './annotation/appearance';
-export { appearanceImpactOf, semanticEqual } from './annotation/appearance';
-export type { FormFieldRef, FormWidgetRef } from './identity/FormFieldRef';
+export {
+  appearanceChangeOf,
+  translatedAnnotation,
+  appearanceImpactOf,
+  semanticEqual,
+  UNBAKED_KINDS,
+} from './annotation/appearance';
+export { pdfAppearanceTurnOf } from './annotation/appearanceTurn';
+export { DRAWN_RECT_KINDS } from './annotation/shapeForRect';
+export {
+  annotationPatchBetween,
+  assertDeclaredFields,
+  assertRichTextAgreement,
+  mergeAnnotationPatch,
+  resolveMeasurementDraft,
+  touchesCaption,
+  type DraftResolveOptions,
+  type PlacedDraft,
+  type ResolveOptions,
+} from './annotation/resolve';
+export {
+  ANNOTATION_DEFAULTS,
+  annotationDefaultsOf,
+  type AnnotationDefaults,
+} from './annotation/defaults';
+export {
+  faceForFontName,
+  familyKey,
+  fontNameForFace,
+  isStandardFontName,
+  standardFamilyOf,
+  standardFontForFace,
+  STANDARD_FACES,
+  type DescribeFont,
+  type FaceRequest,
+  type KeyForFace,
+} from './annotation/fontFaces';
+
+// Page space: positions from the top-left of a page's visible box, y down.
+export type { PageBox, PagePoint, PageQuad } from './geometry';
+export type {
+  PageRenderMatrix,
+  PageRenderTransform,
+  PageTransformOptions,
+  PixelBox,
+  PixelPoint,
+  PixelQuad,
+} from './geometry';
+export { pageBoxOf, pagePointOf, pageQuadOf, pdfPointOf, pdfQuadOf, pdfRectOf } from './geometry';
+export * from './pageSpace';
+export type { FormFieldRef, FormWidget } from './identity/FormFieldRef';
+export { formWidget, toFieldRef } from './identity/FormFieldRef';
 export { encodeFieldRefKey, decodeFieldRefKey } from './identity/FormFieldRef';
 export type {
-  FormFieldFamily,
+  FormFieldKind,
   FormFieldOrigin,
-  FormFieldFlags,
   ToggleFieldWidget,
+  FormFieldWidget,
   FormFieldOption,
   FormFieldBase,
-  TextFieldDTO,
-  CheckboxFieldDTO,
-  RadioFieldDTO,
-  ComboBoxFieldDTO,
-  ListBoxFieldDTO,
-  PushButtonFieldDTO,
-  SignatureFieldDTO,
-  UnknownFieldDTO,
-  FormFieldDTO,
+  TextField,
+  CheckboxField,
+  RadioField,
+  ComboBoxField,
+  ListBoxField,
+  PushButtonField,
+  SignatureField,
+  UnknownField,
+  FormField,
 } from './forms/field';
 export type { FormValueEntry } from './forms/value-entry';
 export type {
   WidgetStyleFields,
   WidgetStyleDraftFields,
   WidgetStylePatchFields,
+  WidgetAppearance,
 } from './annotation/kinds/widget.shared';
+export { WIDGET_STYLE_NAMES } from './annotation/kinds/widget/styleNames';
 export type { FormKind, FormSnapshot } from './forms/snapshot';
 export type {
-  WidgetAppearance,
   WidgetPlacement,
   FormFieldOptionInput,
   TextFieldDraft,
@@ -390,29 +694,98 @@ export type {
   RadioFieldDraft,
   ComboBoxFieldDraft,
   ListBoxFieldDraft,
+  PushButtonFieldDraft,
+  SignatureFieldDraft,
   FormFieldDraft,
 } from './forms/draft';
+export { draftWritesScripts } from './forms/draft';
+export { placedWidgetOf, type PlacedWidget } from './forms/placement';
 export type {
   TextFieldPatch,
   CheckboxFieldPatch,
   RadioFieldPatch,
   ComboBoxFieldPatch,
   ListBoxFieldPatch,
+  PushButtonFieldPatch,
+  SignatureFieldPatch,
   FormFieldPatch,
 } from './forms/patch';
-export type { FormFieldValue, FormDataFormat } from './forms/value';
+export type { FormFieldValue } from './forms/value';
+export { fieldValueOf } from './forms/value';
+export {
+  assertChoiceDefault,
+  fieldValueWriteOf,
+  isAtDefault,
+  isNoOpWrite,
+  valueEntriesEqual,
+  type ChoiceDefaultTarget,
+  type FieldValueWrite,
+} from './forms/write';
+export {
+  fieldAfterReset,
+  fieldAfterValue,
+  formFieldAfter,
+  defaultEntryOfDraft,
+  formFieldOfDraft,
+  topRowOf,
+  widgetsAfterDisplay,
+  type FieldDraftContext,
+  type FieldWithWidgets,
+} from './forms/predict';
+export { fitWidgetToFamily, widgetAfterPatch } from './forms/widgets';
 export type {
   FormSubmissionEntry,
   FormSubmissionRequest,
   FormSubmissionReceipt,
 } from './forms/submission';
-export type {
-  FormFieldDisplay,
-  FormEffect,
-  FormEffectStatus,
-  FormEffectResult,
-  FormEffectsResult,
-} from './forms/effects';
+export type { FormFieldDisplay, FormEffect } from './forms/effects';
+export { formEffectOps } from './forms/effects';
+export {
+  isDatePattern,
+  isTimePattern,
+  STANDARD_DATE_PATTERNS,
+  STANDARD_TIME_PATTERNS,
+} from './forms/datePattern';
+export {
+  formatOfActions,
+  formatsEqual,
+  formatWriteOf,
+  isWritableFormat,
+  scriptsOfFormat,
+  takesFormat,
+  type FormFieldFormat,
+  type FormFieldFormatWritable,
+} from './forms/format';
+export {
+  checkedPlaceholder,
+  FIELD_PLACEHOLDER_MAX_LENGTH,
+  isFieldPlaceholder,
+} from './forms/placeholder';
+export {
+  assertTakesImage,
+  assertTakesImageDraft,
+  IMPORT_ICON_SCRIPT,
+  imageFieldWidgetActions,
+  importIconAction,
+  isImportIconScript,
+  pressImportsIcon,
+  pressPatchOf,
+  pressWriteOf,
+  takesImageOf,
+  takesImageWriteOf,
+  type PressEvent,
+  type PressWrite,
+  type WidgetPress,
+} from './forms/takesImage';
+export { checkedPurpose, isFieldPurpose } from './forms/purpose';
+export {
+  assignmentAfter,
+  assignmentOfGroup,
+  assignmentsEqual,
+  draftAssignment,
+  groupIdOfAssignment,
+  type FieldAssignment,
+} from './forms/assignment';
 export type {
   BaseVersionInfo,
   DigestAlgorithm,
@@ -422,14 +795,17 @@ export type {
   DocumentVersionRef,
   FieldLockAction,
   FieldLockSpec,
+  FieldSignatureLock,
   ModificationLevel,
   PdfRevision,
-  SignatureAbortResult,
+  SignatureCancelResult,
+  SignatureSignerInput,
+  SignatureAppearance,
   SignatureAppearanceInput,
   SignatureCompleteInput,
   SignatureCompleteResult,
   SignatureCoverage,
-  SignatureDTO,
+  Signature,
   SignatureKind,
   SignaturePrepareInput,
   SignaturePrepared,
@@ -438,7 +814,18 @@ export type {
   SignatureSnapshot,
   SignatureSubFilter,
   SignedDocumentPolicy,
+  ValidationInfo,
+  ValidationInfoAddResult,
+  ValidationInfoCounts,
+  ValidationInfoKind,
 } from './signature/types';
+export { resolveSignatureAppearance, signatureAppearanceBytes } from './signature/appearance';
+export type { SignatureAppearanceBytes } from './signature/appearance';
+export {
+  VALIDATION_INFO_KINDS,
+  VALIDATION_INFO_LIMITS,
+  validationInfoEntryProblem,
+} from './signature/validationInfo';
 export type {
   AnalyzeInput,
   ChangeAnalysis,
@@ -457,6 +844,7 @@ export type {
   RevisionStructure,
   StepInput,
   StepVerdict,
+  UnwrittenObject,
 } from './signature/analysis/types';
 export {
   changedKeys,
@@ -473,6 +861,7 @@ export {
   refsOf,
   restrictionsOf,
   stableStringify,
+  unwrittenObjectsToRead,
   worstVerdict,
   EdgeResolver,
   DEFAULT_EDGE_RESOLVER_BUDGET,
@@ -480,9 +869,14 @@ export {
 } from './signature/analysis';
 export type { EdgeResolverBudget, ResolvedUsage } from './signature/analysis';
 export {
+  PROTECTABLE_CAPABILITIES,
   SIGNATURE_POLICY_VERSION,
   deriveProtection,
+  describeProtection,
   fieldLockFor,
+  fieldLockRefusing,
+  fieldSignatureLockOf,
+  isProtectableCapability,
   levelAllows,
   levelFromPermission,
   lockCovers,
@@ -490,31 +884,39 @@ export {
   minLevel,
   protectedCapabilities,
 } from './signature/protection';
+export type { ProtectableCapability } from './signature/protection';
+export { deletedFieldOf, formResetFacts } from './mutation/FormMutationResults';
 export type {
+  FormMutationMeta,
   FormSetValueResult,
-  FormImportResult,
-  FormDataExport,
+  FormResetResult,
   FormRepairResult,
   FormFieldCreateResult,
   FormFieldUpdateResult,
   FormFieldDeleteResult,
+  FormWidgetDeleteResult,
   FormWidgetLinkResult,
+  FormWidgetRestoreResult,
+  FormWidgetRows,
+  FormWidgetsReorderResult,
+  FormCalculationsReorderResult,
+  FormWidgetUpdateResult,
 } from './mutation/FormMutationResults';
 // Search: contract types + the pure match/anchor stages. The matcher and
 // line-merge are exported (not just types) because the local worker, the
-// server, and the conformance suite all run the SAME code — parity between
+// server, and the conformance suite all run the same code — parity between
 // engines is a design invariant, not a test hope.
+export { searchQueryOf } from './search/types';
 export type {
   SearchQuery,
-  SearchMode,
-  SearchSliceBudget,
+  SearchLimit,
   SearchRequest,
   SearchSnippet,
   SearchMatch,
   SearchSlice,
 } from './search/types';
 export { SEARCH_FOLD_VERSION, foldText, toOriginalRange } from './search/fold';
-export type { FoldOptions, FoldedText, SearchMatchRange } from './search/fold';
+export type { FoldOptions, FoldedText } from './search/fold';
 export { foldOptionsFor, matchLiteral, wordAt, wordBefore } from './search/literal';
 export {
   SEARCH_REGEX_MAX_LENGTH,
@@ -530,35 +932,33 @@ export type {
 } from './search/regex';
 export { matchPageText } from './search/matcher';
 export { SEARCH_SNIPPET_CONTEXT, buildSnippet } from './search/snippet';
-export { searchRectsForRange, searchSegmentsForRange } from './search/rects';
+export { createPdfTextLayout } from './text/layout';
+export type { PdfTextSegment, TextLayout } from './text/layout';
+export type { PageTextRange, TextRange } from './text/TextRange';
 export {
-  buildPageTextLayout,
-  expandTextRangeToLine,
-  expandTextRangeToWord,
-  textGlyphAt,
-  textGlyphQuad,
-  textSegmentsForRange,
-} from './text/layout';
-export type {
-  PageTextLayout,
-  PdfTextSegment,
-  TextLayoutFrame,
-  TextLayoutGlyph,
-  TextLayoutRun,
-} from './text/layout';
-export {
+  PAGE_TEXT_VERSION,
   boundaryTextOffset,
   charBoundaryAtTextOffset,
   charMapViolation,
   charRangeForTextOffsets,
-  sliceTextByChars,
+  isNoncharacter,
+  sliceText,
+  toPageText,
 } from './text/charmap';
 export type { CharBoundaryBias, CharMapAnchor } from './text/charmap';
-export { searchContentEpoch, canonicalSearchQuery } from './search/epoch';
+export { LINE_BREAKS_VERSION, toLineBreaks } from './text/lineBreaks';
+export { canonicalSearchQuery } from './search/canonicalQuery';
 
-export type { PageMoveInput } from './mutation/PageMoveInput';
-export type { PageMoveResult, PageMoveCache } from './mutation/PageMoveResult';
-export type { PageStructureCache } from './mutation/PageStructureCache';
+export type { PageReorderInput } from './mutation/PageReorderInput';
+export type { PageReorderResult } from './mutation/PageReorderResult';
+export { anchorOf, positionIndex, reorderPart, reorderedList } from './mutation/ListPosition';
+export type {
+  AnnotationPosition,
+  FieldPosition,
+  ListPosition,
+  OutlinePosition,
+  PagePosition,
+} from './mutation/ListPosition';
 export type { PageNameInput, PageRemoveNameInput } from './mutation/PageNameInput';
 export type { PageNameResult } from './mutation/PageNameResult';
 export type {
@@ -572,9 +972,43 @@ export type { PageRotateResult } from './mutation/PageRotateResult';
 export type { PageDeleteInput } from './mutation/PageDeleteInput';
 export type { PageDeleteResult } from './mutation/PageDeleteResult';
 export type { PageInsertResult } from './mutation/PageInsertResult';
+export type { PageRestoreResult } from './mutation/PageRestoreResult';
 export type { PageInsertBlankSpec } from './mutation/PageInsertBlankInput';
+export { opIdOf } from './mutation/WriteOptions';
+export {
+  isSkippedItem,
+  isUndoChange,
+  itemWrote,
+  objectNumbersNamedBy,
+  objectNumbersReferencedBy,
+  resolveChangeResources,
+} from './mutation/Change';
+export { changeFingerprint, isKeptRefusal } from './mutation/changeOutcome';
+export type {
+  AnnotationImportOp,
+  FormImportOp,
+  Change,
+  ChangeAnswer,
+  ChangeOp,
+  RecordedChange,
+  RecordedOp,
+  ChangeItem,
+  ChangeResult,
+  ChangeItemType,
+  SkippedChangeItem,
+} from './mutation/Change';
+export type {
+  WriteOptions,
+  AnnotationCreateOptions,
+  AnnotationUpdateOptions,
+  FlattenWriteOptions,
+  PageInsertOptions,
+  FormFieldCreateOptions,
+  FormWidgetAddOptions,
+} from './mutation/WriteOptions';
 export { PAGE_INSERT_BLANK_MAX_COUNT } from './mutation/PageInsertBlankInput';
 export type {
+  FlattenOptions,
   PageFlattenInput,
   PageFlattenUsage,
   PageFlattenStatus,
@@ -587,7 +1021,18 @@ export type {
   RedactionApplyItemResult,
   RedactionApplyResult,
 } from './mutation/RedactionApplyResult';
-export type { MetadataUpdateResult, MetadataCache } from './mutation/MetadataUpdateResult';
+export type { MetadataUpdateResult } from './mutation/MetadataUpdateResult';
+export type {
+  OutlineCreateResult,
+  OutlineDeleteResult,
+  OutlineMoveResult,
+  OutlineMutationMeta,
+  OutlineOrder,
+  OutlineRestoreResult,
+  OutlineUpdateResult,
+} from './mutation/OutlineMutationResults';
+export { deletedOutlineItemsOf } from './mutation/OutlineMutationResults';
+export type { CustomMetadataUpdateResult } from './mutation/CustomMetadataUpdateResult';
 
 export type {
   AnnotationActor,
@@ -595,32 +1040,72 @@ export type {
   CollabEntity,
   CollabFilter,
   DocCapability,
-  IdentityClaims,
+  FieldAction,
+  FieldFilter,
+  Identity,
+  PluginPermission,
+  PluginPermissions,
   ParsedCapability,
   ParsedCollab,
+  ParsedPluginPermission,
   ParsedScope,
   ParsedVirtual,
   ParsedWildcard,
-  PdfBits,
+  PdfPermissionFlags,
 } from './auth/scope';
-export { PDF_BITS, decodePdfBits } from './auth/scope';
-export { parseScope, validateScopeArray } from './auth/scope';
+export { PDF_BITS, permissionFlagsOf } from './auth/scope';
+export {
+  CORE_NAMESPACES,
+  isPluginId,
+  parseScope,
+  pluginOfPermission,
+  validateScopeArray,
+} from './auth/scope';
 export { InvalidScope, MissingIdentity, PermissionDenied } from './auth/scope';
+export type { AnnotationAuthority, ChangeAuthority, FieldWriteAction } from './auth/scope';
+export {
+  annotationWriteCapabilities,
+  annotationWriteCapability,
+  authorizeAnnotationCreate,
+  allowsCapability,
+  authorizeCapability,
+  authorizeUnprotected,
+  authorizeAnnotationDelete,
+  authorizeAnnotationUpdate,
+  allowsFieldWrite,
+  allowsSomeFieldWrite,
+  authorizeFieldAssignment,
+  authorizeFieldGroup,
+  authorizeFieldWrite,
+} from './auth/scope';
 export type { CollabTarget } from './auth/scope';
+export { collabTargetOf } from './auth/scope';
 export {
   checkAnyCapability,
+  checkAnyFieldAction,
   checkCapability,
   checkCollab,
+  checkFieldAction,
+  checkPluginPermission,
+  fieldRightsOf,
+  type FieldGroupRight,
+  type FieldRights,
   checkSetGroup,
   expandedCapabilities,
   expandRawScope,
   filterMatches,
+  pluginPermissionsOf,
+  scopeNotCovered,
 } from './auth/scope';
 export { caps, collab, materializePdfPermissions, pdfPermissions } from './auth/scope';
 
-// NOTE: CDN-shaped surface (DOC_RESOURCES, cdnCoverageForScope, applyCdnAccess,
-// CdnCoverageEntry, etc.) is deliberately NOT re-exported here. It lives under
+// Note: CDN-shaped surface (DOC_RESOURCES, cdnCoverageForScope, applyCdnAccess,
+// CdnCoverageEntry, etc.) is deliberately not re-exported here. It lives under
 // `@embedpdf/engine-core/wire` only, because it is HTTP-wire territory: server
 // route guards and the cloud SDK consume it, and engine-local must not pull it
-// into its bundle. See ENGINE_CORE_BOUNDARIES.md (or wire/cdn/README.md) for
-// the rationale and where to import from.
+// into its bundle.
+
+export * from './dto/Measure';
+export * from './measure';
+
+export type { PageScaleResult } from './mutation/PageScaleResult';

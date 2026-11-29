@@ -1,0 +1,31 @@
+<script setup lang="ts">
+import { DocumentGate, Viewer } from '@embedpdf/vue/runtime';
+import type { OpenInput } from '@embedpdf/vue/runtime';
+import { stagePlugin } from '@embedpdf/vue/stage';
+import { renderPlugin } from '@embedpdf/vue/render';
+import { interactionPlugin } from '@embedpdf/vue/interaction';
+import { commandsPlugin, standardCommands } from '@embedpdf/vue/commands';
+import { cloudEngine } from '@cloudpdf/engine';
+import ShortcutArea from './ShortcutArea.vue';
+
+import '../shortcuts.css';
+
+const engine = cloudEngine();
+const plugins = [
+  stagePlugin(),
+  renderPlugin(),
+  interactionPlugin(),
+  commandsPlugin({ commands: standardCommands }),
+];
+
+const welcome: OpenInput = { kind: 'grant', grant: 'shr_gvpJcG1ULUMon19C0D1wODSY' };
+</script>
+
+<template>
+  <Viewer :engine="engine" :plugins="plugins" :initial-documents="[{ source: welcome }]">
+    <DocumentGate>
+      <template #fallback><p class="loading">Loading…</p></template>
+      <ShortcutArea />
+    </DocumentGate>
+  </Viewer>
+</template>

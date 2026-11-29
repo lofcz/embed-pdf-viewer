@@ -40,9 +40,10 @@
   "dependencies": {
     "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
     "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
-    "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
     "@embedpdf/plugin-selection": "workspace:@lofcz/embedpdf-plugin-selection@*",
-    "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*"
+    "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*",
+    "@embedpdf/plugin-search": "workspace:@lofcz/embedpdf-plugin-search@*",
+    "@embedpdf/core-geometry": "workspace:@lofcz/embedpdf-core-geometry@*"
   },
   "devDependencies": {
     "typescript": "^5.0.0",

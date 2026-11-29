@@ -14,10 +14,14 @@ import type * as CloudPDF from "../../../../index.js";
  */
 export interface DocumentsImportFromRequest {
     tenantId: string;
-    /** Where CloudPDF pulls the bytes from. The two shapes differ in WHO supplies the authority to read, not in which storage vendor holds the file. */
+    /** Where CloudPDF pulls the bytes from. The two shapes differ in who supplies the authority to read, not in which storage vendor holds the file. */
     source: CloudPDF.DocumentsImportFromRequestSource;
     /** Integrity pins, enforced when present. When absent, the server-observed values become authoritative. */
     expected?: DocumentsImportFromRequest.Expected;
+    /** What people call the document: shown in dashboards, searched and sorted by. 1 to 255 characters, no control characters, no leading or trailing whitespace. Names need not be unique. */
+    name?: string;
+    /** A folder id, or root for the top level. */
+    folderId?: string;
     metadata?: Record<string, unknown>;
     /** Retrying with the same key resumes the same document rather than importing a second copy — including after a 502. */
     idempotencyKey?: string;

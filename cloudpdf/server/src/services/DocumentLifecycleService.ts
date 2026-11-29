@@ -6,6 +6,7 @@ import type { Kysely } from 'kysely';
 import type { DerivedRenderService } from './DerivedRenderService';
 import { DocumentSecurityProbe } from './DocumentSecurityProbe';
 import type { BaseVersionsRepo } from '../db/repos/base_versions.repo';
+import type { FoldersRepo } from '../db/repos/folders.repo';
 import {
   DocumentImportsRepo,
   type DocumentImportRow,
@@ -16,9 +17,10 @@ import {
   type DocumentListOptions,
   type DocumentRow,
 } from '../db/repos/documents.repo';
-import type { ShareGrantsRepo } from '../db/repos/share_grants.repo';
+import type { GrantsRepo } from '../db/repos/grants.repo';
 import type { TenantUsageRepo } from '../db/repos/tenant_usage.repo';
 import { TenantsRepo } from '../db/repos/tenants.repo';
+import type { UploadTokenUsesRepo } from '../db/repos/upload_token_uses.repo';
 import type { Database as Schema } from '../db/schema';
 import type { ImportPolicy } from '../import/config/ImportPolicySchema';
 import { createImportSource } from '../import/createImportSource';
@@ -57,6 +59,10 @@ export interface ImportInput {
   /** Wire descriptor from the request body (v1: `{ kind: 'url' }`). */
   source: AdminImportSource;
   expected?: ImportExpected | null;
+  /** Defaults to the document id. */
+  name?: string;
+  /** The folder to file it in; null or absent is the top level. */
+  folderId?: string | null;
   metadata?: Record<string, unknown> | null;
   idempotencyKey?: string | null;
   dedupMode?: DedupMode;
@@ -71,11 +77,11 @@ export interface ImportInput {
  *              transfer (content dedup or idempotent replay).
  * `accepted` — async: the job is queued; poll the document.
  */
-export type ImportResult = { tag: 'imported' | 'deduped' | 'accepted'; doc: DocumentRow };
+export type ImportResult = { status: 'imported' | 'deduped' | 'accepted'; doc: DocumentRow };
 
 /** What a completed transfer resolved to — the worker's fenced-succeed payload. */
 export interface ImportTransferOutcome extends ImportResult {
-  tag: 'imported';
+  status: 'imported';
   resolvedRevision: string | null;
   sourceKind: string;
   sourceLocation: string;
@@ -88,10 +94,14 @@ export interface InitInput {
   /**
    * Customer-supplied SHA-256 of the bytes they intend to upload.
    * Required so we can do a pre-flight dedup check (reuse-existing)
-   * and pin the verify-on-commit target. Phase 1 still verifies
-   * server-side at commit time, so a lying customer never wins.
+   * and pin the verify-on-commit target. The server still hashes the
+   * bytes at commit time, so a lying customer never wins.
    */
   contentSha256: string;
+  /** Defaults to the document id. */
+  name?: string;
+  /** The folder to file it in; null or absent is the top level. */
+  folderId?: string | null;
   metadata?: Record<string, unknown> | null;
   idempotencyKey?: string | null;
   dedupMode?: DedupMode;
@@ -104,12 +114,18 @@ export interface InitInput {
   uploadTtlSec?: number;
   /** Preferred transfer path. `auto` keeps object storage off the origin. */
   uploadPreference?: UploadPreference;
+  /**
+   * The upload token starting this document, when one is: the row
+   * records its `jti`, and the token starts at most `maxFiles` documents.
+   * `expiresAt` (epoch ms) is when the token runs out.
+   */
+  uploadToken?: { jti: string; maxFiles: number; expiresAt: number };
 }
 
 export type InitResult =
-  | { tag: 'created'; doc: DocumentRow }
-  | { tag: 'resumed'; doc: DocumentRow }
-  | { tag: 'deduped'; doc: DocumentRow };
+  | { status: 'created'; doc: DocumentRow }
+  | { status: 'resumed'; doc: DocumentRow }
+  | { status: 'deduped'; doc: DocumentRow };
 
 export type InitUpload =
   | {
@@ -145,6 +161,8 @@ export interface UploadProxyInput {
 export interface DocumentLifecycleOptions {
   documents: DocumentsRepo;
   tenants: TenantsRepo;
+  /** Needed to file documents in folders; without it, every document stays at the top level. */
+  folders?: FoldersRepo;
   storage: ObjectStoreWithInfo;
   /**
    * If true, the lifecycle service auto-provisions a tenant row on
@@ -157,7 +175,7 @@ export interface DocumentLifecycleOptions {
   /**
    * Base-file cache shared with the security probe and render plane.
    * When present, commit verifies the uploaded bytes by materialising
-   * them into this cache — ONE object-store read serves both the
+   * them into this cache — one object-store read serves both the
    * sha verification and the probe that follows. Absent (admin-only
    * deploys), commit falls back to a streaming remote hash.
    */
@@ -167,8 +185,10 @@ export interface DocumentLifecycleOptions {
   usageMeters?: UsageMeters;
   /** When present, fresh commits also move the per-tenant upload fact. */
   tenantUsage?: TenantUsageRepo;
-  /** When present, document delete revokes the document's share grants. */
-  shareGrants?: ShareGrantsRepo;
+  /** When present, document delete revokes the document's grants. */
+  grants?: GrantsRepo;
+  /** Upload tokens' uses; without it, init refuses upload tokens. */
+  uploadTokenUses?: UploadTokenUsesRepo;
   /** Controls whether origin-mediated uploads may be selected. */
   uploadProxyPolicy?: UploadProxyPolicy;
   /**
@@ -198,7 +218,7 @@ export interface DocumentLifecycleOptions {
  * flow plus delete cascade and download.
  *
  * Failure model:
- *   - `init`     - returns `tag: deduped` on a content-sha match (no
+ *   - `init`     - returns `status: 'deduped'` on a content-sha match (no
  *                  upload needed). Throws `EngineError(InvalidArg)`
  *                  if the customer supplied a stale idempotency key
  *                  pointing at a different content sha.
@@ -216,6 +236,7 @@ export interface DocumentLifecycleOptions {
 export class DocumentLifecycleService {
   private readonly documents: DocumentsRepo;
   private readonly tenants: TenantsRepo;
+  private readonly folders?: FoldersRepo;
   private readonly storage: ObjectStoreWithInfo;
   private readonly autoProvisionTenant: boolean;
   private readonly securityProbe: DocumentSecurityProbe;
@@ -223,7 +244,8 @@ export class DocumentLifecycleService {
   private readonly derivedRenders?: DerivedRenderService;
   private readonly usageMeters?: UsageMeters;
   private readonly tenantUsage?: TenantUsageRepo;
-  private readonly shareGrants?: ShareGrantsRepo;
+  private readonly grants?: GrantsRepo;
+  private readonly uploadTokenUses?: UploadTokenUsesRepo;
   private readonly uploadProxyPolicy: UploadProxyPolicy;
   private readonly importPolicy?: ImportPolicy;
   private readonly importConnections: ImportConnectionRegistry;
@@ -237,6 +259,7 @@ export class DocumentLifecycleService {
   constructor(opts: DocumentLifecycleOptions) {
     this.documents = opts.documents;
     this.tenants = opts.tenants;
+    if (opts.folders) this.folders = opts.folders;
     this.storage = opts.storage;
     this.autoProvisionTenant = opts.autoProvisionTenant ?? false;
     this.securityProbe = opts.securityProbe ?? new DocumentSecurityProbe();
@@ -244,7 +267,8 @@ export class DocumentLifecycleService {
     this.derivedRenders = opts.derivedRenders;
     this.usageMeters = opts.usageMeters;
     this.tenantUsage = opts.tenantUsage;
-    this.shareGrants = opts.shareGrants;
+    this.grants = opts.grants;
+    this.uploadTokenUses = opts.uploadTokenUses;
     this.uploadProxyPolicy = opts.uploadProxyPolicy ?? 'fallback-only';
     if (opts.importPolicy) this.importPolicy = opts.importPolicy;
     this.importConnections = opts.importConnections ?? new ImportConnectionRegistry();
@@ -264,7 +288,7 @@ export class DocumentLifecycleService {
     if (dedupMode === 'reuse-existing' && input.contentSha256) {
       const existing = await this.documents.findByBaseSha(input.tenantId, input.contentSha256);
       if (existing) {
-        return { tag: 'deduped', doc: existing };
+        return { status: 'deduped', doc: existing };
       }
     }
 
@@ -279,7 +303,7 @@ export class DocumentLifecycleService {
         // upload). If pending, return `resumed` so the route hands
         // back a fresh upload URL to finish the half-finished work.
         if (existing.state === 'ready') {
-          return { tag: 'deduped', doc: existing };
+          return { status: 'deduped', doc: existing };
         }
         if (existing.state === 'failed') {
           throw conflict(
@@ -291,7 +315,7 @@ export class DocumentLifecycleService {
             `idempotency key ${input.idempotencyKey} belongs to document ${existing.id} in state ${existing.state}`,
           );
         }
-        return { tag: 'resumed', doc: existing };
+        return { status: 'resumed', doc: existing };
       }
     }
 
@@ -299,22 +323,54 @@ export class DocumentLifecycleService {
     if (docId.length < 2) {
       throw badRequest(`docId must be at least 2 characters: ${docId}`);
     }
+    await this.requireFolder(input.tenantId, input.folderId);
+    await this.claimUploadTokenUse(input);
 
-    const created = await this.documents.createPending({
-      id: docId,
-      tenantId: input.tenantId,
-      metadata: input.metadata ?? null,
-      idempotencyKey: input.idempotencyKey ?? null,
-      createdBy: input.sub,
-      expectedSha256: input.contentSha256,
-      expectedSizeBytes: input.contentLength,
-    });
+    const created = await this.documents
+      .createPending({
+        id: docId,
+        tenantId: input.tenantId,
+        name: input.name ?? docId,
+        folderId: input.folderId ?? null,
+        metadata: input.metadata ?? null,
+        idempotencyKey: input.idempotencyKey ?? null,
+        createdBy: input.sub,
+        expectedSha256: input.contentSha256,
+        expectedSizeBytes: input.contentLength,
+        uploadTokenJti: input.uploadToken?.jti ?? null,
+      })
+      .catch(async (err: unknown) => {
+        if (input.uploadToken) await this.uploadTokenUses?.release(input.uploadToken.jti);
+        throw err;
+      });
 
     // A concurrent request can win the idempotency-key insert between the
     // lookup and createPending. Validate the row returned from that race too.
     if (!created.created) this.assertSameUploadIntent(created.row, input);
 
-    return { tag: created.created ? 'created' : 'resumed', doc: created.row };
+    return { status: created.created ? 'created' : 'resumed', doc: created.row };
+  }
+
+  /**
+   * Takes one of the upload token's uses before its document is made, in
+   * one statement, so no number of racing inits starts more than
+   * `maxFiles` documents.
+   */
+  private async claimUploadTokenUse(input: InitInput): Promise<void> {
+    if (!input.uploadToken) return;
+    if (!this.uploadTokenUses) throw new Error('upload tokens need the upload-token uses repo');
+    const { jti, maxFiles, expiresAt } = input.uploadToken;
+    const claimed = await this.uploadTokenUses.claim({
+      jti,
+      tenantId: input.tenantId,
+      maxFiles,
+      expiresAt,
+    });
+    if (!claimed) {
+      throw forbiddenError(
+        `this upload token uploads at most ${maxFiles} ${maxFiles === 1 ? 'file' : 'files'}`,
+      );
+    }
   }
 
   private buildUploadKey(docId: string, tenantId: string): string {
@@ -418,10 +474,10 @@ export class DocumentLifecycleService {
    *
    * Failure model:
    *   - policy/content failures (bad source, size/sha mismatch, too
-   *     large, 404/denied at the source) are TERMINAL: the row is
+   *     large, 404/denied at the source) are terminal: the row is
    *     marked failed with a sanitized reason and the call maps to 400;
    *   - transport failures (network, source 5xx, timeout, truncated
-   *     stream) are RETRYABLE: the row stays pending and the call maps
+   *     stream) are retryable: the row stays pending and the call maps
    *     to 502 — retrying with the same idempotencyKey resumes the
    *     same document. Abandoned pendings fall to the sweeper.
    */
@@ -446,7 +502,7 @@ export class DocumentLifecycleService {
     }
     if (pins.expectedSha && dedupMode === 'reuse-existing') {
       const existing = await this.documents.findByBaseSha(input.tenantId, pins.expectedSha);
-      if (existing) return { tag: 'deduped', doc: existing };
+      if (existing) return { status: 'deduped', doc: existing };
     }
     if (!input.idempotencyKey) return this.importResolved(input, pins);
     // Single-flight: concurrent same-key imports share one transfer
@@ -473,6 +529,7 @@ export class DocumentLifecycleService {
       );
       if (existing) return this.importOntoExisting(existing, input, pins);
     }
+    await this.requireFolder(input.tenantId, input.folderId);
     if ((input.mode ?? 'sync') === 'async') return this.createQueuedImport(input, pins);
     const docId = input.docId ?? generateDocId();
     if (docId.length < 2) {
@@ -481,6 +538,8 @@ export class DocumentLifecycleService {
     const created = await this.documents.createPending({
       id: docId,
       tenantId: input.tenantId,
+      name: input.name ?? docId,
+      folderId: input.folderId ?? null,
       metadata: input.metadata ?? null,
       idempotencyKey: input.idempotencyKey ?? null,
       createdBy: input.sub,
@@ -500,7 +559,7 @@ export class DocumentLifecycleService {
     pins: ResolvedImportPins,
   ): Promise<ImportResult> {
     this.assertSameImportIntent(existing, input.idempotencyKey ?? null, pins);
-    if (existing.state === 'ready') return { tag: 'deduped', doc: existing };
+    if (existing.state === 'ready') return { status: 'deduped', doc: existing };
     if (existing.state !== 'pending') {
       throw conflict(
         `idempotency key ${input.idempotencyKey} belongs to document ${existing.id} in state ${existing.state}`,
@@ -513,7 +572,7 @@ export class DocumentLifecycleService {
     }
     if ((input.mode ?? 'sync') === 'async') {
       await this.enqueueJobFor(existing, input, pins);
-      return { tag: 'accepted', doc: existing };
+      return { status: 'accepted', doc: existing };
     }
     // A live async job owns this document's transfer — a concurrent
     // sync re-drive would double-pull the same storage key.
@@ -527,10 +586,10 @@ export class DocumentLifecycleService {
   }
 
   /**
-   * Async eligibility, validated at REQUEST time so callers get their
+   * Async eligibility, validated at request time so callers get their
    * 400 immediately: connection sources only (a presigned URL is a
    * perishable secret — it cannot sit in a durable job row), the full
-   * authorization/fingerprint gate must pass NOW, and unpinnable
+   * authorization/fingerprint gate must pass now, and unpinnable
    * providers need a declared sha to fence retries to one content
    * identity.
    */
@@ -585,6 +644,8 @@ export class DocumentLifecycleService {
       const created = await docs.createPending({
         id: docId,
         tenantId: input.tenantId,
+        name: input.name ?? docId,
+        folderId: input.folderId ?? null,
         metadata: input.metadata ?? null,
         idempotencyKey: input.idempotencyKey ?? null,
         createdBy: input.sub,
@@ -597,7 +658,7 @@ export class DocumentLifecycleService {
     });
     // Same-key race: fold onto whatever row won, like the sync path.
     if (outcome.kind === 'raced') return this.importOntoExisting(outcome.row, input, pins);
-    return { tag: 'accepted', doc: outcome.row };
+    return { status: 'accepted', doc: outcome.row };
   }
 
   private async enqueueJobFor(
@@ -630,7 +691,7 @@ export class DocumentLifecycleService {
 
   /**
    * Worker entry: run one queued job's transfer. The job row is the
-   * provenance AND the fence — the worker owns every job transition,
+   * provenance and the fence — the worker owns every job transition,
    * so the transfer runs with provenance writes disabled and reports
    * its outcome back for a fenced succeed/fail. Retries are pinned to
    * one content identity: the requested revision, else the revision
@@ -690,7 +751,7 @@ export class DocumentLifecycleService {
       if (!marked) throw conflict(`document ${doc.id} state changed while starting import`);
       // Provenance from the wire descriptor — recorded even when
       // source construction/authorization fails a moment later. Async
-      // transfers skip this: the CLAIM already owns the job row.
+      // transfers skip this: the claim already owns the job row.
       if (provenance) {
         await this.documentImports?.recordAttemptStart({
           docId: doc.id,
@@ -783,7 +844,7 @@ export class DocumentLifecycleService {
           `sha_mismatch: expected.sha256 declared ${pins.expectedSha} but the source bytes hash to ${observedSha}`,
         );
       }
-      // From here the EXISTING commit path owns verification, the
+      // From here the existing commit path owns verification, the
       // security probe, metering, and thumbnail warming — the import
       // pathway adds no verification machinery of its own.
       let committed: CommitResult;
@@ -809,7 +870,7 @@ export class DocumentLifecycleService {
         });
       }
       return {
-        tag: 'imported',
+        status: 'imported',
         doc: committed.doc,
         resolvedRevision: opened.resolvedRevision ?? null,
         sourceKind: source.info.kind,
@@ -855,7 +916,7 @@ export class DocumentLifecycleService {
   }
 
   /**
-   * Import-flavoured intent check. Unlike init (which REQUIRES the
+   * Import-flavoured intent check. Unlike init (which requires the
    * sha upfront), imports may omit pins — so mismatches are enforced
    * only when both sides declare a value.
    */
@@ -918,7 +979,7 @@ export class DocumentLifecycleService {
       throw badRequest('sha_mismatch: declared sha256 must be 64 lowercase hex chars');
     }
 
-    // Verify the uploaded bytes with a SINGLE object-store read.
+    // Verify the uploaded bytes with a single object-store read.
     // `fileCache.acquire` materialises the object into the base-file
     // cache and hashes it on the way down (ShaMismatchError when the
     // bytes don't hash to `declaredSha`); the security probe below then
@@ -941,9 +1002,9 @@ export class DocumentLifecycleService {
         }
       }
       if (!baseHandle || baseHandle.sourceKey !== key) {
-        // No cache wired, OR the content-addressed cache already held
-        // these bytes materialised from a DIFFERENT object's key — a
-        // hit proves nothing about what is stored at OUR key, so hash
+        // No cache wired, or the content-addressed cache already held
+        // these bytes materialised from a different object's key — a
+        // hit proves nothing about what is stored at our key, so hash
         // the remote object directly (streaming, constant memory).
         const observedSha = await this.storage.getSha256(key);
         if (!observedSha) {
@@ -992,9 +1053,9 @@ export class DocumentLifecycleService {
       const recorded = await this.usageMeters?.recordUpload(updated.id, updated.createdAt);
       if (recorded?.counted) await this.tenantUsage?.recordUpload(updated.tenantId);
 
-      // Thumbnail lifecycle: user-password documents get NO
+      // Thumbnail lifecycle: user-password documents get no
       // derived artifact — a thumbnail is content disclosure, and the lock
-      // tile IS the correct render. Everything else warms fire-and-forget:
+      // tile is the correct render. Everything else warms fire-and-forget:
       // the read-through path is the correctness path, warming is latency.
       if (probe.security.encryptionRequiresPassword === true) {
         await this.documents.setThumbnail(doc.id, doc.tenantId, 'locked');
@@ -1031,11 +1092,47 @@ export class DocumentLifecycleService {
   }
 
   async list(tenantId: string, opts: DocumentListOptions = {}): Promise<DocumentRow[]> {
+    await this.requireFolder(tenantId, opts.folderId);
     return this.documents.listForTenant(tenantId, opts);
+  }
+
+  /** NotFound for a folder that does not exist, Forbidden for another tenant's. */
+  private async requireFolder(
+    tenantId: string,
+    folderId: string | null | undefined,
+  ): Promise<void> {
+    if (folderId === null || folderId === undefined) return;
+    if (!this.folders) throw new Error('filing documents in folders needs the folders repo');
+    await this.folders.requireOwned(folderId, tenantId);
   }
 
   async get(tenantId: string, docId: string): Promise<DocumentRow> {
     return this.documents.requireOwned(docId, tenantId);
+  }
+
+  /**
+   * A document the upload token `jti` started, in its tenant. Any other
+   * document is `NotFound`, as if it didn't exist: the token mustn't
+   * learn about documents it didn't make.
+   */
+  async requireStartedByUploadToken(
+    tenantId: string,
+    docId: string,
+    jti: string,
+  ): Promise<DocumentRow> {
+    const doc = await this.documents.findById(docId);
+    if (!doc || doc.tenantId !== tenantId || doc.uploadTokenJti !== jti) {
+      throw notFound(`document not found: ${docId}`);
+    }
+    return doc;
+  }
+
+  /** Throws `NotFound` for a document that is gone or being deleted, `Forbidden` across tenants. */
+  async rename(tenantId: string, docId: string, name: string): Promise<DocumentRow> {
+    await this.documents.requireOwned(docId, tenantId);
+    const renamed = await this.documents.rename(docId, tenantId, name);
+    if (!renamed) throw notFound(`document not found: ${docId}`);
+    return renamed;
   }
 
   async download(tenantId: string, docId: string): Promise<Uint8Array> {
@@ -1075,13 +1172,55 @@ export class DocumentLifecycleService {
     const prefix = StorageKeys.docRoot(tenantId, docId);
     await this.storage.deletePrefix(prefix);
     // Grants die with the document — explicitly, not via FK cascade,
-    // because SQLite deployments may run without foreign_keys ON and a
+    // because SQLite deployments may run without foreign_keys on and a
     // dangling grant would be a stored 404, not a security hole (the
     // exchange re-checks the document), but still a wart in listings.
-    await this.shareGrants?.deleteByDoc(docId, tenantId);
+    await this.grants?.deleteByDoc(docId, tenantId);
     // Import provenance dies with the document.
     await this.documentImports?.deleteByDoc(docId, tenantId);
     await this.documents.finalizeDelete(docId, tenantId);
+  }
+
+  /**
+   * Finish deletes that were begun, such as every document of a deleted
+   * folder: the stored files, grants, import provenance and row of
+   * each, a few at a time. Each document is attempted; the first failure
+   * is rethrown at the end, and {@link sweepDeleting} retries it later.
+   */
+  async finishDeletes(tenantId: string, docIds: ReadonlyArray<string>): Promise<void> {
+    let failure: unknown;
+    let next = 0;
+    const worker = async () => {
+      while (next < docIds.length) {
+        const docId = docIds[next++]!;
+        try {
+          await this.delete(tenantId, docId);
+        } catch (err) {
+          failure ??= err;
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: FINISH_DELETES_CONCURRENCY }, worker));
+    if (failure !== undefined) throw failure;
+  }
+
+  /**
+   * Finish documents left `deleting` for longer than `olderThanMs`, up to
+   * {@link SWEEP_DELETING_BATCH} a sweep. Safe on every replica at once:
+   * finishing a delete twice leaves the same nothing behind.
+   */
+  async sweepDeleting(opts: { olderThanMs: number }): Promise<number> {
+    const stale = await this.documents.listStaleDeleting(opts.olderThanMs, SWEEP_DELETING_BATCH);
+    let failure: unknown;
+    for (const doc of stale) {
+      try {
+        await this.delete(doc.tenantId, doc.id);
+      } catch (err) {
+        failure ??= err;
+      }
+    }
+    if (failure !== undefined) throw failure;
+    return stale.length;
   }
 
   /**
@@ -1093,7 +1232,7 @@ export class DocumentLifecycleService {
     const stale = await this.documents.listStalePending(opts.olderThanMs);
     let swept = 0;
     for (const doc of stale) {
-      // A queued/running async job OWNS its pending document — the
+      // A queued/running async job owns its pending document — the
       // lease/backoff machinery retires it, never the sweeper.
       const job = await this.documentImports?.findByDoc(doc.id, doc.tenantId);
       if (job && (job.state === 'queued' || job.state === 'running')) continue;
@@ -1103,6 +1242,11 @@ export class DocumentLifecycleService {
     return swept;
   }
 }
+
+/** Deletes finished at once per {@link DocumentLifecycleService.finishDeletes} call. */
+const FINISH_DELETES_CONCURRENCY = 4;
+/** Documents one sweep finishes; the next sweep takes the rest. */
+const SWEEP_DELETING_BATCH = 200;
 
 function generateDocId(): string {
   // 12 bytes -> 24 hex chars. Fits the 2-char shard naturally.
@@ -1129,7 +1273,7 @@ function forbiddenError(message: string): Error {
 }
 
 /**
- * Provenance fields derivable from the WIRE descriptor alone —
+ * Provenance fields derivable from the wire descriptor alone —
  * available even when source construction fails. Success enriches
  * kind/location with the resolved adapter identity.
  */
@@ -1172,6 +1316,13 @@ function badRequest(message: string): Error {
   const e = new Error(message) as Error & { code: string; status: number };
   e.code = 'InvalidArg';
   e.status = 400;
+  return e;
+}
+
+function notFound(message: string): Error {
+  const e = new Error(message) as Error & { code: string; status: number };
+  e.code = 'NotFound';
+  e.status = 404;
   return e;
 }
 

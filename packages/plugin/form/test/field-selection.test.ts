@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { FormFieldDTO } from '@embedpdf/engine-core/runtime';
+import type { FormField } from '@embedpdf/engine-core/runtime';
 import type { ActionDiagnostic, SubmitIntent } from '@embedpdf/plugin-actions/contract';
 
 import { buildSubmitEntries, resolveFieldSelection } from '../src/field-selection';
@@ -9,25 +9,32 @@ import { buildSubmitEntries, resolveFieldSelection } from '../src/field-selectio
 const field = (
   name: string,
   overrides: Partial<{
-    family: string;
+    kind: string;
     noExport: boolean;
-    valueEntry: FormFieldDTO['valueEntry'];
+    valueEntry: FormField['valueEntry'];
     fieldObjectNumber: number;
   }> = {},
-): FormFieldDTO =>
+): FormField =>
   ({
-    ref: { kind: 'objectNumber', fieldObjectNumber: overrides.fieldObjectNumber ?? 0 },
-    fieldObjectNumber: overrides.fieldObjectNumber ?? 0,
+    ref: { kind: 'objectNumber', objectNumber: overrides.fieldObjectNumber ?? 0 },
     name,
-    family: overrides.family ?? 'text',
+    kind: overrides.kind ?? 'text',
     origin: 'acroform',
-    flags: { readOnly: false, required: false, noExport: overrides.noExport ?? false, raw: 0 },
+    readOnly: false,
+    required: false,
+    noExport: overrides.noExport ?? false,
     alternateName: null,
     mappingName: null,
+    createdBy: null,
+    createdAt: null,
+    filledBy: null,
+    filledByName: null,
+    filledAt: null,
+    importedBy: null,
     valueEntry: overrides.valueEntry ?? { kind: 'scalar', value: `${name}-value` },
     defaultValueEntry: { kind: 'none' },
     widgets: [],
-  }) as unknown as FormFieldDTO;
+  }) as unknown as FormField;
 
 const intent = (overrides: Partial<SubmitIntent> = {}): SubmitIntent => ({
   url: 'https://home.test/x',
@@ -36,7 +43,6 @@ const intent = (overrides: Partial<SubmitIntent> = {}): SubmitIntent => ({
   includeNoValueFields: false,
   format: 'fdf',
   method: 'post',
-  flagsRaw: 0,
   ...overrides,
 });
 
@@ -44,19 +50,19 @@ describe('resolveFieldSelection — the shared ISO selection (Tables 239-242)', 
   const all = [
     field('parent.c1'),
     field('parent.c2'),
-    field('parentheses'), // the dot-prefix guard: NOT a descendant of `parent`
+    field('parentheses'), // the dot-prefix guard: Not a descendant of `parent`
     field('other'),
     field('byNumber', { fieldObjectNumber: 42 }),
   ];
 
   it('a parent NAME selects its descendants (the exact-match bug, fixed)', () => {
     const { selected } = resolveFieldSelection(all, [{ kind: 'name', name: 'parent' }], false);
-    expect(selected.map((f) => f.name)).toEqual(['parent.c1', 'parent.c2']);
+    expect(selected.map((field) => field.name)).toEqual(['parent.c1', 'parent.c2']);
   });
 
   it('exclude mode removes the same subtree', () => {
     const { selected } = resolveFieldSelection(all, [{ kind: 'name', name: 'parent' }], true);
-    expect(selected.map((f) => f.name)).toEqual(['parentheses', 'other', 'byNumber']);
+    expect(selected.map((field) => field.name)).toEqual(['parentheses', 'other', 'byNumber']);
   });
 
   it('objectNumber targets select the field dictionary', () => {
@@ -65,7 +71,7 @@ describe('resolveFieldSelection — the shared ISO selection (Tables 239-242)', 
       [{ kind: 'objectNumber', objectNumber: 42 }],
       false,
     );
-    expect(selected.map((f) => f.name)).toEqual(['byNumber']);
+    expect(selected.map((field) => field.name)).toEqual(['byNumber']);
   });
 
   it('null = key absent = everything, flag ignored; [] include = NOTHING; [] exclude = everything', () => {
@@ -76,9 +82,12 @@ describe('resolveFieldSelection — the shared ISO selection (Tables 239-242)', 
 });
 
 describe('buildSubmitEntries — the ISO dataset matrix', () => {
-  const diagnostics = (): { list: ActionDiagnostic[]; diagnose: (d: ActionDiagnostic) => void } => {
+  const diagnostics = (): {
+    list: ActionDiagnostic[];
+    diagnose: (diagnostic: ActionDiagnostic) => void;
+  } => {
     const list: ActionDiagnostic[] = [];
-    return { list, diagnose: (d) => list.push(d) };
+    return { list, diagnose: (diagnostic) => list.push(diagnostic) };
   };
 
   it('fields-absent submits everything eligible: NoExport and push-buttons SILENTLY out', () => {
@@ -87,8 +96,8 @@ describe('buildSubmitEntries — the ISO dataset matrix', () => {
       [
         field('plain'),
         field('secret', { noExport: true }),
-        field('button', { family: 'pushbutton' }),
-        field('sig', { family: 'signature' }),
+        field('button', { kind: 'pushbutton' }),
+        field('sig', { kind: 'signature' }),
       ],
       intent(),
       diagnose,
@@ -112,19 +121,22 @@ describe('buildSubmitEntries — the ISO dataset matrix', () => {
     );
     expect(entries).toEqual([{ name: 'plain', value: 'plain-value' }]);
     expect(
-      list.some((d) => d.code === 'submit-entry-unsupported' && /NoExport/.test(d.message)),
+      list.some(
+        (diagnostic) =>
+          diagnostic.code === 'submit-entry-unsupported' && /NoExport/.test(diagnostic.message),
+      ),
     ).toBe(true);
   });
 
   it('an explicitly listed push-button is DIAGNOSED, never silent', () => {
     const { list, diagnose } = diagnostics();
     const entries = buildSubmitEntries(
-      [field('button', { family: 'pushbutton' })],
+      [field('button', { kind: 'pushbutton' })],
       intent({ fields: [{ kind: 'name', name: 'button' }] }),
       diagnose,
     );
     expect(entries).toEqual([]);
-    expect(list.some((d) => d.code === 'submit-entry-unsupported')).toBe(true);
+    expect(list.some((diagnostic) => diagnostic.code === 'submit-entry-unsupported')).toBe(true);
   });
 
   it('an unsupported /V shape is ALWAYS diagnosed (silent omission = data loss)', () => {
@@ -135,7 +147,7 @@ describe('buildSubmitEntries — the ISO dataset matrix', () => {
       diagnose,
     );
     expect(entries).toEqual([{ name: 'plain', value: 'plain-value' }]);
-    expect(list.some((d) => d.code === 'submit-entry-unsupported')).toBe(true);
+    expect(list.some((diagnostic) => diagnostic.code === 'submit-entry-unsupported')).toBe(true);
   });
 
   it('IncludeNoValueFields turns valueless fields into name-only entries', () => {

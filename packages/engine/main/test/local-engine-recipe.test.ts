@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import type { WirePack, WorkerResponse } from '@embedpdf/engine-core/runtime';
+import { FALLBACK_TIERS, type WirePack, type WorkerResponse } from '@embedpdf/engine-core/runtime';
 import { WorkerHost } from '@embedpdf/engine-services';
 import { createPdfRuntime } from '@embedpdf/engine-runtime';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
@@ -13,7 +13,7 @@ import type { WorkerRequest } from '../src/worker/protocol';
 const here = dirname(fileURLToPath(import.meta.url));
 const robotoPath = resolve(here, 'fixtures', 'Roboto-Regular.ttf');
 
-let roboto: Uint8Array;
+let roboto: Uint8Array<ArrayBuffer>;
 beforeAll(async () => {
   roboto = new Uint8Array(await readFile(robotoPath));
 });
@@ -22,7 +22,7 @@ beforeAll(async () => {
  * An in-process Web Worker: bridges the small `Worker` surface
  * `BrowserWorkerTransport` needs to a real {@link WorkerHost}, so `localEngine()`
  * boots end-to-end in node without a browser Worker. Like the real bootstrap,
- * it is INIT-DRIVEN: nothing boots until the engine posts `{ kind: 'init' }`.
+ * it is init-driven: nothing boots until the engine posts `{ kind: 'init' }`.
  * `spawned` counts how many were created (boot laziness); `terminated` proves
  * teardown; `received` records the request kinds in host arrival order
  * (boot-font ordering).
@@ -145,6 +145,7 @@ describe('localEngine()', () => {
   test('registers `fonts` then `fallbackFonts`, preserving declared order', async () => {
     const engine = localEngine({
       worker: fakeWorker,
+      defaultFallbackFonts: false,
       fonts: [{ key: 'plain', familyName: 'Roboto', data: roboto }],
       fallbackFonts: [
         { key: 'fb-1', familyName: 'Roboto', data: roboto },
@@ -161,6 +162,34 @@ describe('localEngine()', () => {
     await engine.destroy();
   });
 
+  test('a key in both `fonts` and `fallbackFonts` registers once and fills in where `fallbackFonts` lists it', async () => {
+    let worker!: FakeWorker;
+    const engine = localEngine({
+      worker: () => {
+        worker = new FakeWorker();
+        return worker as unknown as Worker;
+      },
+      defaultFallbackFonts: false,
+      fonts: [{ key: 'brand', familyName: 'Roboto', data: roboto }],
+      fallbackFonts: [
+        { key: 'first', familyName: 'Roboto', data: roboto },
+        { key: 'brand', familyName: 'Roboto', data: roboto },
+      ],
+    });
+
+    // Queued behind the boot fonts, so it settles once they have arrived.
+    await engine.fonts.register({ key: 'later', familyName: 'Roboto', data: roboto });
+
+    const keysOf = (kind: 'fonts.register' | 'fonts.addFallback') =>
+      worker.received.flatMap((request) =>
+        request.kind === kind ? [(request as { fontKey: string }).fontKey] : [],
+      );
+    expect(keysOf('fonts.register')).toEqual(['brand', 'first', 'later']);
+    expect(keysOf('fonts.addFallback')).toEqual(['first', 'brand']);
+    expect(engine.fonts.list().map((font) => font.key)).toEqual(['brand', 'first', 'later']);
+    await engine.destroy();
+  });
+
   test('configured fonts reach the worker before any queued user job', async () => {
     let worker!: FakeWorker;
     const engine = localEngine({
@@ -168,10 +197,11 @@ describe('localEngine()', () => {
         worker = new FakeWorker();
         return worker as unknown as Worker;
       },
+      defaultFallbackFonts: false,
       fallbackFonts: [{ key: 'boot-font', familyName: 'Roboto', data: roboto }],
     });
 
-    // Enqueued BEFORE the boot even starts — it must still arrive after the
+    // Enqueued before the boot even starts — it must still arrive after the
     // boot-config font registration.
     await engine.fonts.register({ key: 'user-font', familyName: 'Roboto', data: roboto });
 
@@ -192,6 +222,7 @@ describe('localEngine()', () => {
 
     const engine = localEngine({
       worker: fakeWorker,
+      defaultFallbackFonts: false,
       fallbackFonts: [{ key: 'remote', familyName: 'Roboto', url: 'https://example.test/f.ttf' }],
     });
     engine.warmup();
@@ -202,7 +233,49 @@ describe('localEngine()', () => {
     await engine.destroy();
   });
 
+  test('the default fallback fonts come after yours, and `defaultFallbackFonts: false` leaves them out', async () => {
+    let worker!: FakeWorker;
+    const engine = localEngine({
+      worker: () => {
+        worker = new FakeWorker();
+        return worker as unknown as Worker;
+      },
+      fallbackFonts: [{ key: 'mine', familyName: 'Roboto', data: roboto }],
+    });
+    // A font registered after the boot: the boot's fonts are all in by then.
+    await engine.fonts.register({ key: 'after-boot', familyName: 'Roboto', data: roboto });
+
+    expect(engine.fonts.list().map((font) => font.key)).toEqual([
+      'mine',
+      'noto-sans-hebrew',
+      'noto-sans-hebrew-bold',
+      'noto-naskh-arabic',
+      'noto-naskh-arabic-bold',
+      'after-boot',
+    ]);
+    const fallbacks = worker.received.filter(
+      (r): r is Extract<WorkerRequest, { kind: 'fonts.addFallback' }> =>
+        r.kind === 'fonts.addFallback',
+    );
+    expect(fallbacks.map((r) => [r.fontKey, r.tier])).toEqual([
+      ['mine', FALLBACK_TIERS.own],
+      ['noto-sans-hebrew', FALLBACK_TIERS.builtIn],
+      ['noto-sans-hebrew-bold', FALLBACK_TIERS.builtIn],
+      ['noto-naskh-arabic', FALLBACK_TIERS.builtIn],
+      ['noto-naskh-arabic-bold', FALLBACK_TIERS.builtIn],
+    ]);
+    await engine.destroy();
+
+    const without = localEngine({ worker: fakeWorker, defaultFallbackFonts: false });
+    without.warmup();
+    await without.fonts.clearFallbacks();
+    expect(without.fonts.list()).toEqual([]);
+    await without.destroy();
+  });
+
   test('a bad font spec fails the boot: queued jobs reject and the worker is torn down', async () => {
+    // A failed boot is also said in the console (restored after each test).
+    const reported = vi.spyOn(console, 'error').mockImplementation(() => {});
     let worker: FakeWorker | undefined;
     const engine = localEngine({
       worker: () => {
@@ -215,6 +288,7 @@ describe('localEngine()', () => {
     await expect(engine.fonts.clearFallbacks()).rejects.toThrow(/exactly one of `data` or `url`/);
     // The worker spawned during boot must not leak past the failure.
     expect(worker?.terminated).toBe(true);
+    expect(reported).toHaveBeenCalledTimes(1);
 
     // The failure is permanent — later jobs reject instead of hanging.
     await expect(

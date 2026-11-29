@@ -15,31 +15,34 @@ describe("SignaturesClient", () => {
             signatures: [
                 {
                     index: 1,
-                    field: { kind: "objectNumber", fieldObjectNumber: 1 },
+                    field: { kind: "objectNumber", objectNumber: 1 },
                     fieldName: "fieldName",
-                    widget: { annotObjectNumber: 1, pageObjectNumber: 1 },
+                    widget: { ref: null, objectNumber: 1, page: null },
                     signed: true,
                     kind: "signature",
                     filter: "filter",
                     subFilter: "subFilter",
                     byteRange: [],
-                    contentsSize: 1,
+                    contentsSizeBytes: 1,
                     coverage: "whole-revision",
                     revisionIndex: 1,
-                    signer: { name: null, reason: null, location: null, contactInfo: null, claimedTime: null },
-                    docMdp: 1.1,
+                    signer: { name: null, reason: null, location: null, contactInfo: null, signedAt: null },
+                    docMdp: 1,
                     catalogCertification: true,
                     fieldMdp: { action: "all", fields: ["fields"] },
                     lock: { action: "all", fields: ["fields"] },
                     seedValue: {
-                        requiredFlags: 1,
-                        presentFlags: 1,
-                        version: null,
+                        parserVersion: null,
+                        parserVersionRequired: true,
                         mdp: null,
                         filter: null,
+                        filterRequired: true,
                         subFilters: ["subFilters"],
+                        subFiltersRequired: true,
                         digestMethods: ["digestMethods"],
+                        digestMethodsRequired: true,
                         reasons: ["reasons"],
+                        reasonsRequired: true,
                         unsupportedRequired: true,
                     },
                 },
@@ -47,8 +50,8 @@ describe("SignaturesClient", () => {
             protection: {
                 enforced: "none",
                 judged: "none",
-                certification: { signatureIndex: 1, permission: 1.1 },
-                fieldLocks: [{ signatureIndex: 1, source: "fieldmdp", spec: null }],
+                certification: { signatureIndex: 1, permission: 1 },
+                fieldLocks: [{ signatureIndex: 1, source: "fieldmdp", spec: { action: "all", fields: ["fields"] } }],
                 policyVersion: 1,
             },
         };
@@ -72,7 +75,7 @@ describe("SignaturesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -90,11 +93,11 @@ describe("SignaturesClient", () => {
         }).rejects.toThrow(CloudPDF.NotFoundError);
     });
 
-    test("abort (1)", async () => {
+    test("cancel (1)", async () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { status: "aborted" };
+        const rawResponseBody = { status: "cancelled" };
 
         server
             .mockEndpoint()
@@ -104,7 +107,7 @@ describe("SignaturesClient", () => {
             .jsonBody(rawResponseBody)
             .build();
 
-        const response = await client.doc.signatures.abort({
+        const response = await client.doc.signatures.cancel({
             docId: "docId",
             layerName: "layerName",
             signingId: "signingId",
@@ -112,11 +115,11 @@ describe("SignaturesClient", () => {
         expect(response).toEqual(rawResponseBody);
     });
 
-    test("abort (2)", async () => {
+    test("cancel (2)", async () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -127,7 +130,7 @@ describe("SignaturesClient", () => {
             .build();
 
         await expect(async () => {
-            return await client.doc.signatures.abort({
+            return await client.doc.signatures.cancel({
                 docId: "docId",
                 layerName: "layerName",
                 signingId: "signingId",
@@ -143,15 +146,19 @@ describe("SignaturesClient", () => {
             status: "completed",
             signature: {
                 index: 1,
-                field: { kind: "objectNumber", fieldObjectNumber: 1 },
+                field: { kind: "objectNumber", objectNumber: 1 },
                 fieldName: "fieldName",
-                widget: { annotObjectNumber: 1, pageObjectNumber: 1 },
+                widget: {
+                    ref: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                    objectNumber: 1,
+                    page: { kind: "objectNumber", objectNumber: 1 },
+                },
                 signed: true,
                 kind: "signature",
                 filter: "filter",
                 subFilter: "subFilter",
                 byteRange: [{ key: "value" }],
-                contentsSize: 1,
+                contentsSizeBytes: 1,
                 coverage: "whole-revision",
                 revisionIndex: 1,
                 signer: {
@@ -159,49 +166,62 @@ describe("SignaturesClient", () => {
                     reason: "reason",
                     location: "location",
                     contactInfo: "contactInfo",
-                    claimedTime: "claimedTime",
+                    signedAt: "2024-01-15T09:30:00Z",
                 },
-                docMdp: 1.1,
+                docMdp: 1,
                 catalogCertification: true,
-                fieldMdp: { action: "all", fields: ["fields"], permission: 1.1 },
-                lock: { action: "all", fields: ["fields"], permission: 1.1 },
+                fieldMdp: { action: "all", fields: ["fields"], permission: 1 },
+                lock: { action: "all", fields: ["fields"], permission: 1 },
                 seedValue: {
-                    requiredFlags: 1,
-                    presentFlags: 1,
-                    version: 1,
-                    mdp: 1.1,
+                    parserVersion: 1,
+                    parserVersionRequired: true,
+                    mdp: 1,
                     filter: "filter",
+                    filterRequired: true,
                     subFilters: ["subFilters"],
+                    subFiltersRequired: true,
                     digestMethods: ["digestMethods"],
+                    digestMethodsRequired: true,
                     reasons: ["reasons"],
+                    reasonsRequired: true,
                     unsupportedRequired: true,
                 },
             },
-            version: { sha256: "sha256", byteLength: 1 },
+            version: { sha256: "sha256", sizeBytes: 1 },
             previous: { baseSha256: "baseSha256", editsVersion: 1 },
             protection: {
                 enforced: "none",
                 judged: "none",
-                certification: { signatureIndex: 1, permission: 1.1 },
-                fieldLocks: [{ signatureIndex: 1, source: "fieldmdp", spec: null }],
+                certification: { signatureIndex: 1, permission: 1 },
+                fieldLocks: [{ signatureIndex: 1, source: "fieldmdp", spec: { action: "all", fields: ["fields"] } }],
                 policyVersion: 1,
             },
             meta: {
-                affectedPages: [
-                    {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
-                    },
-                ],
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
             },
         };
 
@@ -231,7 +251,7 @@ describe("SignaturesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { cms: "cms", expectedVersion: { baseSha256: "baseSha256", editsVersion: 1 } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -260,7 +280,7 @@ describe("SignaturesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { cms: "cms", expectedVersion: { baseSha256: "baseSha256", editsVersion: 1 } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -289,7 +309,7 @@ describe("SignaturesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { cms: "cms", expectedVersion: { baseSha256: "baseSha256", editsVersion: 1 } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -321,7 +341,7 @@ describe("SignaturesClient", () => {
         const rawResponseBody = {
             mode: "authoritative",
             policyVersion: 1,
-            basis: { version: { sha256: "sha256", byteLength: 1 }, editsVersion: 1, source: "persisted" },
+            basis: { version: { sha256: "sha256", sizeBytes: 1 }, editsVersion: 1, source: "persisted" },
             since: { revisionIndex: 1, signatureIndex: 1 },
             until: { revisionIndex: 1 },
             restrictions: [
@@ -330,7 +350,7 @@ describe("SignaturesClient", () => {
                     revisionIndex: 1,
                     source: "docmdp",
                     own: true,
-                    permission: 1.1,
+                    permission: 1,
                     fields: { key: "value" },
                 },
             ],
@@ -365,7 +385,7 @@ describe("SignaturesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -387,7 +407,7 @@ describe("SignaturesClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -403,5 +423,168 @@ describe("SignaturesClient", () => {
                 layerName: "layerName",
             });
         }).rejects.toThrow(CloudPDF.NotFoundError);
+    });
+
+    test("validationInfo (1)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+
+        const rawResponseBody = { certificates: ["certificates"], ocspResponses: ["ocspResponses"], crls: ["crls"] };
+
+        server
+            .mockEndpoint()
+            .get("/v1/docs/docId/layers/layerName/signatures/validation-info")
+            .respondWith()
+            .statusCode(200)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        const response = await client.doc.signatures.validationInfo({
+            docId: "docId",
+            layerName: "layerName",
+        });
+        expect(response).toEqual(rawResponseBody);
+    });
+
+    test("validationInfo (2)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
+
+        server
+            .mockEndpoint()
+            .get("/v1/docs/docId/layers/layerName/signatures/validation-info")
+            .respondWith()
+            .statusCode(404)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.doc.signatures.validationInfo({
+                docId: "docId",
+                layerName: "layerName",
+            });
+        }).rejects.toThrow(CloudPDF.NotFoundError);
+    });
+
+    test("addValidationInfo (1)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+        const rawRequestBody = {};
+        const rawResponseBody = {
+            added: { certificates: 1, ocspResponses: 1, crls: 1 },
+            meta: {
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
+                cacheDelta: {
+                    previousDocVersion: 1,
+                    docVersion: 1,
+                    annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
+                    layerVersion: 1,
+                    working: true,
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
+                },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
+            },
+        };
+
+        server
+            .mockEndpoint()
+            .post("/v1/docs/docId/layers/layerName/signatures/validation-info")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(200)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        const response = await client.doc.signatures.addValidationInfo({
+            docId: "docId",
+            layerName: "layerName",
+        });
+        expect(response).toEqual(rawResponseBody);
+    });
+
+    test("addValidationInfo (2)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+        const rawRequestBody = {};
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/v1/docs/docId/layers/layerName/signatures/validation-info")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(400)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.doc.signatures.addValidationInfo({
+                docId: "docId",
+                layerName: "layerName",
+            });
+        }).rejects.toThrow(CloudPDF.BadRequestError);
+    });
+
+    test("addValidationInfo (3)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+        const rawRequestBody = {};
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/v1/docs/docId/layers/layerName/signatures/validation-info")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(404)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.doc.signatures.addValidationInfo({
+                docId: "docId",
+                layerName: "layerName",
+            });
+        }).rejects.toThrow(CloudPDF.NotFoundError);
+    });
+
+    test("addValidationInfo (4)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+        const rawRequestBody = {};
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/v1/docs/docId/layers/layerName/signatures/validation-info")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(409)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.doc.signatures.addValidationInfo({
+                docId: "docId",
+                layerName: "layerName",
+            });
+        }).rejects.toThrow(CloudPDF.ConflictError);
     });
 });

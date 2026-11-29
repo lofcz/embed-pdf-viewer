@@ -1,8 +1,12 @@
 import type { ConformanceFixture, ConformanceTestRunner } from './runMetadataConformance';
+import type { FormField } from '../forms/field';
 import type { DocumentHandle } from '../engine/DocumentHandle';
 import type { Engine } from '../engine/Engine';
+import type { DocumentEvent } from '../events/DocumentEvent';
+import { isLocalDocument, type LocalDocumentHandle } from '../engine/LocalDocumentHandle';
 import { EngineError } from '../errors/EngineError';
 import { EngineErrorCode } from '../errors/EngineErrorCode';
+import { EVERY_PERMISSION } from './fixtureScope';
 
 export interface SignatureConformanceFixtures {
   /** A form with no signature fields at all. */
@@ -24,6 +28,11 @@ export interface SignatureConformanceFixtures {
   unsignedSigField: ConformanceFixture & { fieldName: string; textField: string };
   /** Any single-page PDF, used as signature artwork. */
   artwork: ConformanceFixture;
+  /**
+   * A certification signature with permission 1 (no changes allowed). Without
+   * it, the test of what such a certification refuses is skipped.
+   */
+  certifiedNoChanges?: ConformanceFixture;
 }
 
 export interface SignatureConformanceOptions {
@@ -41,12 +50,12 @@ export interface SignatureConformanceOptions {
 }
 
 /**
- * Digital signatures, read side. The service is OPTIONAL on the contract
+ * Digital signatures, read side. The service is optional on the contract
  * (`downloadLayer?` pattern) — the suite runs only where the engine
  * provides it.
  *
  * Invariants:
- *   1. Byte facts describe the LOADED bytes: a revision is a byte prefix,
+ *   1. Byte facts describe the loaded bytes: a revision is a byte prefix,
  *      a whole-revision signature seals exactly one, the digest over its
  *      `/ByteRange` is what the file's bytes hash to, and an unsaved edit
  *      changes none of it.
@@ -58,24 +67,28 @@ export interface SignatureConformanceOptions {
  *      analysis is unchanged.
  *   3. The same answers come from a plain session and from a layer
  *      session over the same bytes.
+ *   4. Validation data is stored as given and read back as stored, once:
+ *      an entry the document holds is not stored again, a malformed entry
+ *      stores nothing, and the write is a change of the document that no
+ *      undo takes back and no undo of another change removes.
  */
 export function runSignatureConformance(
   runner: ConformanceTestRunner,
-  opts: SignatureConformanceOptions,
+  options: SignatureConformanceOptions,
 ): void {
   const { describe, test, beforeAll, afterAll, expect } = runner;
 
-  describe(`signatures conformance: ${opts.label}`, () => {
+  describe(`signatures conformance: ${options.label}`, () => {
     let engine: Engine;
     let permitEngine: Engine | null = null;
     let supported = false;
 
     beforeAll(async () => {
-      engine = await opts.makeEngine();
-      const probe = await open(engine, opts, opts.fixtures.unsignedForm);
+      engine = await options.makeEngine();
+      const probe = await open(engine, options, options.fixtures.unsignedForm);
       supported = probe.signatures !== undefined;
       await probe.close();
-      if (supported && opts.makePermitEngine) permitEngine = await opts.makePermitEngine();
+      if (supported && options.makePermitEngine) permitEngine = await options.makePermitEngine();
     });
 
     afterAll(async () => {
@@ -85,10 +98,10 @@ export function runSignatureConformance(
 
     test('an unsigned form has no signatures and no protection; version() hashes the loaded bytes', async () => {
       if (!supported) return;
-      const bytes = await opts.fixtures.unsignedForm.bytes();
-      const doc = await open(engine, opts, opts.fixtures.unsignedForm);
+      const bytes = await options.fixtures.unsignedForm.bytes();
+      const doc = await open(engine, options, options.fixtures.unsignedForm);
       try {
-        const snapshot = await doc.signatures!.list();
+        const snapshot = await doc.signatures.list();
         expect(snapshot.chainValid).toBe(true);
         expect(snapshot.signatures).toEqual([]);
         expect(snapshot.revisions.length >= 1).toBe(true);
@@ -97,14 +110,14 @@ export function runSignatureConformance(
         expect(snapshot.protection.certification).toBeNull();
         expect(snapshot.protection.fieldLocks).toEqual([]);
         expect(doc.security.allows('doc.pages.assemble')).toBe(true);
-        if (doc.version) {
+        if (isLocalDocument(doc)) {
           const version = await doc.version();
-          expect(version.byteLength).toBe(bytes.byteLength);
+          expect(version.sizeBytes).toBe(bytes.byteLength);
           expect(version.sha256).toBe(await sha256Hex(bytes));
         }
         let caught: unknown;
         try {
-          await doc.signatures!.contents({ kind: 'fqn', name: 'no-such-field' });
+          await doc.signatures.getContents({ kind: 'fqn', name: 'no-such-field' });
         } catch (err) {
           caught = err;
         }
@@ -116,11 +129,11 @@ export function runSignatureConformance(
 
     test('two approval signatures: revisions, coverage, digests, contents, revision bytes', async () => {
       if (!supported) return;
-      const fixture = opts.fixtures.twoApprovals;
+      const fixture = options.fixtures.twoApprovals;
       const bytes = await fixture.bytes();
-      const doc = await open(engine, opts, fixture);
+      const doc = await open(engine, options, fixture);
       try {
-        const snapshot = await doc.signatures!.list();
+        const snapshot = await doc.signatures.list();
         expect(snapshot.chainValid).toBe(true);
         expect(snapshot.revisions).toHaveLength(3);
         expect(snapshot.signatures).toHaveLength(2);
@@ -135,10 +148,10 @@ export function runSignatureConformance(
           expect(sig.revisionIndex).toBe(i + 1);
           expect(snapshot.revisions[i + 1].signatureIndex).toBe(i);
           expect(sig.subFilter).toBe('ETSI.CAdES.detached');
-          expect(typeof sig.signer.claimedTime).toBe('string');
+          expect(typeof sig.signer.signedAt).toBe('string');
           expect(sig.docMdp).toBeNull();
           expect(sig.catalogCertification).toBe(false);
-          expect(sig.contentsSize > 0).toBe(true);
+          expect(sig.contentsSizeBytes > 0).toBe(true);
           expect(sig.byteRange![0]).toBe(0);
           expect(sig.byteRange![2] + sig.byteRange![3]).toBe(snapshot.revisions[i + 1].end);
         }
@@ -150,23 +163,23 @@ export function runSignatureConformance(
 
         // The DER object, exactly as long as its TLV declares.
         const first = snapshot.signatures[0];
-        const contents = await doc.signatures!.contents(first.field);
-        expect(contents.byteLength).toBe(first.contentsSize);
+        const contents = await doc.signatures.getContents(first.field);
+        expect(contents.byteLength).toBe(first.contentsSizeBytes);
         expect(contents[0]).toBe(0x30);
 
         // The digest is what the file's own bytes hash to over the range.
         const [a, b, c, d] = first.byteRange!;
-        const sealed = await doc.signatures!.revisionBytes(1);
+        const sealed = await doc.signatures.downloadRevision(1);
         expect(sealed.byteLength).toBe(snapshot.revisions[1].end);
         expect(bytesEqual(sealed, bytes.subarray(0, sealed.byteLength))).toBe(true);
         const signedBytes = concat(sealed.subarray(a, a + b), sealed.subarray(c, c + d));
-        const digest = await doc.signatures!.digest(first.field, 'sha256');
+        const digest = await doc.signatures.getDigest(first.field, 'sha256');
         expect(digest.byteLength).toBe(32);
         expect(toHex(digest)).toBe(await sha256Hex(signedBytes));
         // Any algorithm, same protocol.
-        expect((await doc.signatures!.digest(first.field, 'sha512')).byteLength).toBe(64);
+        expect((await doc.signatures.getDigest(first.field, 'sha512')).byteLength).toBe(64);
         // fqn refs resolve too.
-        const byName = await doc.signatures!.digest(
+        const byName = await doc.signatures.getDigest(
           { kind: 'fqn', name: first.fieldName },
           'sha256',
         );
@@ -176,20 +189,16 @@ export function runSignatureConformance(
         const fields = await doc.forms.list();
         const text = fields.fields.find((f) => f.name === fixture.textField)!;
         expect(text).toBeTruthy();
-        await doc.forms.setValue(
-          { kind: 'objectNumber', fieldObjectNumber: text.fieldObjectNumber },
-          {
-            type: 'text',
-            value: 'unsaved',
-          },
-        );
-        const again = await doc.signatures!.list();
+        await doc.forms.setValue(text.ref, {
+          value: 'unsaved',
+        });
+        const again = await doc.signatures.list();
         expect(again.revisions).toEqual(snapshot.revisions);
         expect(again.signatures.map((s) => [s.coverage, s.revisionIndex, s.byteRange])).toEqual(
           snapshot.signatures.map((s) => [s.coverage, s.revisionIndex, s.byteRange]),
         );
-        expect(toHex(await doc.signatures!.digest(first.field, 'sha256'))).toBe(toHex(digest));
-        if (doc.version) {
+        expect(toHex(await doc.signatures.getDigest(first.field, 'sha256'))).toBe(toHex(digest));
+        if (isLocalDocument(doc)) {
           expect((await doc.version()).sha256).toBe(await sha256Hex(bytes));
         }
       } finally {
@@ -199,10 +208,10 @@ export function runSignatureConformance(
 
     test('a certification takes structural capabilities away; permit lifts it', async () => {
       if (!supported) return;
-      const fixture = opts.fixtures.certified;
-      const doc = await open(engine, opts, fixture);
+      const fixture = options.fixtures.certified;
+      const doc = await open(engine, options, fixture);
       try {
-        const snapshot = await doc.signatures!.list();
+        const snapshot = await doc.signatures.list();
         const signed = snapshot.signatures.filter((s) => s.signed);
         expect(signed).toHaveLength(1);
         const sig = signed[0];
@@ -226,7 +235,7 @@ export function runSignatureConformance(
         const list = await doc.pages.list();
         let caught: unknown;
         try {
-          await doc.pages.delete([list.pages[0].pageObjectNumber]);
+          await doc.pages.delete([list.pages[0].ref]);
         } catch (err) {
           caught = err;
         }
@@ -247,10 +256,10 @@ export function runSignatureConformance(
       }
 
       if (!permitEngine) return;
-      const permitted = await open(permitEngine, opts, fixture);
+      const permitted = await open(permitEngine, options, fixture);
       try {
         // Analysis is policy-independent; enforcement is not.
-        const snapshot = await permitted.signatures!.list();
+        const snapshot = await permitted.signatures.list();
         expect(snapshot.protection.judged).toBe('fill');
         expect(snapshot.protection.enforced).toBe('fill');
         expect(permitted.security.allows('doc.pages.assemble')).toBe(true);
@@ -263,11 +272,11 @@ export function runSignatureConformance(
 
     test('a FieldMDP freezes the fields it names; permit lifts it', async () => {
       if (!supported) return;
-      const fixture = opts.fixtures.fieldMdp;
-      const doc = await open(engine, opts, fixture);
+      const fixture = options.fixtures.fieldMdp;
+      const doc = await open(engine, options, fixture);
       const lockedRef = { kind: 'fqn', name: fixture.lockedField } as const;
       try {
-        const snapshot = await doc.signatures!.list();
+        const snapshot = await doc.signatures.list();
         const sig = snapshot.signatures[0];
         expect(sig.fieldName).toBe(fixture.fieldName);
         expect(sig.fieldMdp).toEqual({ action: 'include', fields: [fixture.lockedField] });
@@ -284,27 +293,54 @@ export function runSignatureConformance(
           expect(lock.signatureIndex).toBe(0);
           expect(lock.spec).toEqual({ action: 'include', fields: [fixture.lockedField] });
         }
-        // Filling in general is still allowed; THIS field is not.
+        // Filling in general is still allowed; this field is not.
         expect(doc.security.allows('doc.forms.fill')).toBe(true);
         let caught: unknown;
         try {
-          await doc.forms.setValue(lockedRef, { type: 'text', value: 'changed' });
+          await doc.forms.setValue(lockedRef, { value: 'changed' });
         } catch (err) {
           caught = err;
         }
         expect(EngineError.is(caught, EngineErrorCode.ProtectedDocument)).toBe(true);
+        // A script's results can't reach it either: the change is refused.
+        let scripted: unknown;
+        try {
+          await doc.apply({
+            ops: [{ type: 'forms.setValue', field: lockedRef, value: { value: 'changed' } }],
+          });
+        } catch (err) {
+          scripted = err;
+        }
+        expect(EngineError.is(scripted, EngineErrorCode.ProtectedDocument)).toBe(true);
+        // A values import leaves it out, and says so.
+        const bundle = await doc.forms.export({ fields: [lockedRef] });
+        const [row] = bundle.fields;
+        const changed = {
+          ...bundle,
+          fields: [
+            {
+              data: {
+                ...row!.data,
+                valueEntry: { kind: 'scalar', value: 'changed' },
+                value: 'changed',
+              } as FormField,
+            },
+          ],
+        };
+        const imported = await doc.forms.importValues(changed, { attribution: 'stamp' });
+        expect(imported.dropped).toEqual([{ ref: row!.data.ref, reason: 'locked' }]);
+        expect(imported.fields).toEqual([]);
         const field = await doc.forms.get(lockedRef);
-        expect(field.family).toBe('text');
+        expect(field.kind).toBe('text');
         expect((field as { value?: string }).value === 'changed').toBe(false);
       } finally {
         await doc.close();
       }
 
       if (!permitEngine) return;
-      const permitted = await open(permitEngine, opts, fixture);
+      const permitted = await open(permitEngine, options, fixture);
       try {
         const result = await permitted.forms.setValue(lockedRef, {
-          type: 'text',
           value: 'changed',
         });
         expect(result.field.name).toBe(fixture.lockedField);
@@ -315,9 +351,9 @@ export function runSignatureConformance(
 
     test('well-formed ranges that seal no revision are partial, with no revision index', async () => {
       if (!supported) return;
-      const doc = await open(engine, opts, opts.fixtures.partialChain);
+      const doc = await open(engine, options, options.fixtures.partialChain);
       try {
-        const snapshot = await doc.signatures!.list();
+        const snapshot = await doc.signatures.list();
         expect(snapshot.chainValid).toBe(true);
         expect(snapshot.revisions).toHaveLength(3);
         expect(snapshot.signatures).toHaveLength(2);
@@ -325,9 +361,9 @@ export function runSignatureConformance(
           expect(sig.signed).toBe(true);
           expect(sig.coverage).toBe('partial');
           expect(sig.revisionIndex).toBeNull();
-          expect(sig.contentsSize).toBe(13);
-          expect((await doc.signatures!.contents(sig.field)).byteLength).toBe(13);
-          expect((await doc.signatures!.digest(sig.field, 'sha256')).byteLength).toBe(32);
+          expect(sig.contentsSizeBytes).toBe(13);
+          expect((await doc.signatures.getContents(sig.field)).byteLength).toBe(13);
+          expect((await doc.signatures.getDigest(sig.field, 'sha256')).byteLength).toBe(32);
         }
         expect(snapshot.revisions.every((r) => r.signatureIndex === null)).toBe(true);
         // Signed, so judged at the approval baseline — even a partial one is a signature.
@@ -335,7 +371,7 @@ export function runSignatureConformance(
         expect(snapshot.protection.enforced).toBeNull();
         let caught: unknown;
         try {
-          await doc.signatures!.revisionBytes(3);
+          await doc.signatures.downloadRevision(3);
         } catch (err) {
           caught = err;
         }
@@ -345,16 +381,23 @@ export function runSignatureConformance(
       }
     });
 
-    if (opts.openKind !== 'id') {
+    if (options.openKind !== 'id') {
       runSigningTests(
         runner,
-        opts,
+        options,
         () => engine,
         () => supported,
       );
       runAnalysisTests(
         runner,
-        opts,
+        options,
+        () => engine,
+        () => permitEngine,
+        () => supported,
+      );
+      runValidationInfoTests(
+        runner,
+        options,
         () => engine,
         () => permitEngine,
         () => supported,
@@ -376,7 +419,7 @@ function runAnalysisTests(
     if (!supported()) return;
     const doc = await open(engineOf(), opts, opts.fixtures.twoApprovals);
     try {
-      const analysis = await doc.signatures!.analyze({ since: { signatureIndex: 0 } });
+      const analysis = await doc.signatures.analyze({ since: { signatureIndex: 0 } });
       expect(analysis.mode).toBe('authoritative');
       expect(analysis.basis.source).toBe('persisted');
       expect(analysis.since).toEqual({ revisionIndex: 1, signatureIndex: 0 });
@@ -394,11 +437,11 @@ function runAnalysisTests(
       expect(step.findings.filter((f) => f.verdict === 'forbidden')).toEqual([]);
       expect(analysis.verdict).toBe('permitted');
       // The last signature has nothing after it.
-      const latest = await doc.signatures!.analyze({ since: { signatureIndex: 1 } });
+      const latest = await doc.signatures.analyze({ since: { signatureIndex: 1 } });
       expect(latest.steps).toHaveLength(0);
       expect(latest.verdict).toBe('unchanged');
       // History only: from the original revision up to the first signature.
-      const historic = await doc.signatures!.analyze({
+      const historic = await doc.signatures.analyze({
         since: { revisionIndex: 0 },
         until: { revisionIndex: 1 },
       });
@@ -414,28 +457,25 @@ function runAnalysisTests(
     const fx = opts.fixtures.unsignedSigField;
     const doc = await open(engineOf(), opts, fx);
     try {
-      const prepared = await doc.signatures!.prepare({
+      const prepared = await doc.signatures.prepare({
         field: { kind: 'fqn', name: fx.fieldName },
         certify: { permission: 2 },
       });
-      await doc.signatures!.complete({
+      await doc.signatures.complete({
         signingId: prepared.signingId,
         cms: FAKE_CMS,
         expectedVersion: prepared.expectedVersion,
       });
-      const clean = await doc.signatures!.analyze({
+      const clean = await doc.signatures.analyze({
         since: { signatureIndex: 0 },
         until: 'working-copy',
       });
       expect(clean.steps).toHaveLength(0);
       expect(clean.verdict).toBe('unchanged');
-      await doc.forms.setValue(
-        { kind: 'fqn', name: fx.textField },
-        { type: 'text', value: 'draft' },
-      );
-      const persisted = await doc.signatures!.analyze({ since: { signatureIndex: 0 } });
+      await doc.forms.setValue({ kind: 'fqn', name: fx.textField }, { value: 'draft' });
+      const persisted = await doc.signatures.analyze({ since: { signatureIndex: 0 } });
       expect(persisted.steps).toHaveLength(0);
-      const working = await doc.signatures!.analyze({
+      const working = await doc.signatures.analyze({
         since: { signatureIndex: 0 },
         until: 'working-copy',
       });
@@ -452,14 +492,17 @@ function runAnalysisTests(
     const partial = await open(engineOf(), opts, opts.fixtures.partialChain);
     try {
       expect(
-        await caughtCode(() => partial.signatures!.analyze({ since: { signatureIndex: 0 } })),
+        await caughtCode(() => partial.signatures.analyze({ since: { signatureIndex: 0 } })),
       ).toBe(EngineErrorCode.InvalidArg);
       // A revision-anchored analysis over two later revisions: the net
       // state is judged in summary mode; `full` also carries every step.
-      const byRevision = await partial.signatures!.analyze({ since: { revisionIndex: 0 } });
+      const byRevision = await partial.signatures.analyze({ since: { revisionIndex: 0 } });
       expect(byRevision.later.revisionCount).toBe(2);
       expect(byRevision.steps).toHaveLength(0);
-      const inFull = await partial.signatures!.analyze({ since: { revisionIndex: 0 }, detail: 'full' });
+      const inFull = await partial.signatures.analyze({
+        since: { revisionIndex: 0 },
+        detail: 'full',
+      });
       expect(inFull.steps).toHaveLength(2);
       expect(inFull.current.verdict).toBe(byRevision.current.verdict);
     } finally {
@@ -478,15 +521,15 @@ function runAnalysisTests(
       // A one-page fixture cannot lose its only page; a rotation is a page
       // dictionary change no signature permits either.
       const list = await certified.pages.list();
-      await certified.pages.rotate([list.pages[0].pageObjectNumber], 90);
-      const working = await certified.signatures!.analyze({
+      await certified.pages.rotate([list.pages[0].ref], 90);
+      const working = await certified.signatures.analyze({
         since: { signatureIndex: 0 },
         until: 'working-copy',
       });
       expect(working.verdict).toBe('forbidden');
       const bytes = await certified.download();
       reopened = await reopen(permit, opts, `${opts.fixtures.certified.id}-tampered`, bytes);
-      const analysis = await reopened.signatures!.analyze({ since: { signatureIndex: 0 } });
+      const analysis = await reopened.signatures.analyze({ since: { signatureIndex: 0 } });
       expect(analysis.verdict).toBe('forbidden');
       expect(analysis.steps[0].findings.some((f) => f.verdict === 'forbidden')).toBe(true);
     } finally {
@@ -498,9 +541,9 @@ function runAnalysisTests(
     try {
       await locked.forms.setValue(
         { kind: 'fqn', name: opts.fixtures.fieldMdp.lockedField },
-        { type: 'text', value: 'tampered' },
+        { value: 'tampered' },
       );
-      const working = await locked.signatures!.analyze({
+      const working = await locked.signatures.analyze({
         since: { signatureIndex: 0 },
         until: 'working-copy',
       });
@@ -512,7 +555,7 @@ function runAnalysisTests(
   });
 }
 
-/** A minimal DER SEQUENCE standing in for a CMS: the engine's job ends at the bytes. */
+/** A minimal DER sequence standing in for a CMS: the engine's job ends at the bytes. */
 const FAKE_CMS = new Uint8Array([0x30, 0x06, 0x02, 0x01, 0x01, 0x02, 0x01, 0x02]);
 
 async function caughtCode(run: () => Promise<unknown>): Promise<string | null> {
@@ -538,49 +581,49 @@ function runSigningTests(
   test('sign: prepare seals a candidate, complete installs it, download returns it verbatim', async () => {
     if (!supported()) return;
     const engine = engineOf();
-    const doc = await open(engine, opts, fx());
+    const doc = await openLocal(engine, opts, fx());
     const events: string[] = [];
     const unsubscribe = doc.events.subscribe((event) => events.push(event.type));
     let reopened: DocumentHandle | null = null;
     try {
-      const v0 = await doc.version!();
-      const before = await doc.signatures!.list();
+      const v0 = await doc.version();
+      const before = await doc.signatures.list();
       expect(before.revisions).toHaveLength(1);
       expect(before.signatures).toHaveLength(1);
       expect(before.signatures[0].signed).toBe(false);
       expect(before.protection.judged).toBeNull();
 
-      const prepared = await doc.signatures!.prepare({
+      const prepared = await doc.signatures.prepare({
         field: sigRef(),
         subFilter: 'ETSI.CAdES.detached',
         digest: 'sha256',
-        contentsSize: 1024,
-        attribution: { reason: 'conformance' },
+        contentsSizeBytes: 1024,
+        signer: { reason: 'conformance' },
       });
       expect(prepared.digest.byteLength).toBe(32);
       expect(prepared.algorithm).toBe('sha256');
       expect(prepared.subFilter).toBe('ETSI.CAdES.detached');
-      expect(prepared.contentsSize).toBe(1024);
+      expect(prepared.contentsSizeBytes).toBe(1024);
       expect(prepared.byteRange[0]).toBe(0);
       expect(prepared.byteRange[2] > prepared.byteRange[1]).toBe(true);
       expect(prepared.expectedVersion.baseSha256).toBe(v0.sha256);
 
       // The fence: nothing mutates while a candidate is parked.
-      expect(await caughtCode(() => doc.signatures!.prepare({ field: sigRef() }))).toBe(
+      expect(await caughtCode(() => doc.signatures.prepare({ field: sigRef() }))).toBe(
         EngineErrorCode.SigningPending,
       );
-      expect(
-        await caughtCode(() => doc.forms.setValue(textRef(), { type: 'text', value: 'x' })),
-      ).toBe(EngineErrorCode.SigningPending);
+      expect(await caughtCode(() => doc.forms.setValue(textRef(), { value: 'x' }))).toBe(
+        EngineErrorCode.SigningPending,
+      );
       // The live document is untouched.
-      const during = await doc.signatures!.list();
+      const during = await doc.signatures.list();
       expect(during.signatures[0].signed).toBe(false);
-      expect((await doc.version!()).sha256).toBe(v0.sha256);
+      expect((await doc.version()).sha256).toBe(v0.sha256);
 
       // A stale expectedVersion cannot complete.
       expect(
         await caughtCode(() =>
-          doc.signatures!.complete({
+          doc.signatures.complete({
             signingId: prepared.signingId,
             cms: FAKE_CMS,
             expectedVersion: {
@@ -591,7 +634,7 @@ function runSigningTests(
         ),
       ).toBe(EngineErrorCode.SigningVersionMismatch);
 
-      const result = await doc.signatures!.complete({
+      const result = await doc.signatures.complete({
         signingId: prepared.signingId,
         cms: FAKE_CMS,
         expectedVersion: prepared.expectedVersion,
@@ -603,7 +646,7 @@ function runSigningTests(
       expect(result.signature.revisionIndex).toBe(1);
       expect(result.signature.subFilter).toBe('ETSI.CAdES.detached');
       expect(result.signature.signer.reason).toBe('conformance');
-      expect(result.signature.contentsSize).toBe(FAKE_CMS.byteLength);
+      expect(result.signature.contentsSizeBytes).toBe(FAKE_CMS.byteLength);
       expect(result.previous).toEqual(prepared.expectedVersion);
       expect(result.version.sha256 === v0.sha256).toBe(false);
       expect(result.protection.judged).toBe('annotate');
@@ -611,45 +654,47 @@ function runSigningTests(
       expect(result.meta.affectedPages.length >= 1).toBe(true);
 
       // The session is on the new version, and every byte fact follows.
-      expect(await doc.version!()).toEqual(result.version);
-      const after = await doc.signatures!.list();
+      expect(await doc.version()).toEqual(result.version);
+      const after = await doc.signatures.list();
       expect(after.revisions).toHaveLength(2);
       expect(after.signatures[0].signed).toBe(true);
       expect(after.signatures[0].revisionIndex).toBe(1);
       expect(after.revisions[1].signatureIndex).toBe(0);
-      expect(toHex(await doc.signatures!.digest(sigRef(), 'sha256'))).toBe(toHex(prepared.digest));
-      expect(bytesEqual(await doc.signatures!.contents(sigRef()), FAKE_CMS)).toBe(true);
+      expect(toHex(await doc.signatures.getDigest(sigRef(), 'sha256'))).toBe(
+        toHex(prepared.digest),
+      );
+      expect(bytesEqual(await doc.signatures.getContents(sigRef()), FAKE_CMS)).toBe(true);
 
       // download() is the sealed file, byte for byte: nothing is re-saved.
       const bytes = await doc.download();
-      expect(bytes.byteLength).toBe(result.version.byteLength);
+      expect(bytes.byteLength).toBe(result.version.sizeBytes);
       expect(await sha256Hex(bytes)).toBe(result.version.sha256);
       reopened = await reopen(engine, opts, `${fx().id}-signed`, bytes);
-      const fresh = await reopened.signatures!.list();
+      const fresh = await reopened.signatures.list();
       expect(fresh.revisions).toHaveLength(2);
       expect(fresh.signatures[0].coverage).toBe('whole-revision');
-      expect(toHex(await reopened.signatures!.digest(sigRef(), 'sha256'))).toBe(
+      expect(toHex(await reopened.signatures.getDigest(sigRef(), 'sha256'))).toBe(
         toHex(prepared.digest),
       );
 
       // Idempotent replay, then the fence is gone.
-      const replay = await doc.signatures!.complete({
+      const replay = await doc.signatures.complete({
         signingId: prepared.signingId,
         cms: FAKE_CMS,
         expectedVersion: prepared.expectedVersion,
       });
       expect(replay.status).toBe('already-completed');
       expect(replay.version).toEqual(result.version);
-      expect((await doc.signatures!.abort(prepared.signingId)).status).toBe('already-completed');
-      expect((await doc.signatures!.abort('never-prepared')).status).toBe('unknown');
-      await doc.forms.setValue(textRef(), { type: 'text', value: 'after' });
+      expect((await doc.signatures.cancel(prepared.signingId)).status).toBe('already-completed');
+      expect((await doc.signatures.cancel('never-prepared')).status).toBe('unknown');
+      await doc.forms.setValue(textRef(), { value: 'after' });
       // Signing the same field again is refused: it is signed.
-      expect(await caughtCode(() => doc.signatures!.prepare({ field: sigRef() }))).toBe(
+      expect(await caughtCode(() => doc.signatures.prepare({ field: sigRef() }))).toBe(
         EngineErrorCode.SignatureRefused,
       );
 
-      expect(events.filter((t) => t === 'signature.prepared')).toHaveLength(1);
-      expect(events.filter((t) => t === 'signature.completed')).toHaveLength(1);
+      expect(events.filter((t) => t === 'signatures.prepared')).toHaveLength(1);
+      expect(events.filter((t) => t === 'signatures.completed')).toHaveLength(1);
       expect(events.filter((t) => t === 'document.versioned')).toHaveLength(1);
     } finally {
       unsubscribe();
@@ -658,22 +703,185 @@ function runSigningTests(
     }
   });
 
+  test('sign: a document timestamp needs no field; the engine makes one, in the same revision', async () => {
+    if (!supported()) return;
+    const engine = engineOf();
+    const doc = await openLocal(engine, opts, fx());
+    const preparedFields: unknown[] = [];
+    const unsubscribe = doc.events.subscribe((event) => {
+      if (event.type === 'signatures.prepared') preparedFields.push(event.field);
+    });
+    const names = async () => (await doc.forms.list()).fields.map((field) => field.name);
+    let reopened: DocumentHandle | null = null;
+    try {
+      const before = await names();
+      const first = await doc.signatures.prepare({ kind: 'timestamp' });
+      expect(first.subFilter).toBe('ETSI.RFC3161');
+      expect(first.field).toEqual({ kind: 'fqn', name: 'Timestamp1' });
+      // The field is on the candidate: the live document has none until the signing completes,
+      // and none at all when it is cancelled.
+      expect(await names()).toEqual(before);
+      expect((await doc.signatures.cancel(first.signingId)).status).toBe('cancelled');
+      expect(await names()).toEqual(before);
+
+      const prepared = await doc.signatures.prepare({ kind: 'timestamp' });
+      expect(prepared.field).toEqual({ kind: 'fqn', name: 'Timestamp1' });
+      const result = await doc.signatures.complete({
+        signingId: prepared.signingId,
+        cms: FAKE_CMS,
+        expectedVersion: prepared.expectedVersion,
+      });
+      expect(result.status).toBe('completed');
+      expect(result.signature.kind).toBe('timestamp');
+      expect(result.signature.fieldName).toBe('Timestamp1');
+      expect(result.signature.coverage).toBe('whole-revision');
+      // One revision holds the field and the timestamp.
+      expect(result.signature.revisionIndex).toBe(1);
+      expect((await doc.signatures.list()).revisions).toHaveLength(2);
+
+      // The field is a signature field with one widget, of no size, on the first page.
+      const form = await doc.forms.list();
+      expect(form.fields.map((field) => field.name)).toEqual([...before, 'Timestamp1']);
+      expect(form.fields.find((field) => field.name === 'Timestamp1')!.kind).toBe('signature');
+      const firstPage = (await doc.pages.list()).pages[0]!.ref;
+      const widget = form.widgets.find(
+        (entry) =>
+          entry.ref.kind === 'objectNumber' &&
+          entry.ref.objectNumber === result.signature.widget!.objectNumber,
+      )!;
+      expect(widget.page).toEqual(firstPage);
+      expect(widget.rect.width).toBe(0);
+      expect(widget.rect.height).toBe(0);
+      expect(widget).toMatchObject({ print: true, locked: true, hidden: false });
+
+      // The next one gets the next name, and the first stays as it was sealed.
+      const next = await doc.signatures.prepare({ kind: 'timestamp' });
+      expect(next.field).toEqual({ kind: 'fqn', name: 'Timestamp2' });
+      const second = await doc.signatures.complete({
+        signingId: next.signingId,
+        cms: FAKE_CMS,
+        expectedVersion: next.expectedVersion,
+      });
+      expect(second.signature.fieldName).toBe('Timestamp2');
+      const analysis = await doc.signatures.analyze({
+        since: { signatureIndex: result.signature.index },
+        detail: 'full',
+      });
+      expect(analysis.verdict).toBe('permitted');
+      const findings = analysis.steps.flatMap((step) => step.findings);
+      expect(findings.filter((finding) => finding.verdict !== 'permitted')).toEqual([]);
+      expect(findings.some((finding) => finding.rule === 'signature-field-added')).toBe(true);
+
+      expect(preparedFields).toEqual([
+        { kind: 'fqn', name: 'Timestamp1' },
+        { kind: 'fqn', name: 'Timestamp1' },
+        { kind: 'fqn', name: 'Timestamp2' },
+      ]);
+
+      reopened = await reopen(engine, opts, `${fx().id}-timestamps`, await doc.download());
+      const fresh = await reopened.signatures.list();
+      expect(fresh.revisions).toHaveLength(3);
+      expect(
+        fresh.signatures
+          .filter((signature) => signature.signed)
+          .map((signature) => `${signature.fieldName} ${signature.kind} ${signature.coverage}`),
+      ).toEqual(['Timestamp1 timestamp whole-revision', 'Timestamp2 timestamp whole-revision']);
+    } finally {
+      unsubscribe();
+      if (reopened) await reopened.close();
+      await doc.close();
+    }
+  });
+
+  test('sign: a timestamp field takes a name no other field has', async () => {
+    if (!supported()) return;
+    const doc = await openLocal(engineOf(), opts, fx());
+    try {
+      await doc.forms.create({ kind: 'text', name: 'Timestamp1' });
+      const prepared = await doc.signatures.prepare({ kind: 'timestamp' });
+      expect(prepared.field).toEqual({ kind: 'fqn', name: 'Timestamp2' });
+      const result = await doc.signatures.complete({
+        signingId: prepared.signingId,
+        cms: FAKE_CMS,
+        expectedVersion: prepared.expectedVersion,
+      });
+      expect(result.signature.fieldName).toBe('Timestamp2');
+      // The text field the name belonged to is as it was.
+      const fields = (await doc.forms.list()).fields;
+      expect(fields.find((field) => field.name === 'Timestamp1')!.kind).toBe('text');
+    } finally {
+      await doc.close();
+    }
+  });
+
+  test('sign: only a document timestamp may leave the field out, and it takes doc.sign', async () => {
+    if (!supported()) return;
+    const engine = engineOf();
+    const doc = await openLocal(engine, opts, fx());
+    try {
+      // A signature is made in a field someone chose.
+      let caught: unknown;
+      try {
+        await doc.signatures.prepare({});
+      } catch (error) {
+        caught = error;
+      }
+      expect(EngineError.is(caught, EngineErrorCode.InvalidArg)).toBe(true);
+      expect((caught as EngineError).details).toMatchObject({ field: 'field' });
+      // A field of no size shows nowhere: there is nothing to draw an appearance in.
+      expect(
+        await caughtCode(async () =>
+          doc.signatures.prepare({
+            kind: 'timestamp',
+            appearance: { pdf: await opts.fixtures.artwork.bytes() },
+          }),
+        ),
+      ).toBe(EngineErrorCode.SignatureRefused);
+      expect((await doc.signatures.list()).signatures).toHaveLength(1);
+    } finally {
+      await doc.close();
+    }
+    if (opts.openKind === 'id') return;
+    // The right to sign a group's fields is not the right to add a field to the document.
+    const signer = await engine.open(
+      { kind: 'bytes', id: `${fx().id}-group-timestamp`, bytes: await fx().bytes() },
+      { scope: ['doc.open', 'doc.forms.read', 'fields:sign:group=buyer'], identity: {} },
+    );
+    try {
+      expect(await caughtCode(() => signer.signatures.prepare({ kind: 'timestamp' }))).toBe(
+        EngineErrorCode.Forbidden,
+      );
+    } finally {
+      await signer.close();
+    }
+    const certified = opts.fixtures.certifiedNoChanges;
+    if (!certified) return;
+    const sealed = await open(engine, opts, certified);
+    try {
+      expect(await caughtCode(() => sealed.signatures.prepare({ kind: 'timestamp' }))).toBe(
+        EngineErrorCode.ProtectedDocument,
+      );
+    } finally {
+      await sealed.close();
+    }
+  });
+
   test("sign: unsaved edits are sealed in the signature's own revision (layer session)", async () => {
     if (!supported()) return;
-    const doc = await open(engineOf(), opts, fx());
+    const doc = await openLocal(engineOf(), opts, fx());
     try {
-      await doc.forms.setValue(textRef(), { type: 'text', value: 'unsaved' });
-      const prepared = await doc.signatures!.prepare({ field: sigRef() });
-      const result = await doc.signatures!.complete({
+      await doc.forms.setValue(textRef(), { value: 'unsaved' });
+      const prepared = await doc.signatures.prepare({ field: sigRef() });
+      const result = await doc.signatures.complete({
         signingId: prepared.signingId,
         cms: FAKE_CMS,
         expectedVersion: prepared.expectedVersion,
       });
       // The candidate is a layer over the session's own base fed the artifact a
-      // save would write: edits and signature land in ONE revision, as Acrobat
+      // save would write: edits and signature land in one revision, as Acrobat
       // saves a fill-and-sign. (A plain session freezes the edits first: two.)
       expect(result.signature.revisionIndex).toBe(1);
-      const after = await doc.signatures!.list();
+      const after = await doc.signatures.list();
       expect(after.revisions).toHaveLength(2);
       const text = await doc.forms.get(textRef());
       expect((text as { value?: string }).value).toBe('unsaved');
@@ -686,15 +894,15 @@ function runSigningTests(
 
   test('sign: a certification protects the document from the moment it completes', async () => {
     if (!supported()) return;
-    const doc = await open(engineOf(), opts, fx());
+    const doc = await openLocal(engineOf(), opts, fx());
     try {
       expect(doc.security.allows('doc.pages.assemble')).toBe(true);
-      const prepared = await doc.signatures!.prepare({
+      const prepared = await doc.signatures.prepare({
         field: sigRef(),
         certify: { permission: 2 },
         subFilter: 'adbe.pkcs7.detached',
       });
-      const result = await doc.signatures!.complete({
+      const result = await doc.signatures.complete({
         signingId: prepared.signingId,
         cms: FAKE_CMS,
         expectedVersion: prepared.expectedVersion,
@@ -710,15 +918,15 @@ function runSigningTests(
       expect(doc.security.allows('doc.pages.assemble')).toBe(false);
       expect(doc.security.allows('doc.forms.fill')).toBe(true);
       const list = await doc.pages.list();
-      expect(await caughtCode(() => doc.pages.delete([list.pages[0].pageObjectNumber]))).toBe(
+      expect(await caughtCode(() => doc.pages.delete([list.pages[0].ref]))).toBe(
         EngineErrorCode.ProtectedDocument,
       );
       expect(await caughtCode(() => doc.download({ mode: 'rewrite' }))).toBe(
         EngineErrorCode.ProtectedDocument,
       );
       // Filling is still permitted (P = 2), and the certification survives it.
-      await doc.forms.setValue(textRef(), { type: 'text', value: 'filled' });
-      const after = await doc.signatures!.list();
+      await doc.forms.setValue(textRef(), { value: 'filled' });
+      const after = await doc.signatures.list();
       expect(after.signatures[0].coverage).toBe('whole-revision');
     } finally {
       await doc.close();
@@ -727,13 +935,13 @@ function runSigningTests(
 
   test('sign: a lock freezes the named fields and is mirrored on the field', async () => {
     if (!supported()) return;
-    const doc = await open(engineOf(), opts, fx());
+    const doc = await openLocal(engineOf(), opts, fx());
     try {
-      const prepared = await doc.signatures!.prepare({
+      const prepared = await doc.signatures.prepare({
         field: sigRef(),
         lock: { action: 'include', fields: [fx().textField] },
       });
-      const result = await doc.signatures!.complete({
+      const result = await doc.signatures.complete({
         signingId: prepared.signingId,
         cms: FAKE_CMS,
         expectedVersion: prepared.expectedVersion,
@@ -741,27 +949,27 @@ function runSigningTests(
       expect(result.signature.fieldMdp).toEqual({ action: 'include', fields: [fx().textField] });
       expect(result.signature.lock).toEqual({ action: 'include', fields: [fx().textField] });
       expect(result.protection.fieldLocks.length >= 1).toBe(true);
-      expect(
-        await caughtCode(() => doc.forms.setValue(textRef(), { type: 'text', value: 'nope' })),
-      ).toBe(EngineErrorCode.ProtectedDocument);
+      expect(await caughtCode(() => doc.forms.setValue(textRef(), { value: 'nope' }))).toBe(
+        EngineErrorCode.ProtectedDocument,
+      );
     } finally {
       await doc.close();
     }
   });
 
-  test('sign: abort discards the candidate and lifts the fence', async () => {
+  test('sign: cancel discards the candidate and lifts the fence', async () => {
     if (!supported()) return;
-    const doc = await open(engineOf(), opts, fx());
+    const doc = await openLocal(engineOf(), opts, fx());
     try {
-      const v0 = await doc.version!();
-      const prepared = await doc.signatures!.prepare({ field: sigRef() });
-      expect((await doc.signatures!.abort(prepared.signingId)).status).toBe('aborted');
-      expect((await doc.signatures!.list()).signatures[0].signed).toBe(false);
-      expect((await doc.version!()).sha256).toBe(v0.sha256);
-      await doc.forms.setValue(textRef(), { type: 'text', value: 'free again' });
+      const v0 = await doc.version();
+      const prepared = await doc.signatures.prepare({ field: sigRef() });
+      expect((await doc.signatures.cancel(prepared.signingId)).status).toBe('cancelled');
+      expect((await doc.signatures.list()).signatures[0].signed).toBe(false);
+      expect((await doc.version()).sha256).toBe(v0.sha256);
+      await doc.forms.setValue(textRef(), { value: 'free again' });
       expect(
         await caughtCode(() =>
-          doc.signatures!.complete({
+          doc.signatures.complete({
             signingId: prepared.signingId,
             cms: FAKE_CMS,
             expectedVersion: prepared.expectedVersion,
@@ -775,28 +983,27 @@ function runSigningTests(
 
   test('sign: artwork from a PDF page lands on the widget', async () => {
     if (!supported()) return;
-    const doc = await open(engineOf(), opts, fx());
+    const doc = await openLocal(engineOf(), opts, fx());
     try {
       const artwork = await opts.fixtures.artwork.bytes();
-      const prepared = await doc.signatures!.prepare({
+      const prepared = await doc.signatures.prepare({
         field: sigRef(),
-        appearance: { pdf: artwork, pageIndex: 0 },
+        appearance: { pdf: artwork },
       });
-      const result = await doc.signatures!.complete({
+      const result = await doc.signatures.complete({
         signingId: prepared.signingId,
         cms: FAKE_CMS,
         expectedVersion: prepared.expectedVersion,
       });
       expect(result.signature.coverage).toBe('whole-revision');
       expect(result.signature.widget).toBeTruthy();
-      const page = doc.page(result.signature.widget!.pageObjectNumber);
-      const annots = await page.annotations.list();
-      const widget = annots.annotations.find(
-        (a) =>
-          a.ref.kind === 'objectNumber' &&
-          a.ref.annotObjectNumber === result.signature.widget!.annotObjectNumber,
+      // Where it shows is the widget's row in the form.
+      const widget = (await doc.forms.list()).widgets.find(
+        (w) =>
+          w.ref.kind === 'objectNumber' &&
+          w.ref.objectNumber === result.signature.widget!.objectNumber,
       );
-      expect(widget).toBeTruthy();
+      expect(widget?.page).toEqual(result.signature.widget!.page);
     } finally {
       await doc.close();
     }
@@ -805,15 +1012,15 @@ function runSigningTests(
   if (opts.openKind === 'layerBytes') {
     test('sign: a layer session keeps its kind, with an empty layer over the new base', async () => {
       if (!supported()) return;
-      const doc = await open(engineOf(), opts, fx());
+      const doc = await openLocal(engineOf(), opts, fx());
       try {
-        const prepared = await doc.signatures!.prepare({ field: sigRef() });
-        const result = await doc.signatures!.complete({
+        const prepared = await doc.signatures.prepare({ field: sigRef() });
+        const result = await doc.signatures.complete({
           signingId: prepared.signingId,
           cms: FAKE_CMS,
           expectedVersion: prepared.expectedVersion,
         });
-        const layer = await doc.downloadLayer!();
+        const layer = await doc.downloadLayer();
         expect(layer.byteLength > 0).toBe(true);
         expect(await sha256Hex(await doc.download())).toBe(result.version.sha256);
       } finally {
@@ -821,6 +1028,333 @@ function runSigningTests(
       }
     });
   }
+}
+
+/** One DER object, as a store holds them: a sequence around `label` as an octet string. */
+function derEntry(label: string): Uint8Array {
+  const text = new TextEncoder().encode(label);
+  return Uint8Array.from([0x30, text.length + 2, 0x04, text.length, ...text]);
+}
+
+function runValidationInfoTests(
+  runner: ConformanceTestRunner,
+  opts: SignatureConformanceOptions,
+  engineOf: () => Engine,
+  permitEngineOf: () => Engine | null,
+  supported: () => boolean,
+): void {
+  const { test, expect } = runner;
+  const fx = () => opts.fixtures.unsignedSigField;
+  const sigRef = () => ({ kind: 'fqn', name: fx().fieldName }) as const;
+  const CERT_A = derEntry('certificate a');
+  const CERT_B = derEntry('certificate b');
+  const ANSWER = derEntry('ocsp response');
+  const LIST = derEntry('crl one');
+  const LIST_2 = derEntry('crl two');
+  const hexes = (entries: Uint8Array[]) => entries.map(toHex);
+
+  test('validation data: a document without any reads three empty lists', async () => {
+    if (!supported()) return;
+    const doc = await open(engineOf(), opts, fx());
+    try {
+      expect(await doc.signatures.getValidationInfo()).toEqual({
+        certificates: [],
+        ocspResponses: [],
+        crls: [],
+      });
+    } finally {
+      await doc.close();
+    }
+  });
+
+  test('validation data: entries read back as given, are in the saved file, and are stored once', async () => {
+    if (!supported()) return;
+    const engine = engineOf();
+    const doc = await open(engine, opts, fx());
+    const events: DocumentEvent[] = [];
+    const unsubscribe = doc.events.subscribe((event) => events.push(event));
+    let reopened: DocumentHandle | null = null;
+    try {
+      const revisions = (await doc.signatures.list()).revisions.length;
+      const given = [CERT_A.slice(), CERT_B.slice()];
+      const first = await doc.signatures.addValidationInfo(
+        { certificates: given, ocspResponses: [ANSWER], crls: [LIST] },
+        { opId: 'validation-info-first' },
+      );
+      expect(first.added).toEqual({ certificates: 2, ocspResponses: 1, crls: 1 });
+      expect(first.meta.opId).toBe('validation-info-first');
+      expect(first.meta.undoable).toBe(false);
+      expect(first.meta.affectedPages).toEqual([]);
+      // The caller's bytes stay the caller's.
+      expect(hexes(given)).toEqual(hexes([CERT_A, CERT_B]));
+
+      const stored = await doc.signatures.getValidationInfo();
+      expect(hexes(stored.certificates)).toEqual(hexes([CERT_A, CERT_B]));
+      expect(hexes(stored.ocspResponses)).toEqual(hexes([ANSWER]));
+      expect(hexes(stored.crls)).toEqual(hexes([LIST]));
+      // Byte facts describe the loaded bytes: an unsaved write adds no revision.
+      expect((await doc.signatures.list()).revisions).toHaveLength(revisions);
+
+      // What the document holds is left out, and an entry named twice is stored once.
+      const second = await doc.signatures.addValidationInfo({
+        certificates: [CERT_A],
+        crls: [LIST, LIST_2, LIST_2],
+      });
+      expect(second.added).toEqual({ certificates: 0, ocspResponses: 0, crls: 1 });
+      // Nothing new: nothing is written, and no event says otherwise.
+      const third = await doc.signatures.addValidationInfo({
+        certificates: [CERT_B],
+        ocspResponses: [ANSWER],
+      });
+      expect(third.added).toEqual({ certificates: 0, ocspResponses: 0, crls: 0 });
+      expect(third.meta.undoable).toBe(false);
+      expect((await doc.signatures.addValidationInfo({})).added).toEqual(third.added);
+
+      const added = events.filter((event) => event.type === 'signatures.validationInfoAdded');
+      expect(added).toHaveLength(2);
+      expect(added[0]).toMatchObject({
+        added: first.added,
+        meta: { opId: 'validation-info-first' },
+        origin: { kind: 'local' },
+      });
+      expect(added[1]).toMatchObject({ added: second.added });
+
+      const bytes = await doc.download();
+      reopened = await reopen(engine, opts, `${fx().id}-validation-info`, bytes);
+      const fresh = await reopened.signatures.getValidationInfo();
+      expect(hexes(fresh.certificates)).toEqual(hexes([CERT_A, CERT_B]));
+      expect(hexes(fresh.ocspResponses)).toEqual(hexes([ANSWER]));
+      expect(hexes(fresh.crls)).toEqual(hexes([LIST, LIST_2]));
+      // A document that already has a store gets its entries beside the ones it holds.
+      expect((await reopened.signatures.addValidationInfo({ crls: [LIST, CERT_A] })).added).toEqual(
+        {
+          certificates: 0,
+          ocspResponses: 0,
+          crls: 1,
+        },
+      );
+      expect(hexes((await reopened.signatures.getValidationInfo()).crls)).toEqual(
+        hexes([LIST, LIST_2, CERT_A]),
+      );
+    } finally {
+      unsubscribe();
+      if (reopened) await reopened.close();
+      await doc.close();
+    }
+  });
+
+  test('validation data: a malformed entry stores nothing and says which entry it is', async () => {
+    if (!supported()) return;
+    const doc = await open(engineOf(), opts, fx());
+    const events: string[] = [];
+    const unsubscribe = doc.events.subscribe((event) => events.push(event.type));
+    try {
+      const pem = new TextEncoder().encode('-----BEGIN CERTIFICATE-----');
+      const refusals: [Parameters<typeof doc.signatures.addValidationInfo>[0], string][] = [
+        // The good entries before and after the bad one are not stored either.
+        [{ certificates: [CERT_A, pem], crls: [LIST] }, 'certificates[1]'],
+        [{ certificates: [CERT_A], crls: [LIST.slice(0, LIST.length - 1)] }, 'crls[0]'],
+        [{ ocspResponses: [concat(ANSWER, ANSWER)] }, 'ocspResponses[0]'],
+        [{ ocspResponses: [new Uint8Array()] }, 'ocspResponses[0]'],
+      ];
+      for (const [input, field] of refusals) {
+        let caught: unknown;
+        try {
+          await doc.signatures.addValidationInfo(input);
+        } catch (err) {
+          caught = err;
+        }
+        expect(EngineError.is(caught, EngineErrorCode.InvalidArg)).toBe(true);
+        expect((caught as EngineError).details).toMatchObject({ field });
+      }
+      // A list that is not a list of byte arrays.
+      expect(
+        await caughtCode(() =>
+          doc.signatures.addValidationInfo({
+            certificates: ['MIIB'] as unknown as Uint8Array[],
+          }),
+        ),
+      ).toBe(EngineErrorCode.InvalidArg);
+      expect(await doc.signatures.getValidationInfo()).toEqual({
+        certificates: [],
+        ocspResponses: [],
+        crls: [],
+      });
+      expect(events).toEqual([]);
+    } finally {
+      unsubscribe();
+      await doc.close();
+    }
+  });
+
+  test('validation data: no undo takes it back, and the undo of an earlier change leaves it', async () => {
+    if (!supported()) return;
+    const doc = await open(engineOf(), opts, fx());
+    try {
+      // A change that writes the catalog, as a store does.
+      const attached = await doc.attachments.create({
+        data: new Uint8Array([1, 2, 3]),
+        name: 'notes.bin',
+      });
+      const stored = await doc.signatures.addValidationInfo({ certificates: [CERT_A] });
+      expect(stored.meta.undoable).toBe(false);
+      expect(await caughtCode(() => doc.apply({ undoOf: stored.meta.opId }))).toBe(
+        EngineErrorCode.UndoUnavailable,
+      );
+
+      await doc.apply({ undoOf: attached.meta.opId });
+      expect((await doc.attachments.list()).attachments).toEqual([]);
+      expect(hexes((await doc.signatures.getValidationInfo()).certificates)).toEqual(
+        hexes([CERT_A]),
+      );
+    } finally {
+      await doc.close();
+    }
+  });
+
+  test('validation data: a signature made after it seals it in; added after one, it is permitted', async () => {
+    if (!supported()) return;
+    const engine = engineOf();
+    const doc = await openLocal(engine, opts, fx());
+    let reopened: DocumentHandle | null = null;
+    try {
+      await doc.signatures.addValidationInfo({ certificates: [CERT_A] });
+      const prepared = await doc.signatures.prepare({ field: sigRef() });
+      // A parked candidate refuses it like any other write.
+      expect(
+        await caughtCode(() => doc.signatures.addValidationInfo({ certificates: [CERT_B] })),
+      ).toBe(EngineErrorCode.SigningPending);
+      const signed = await doc.signatures.complete({
+        signingId: prepared.signingId,
+        cms: FAKE_CMS,
+        expectedVersion: prepared.expectedVersion,
+      });
+      expect(signed.status).toBe('completed');
+      // The signed file holds what was added before the signature.
+      expect(hexes((await doc.signatures.getValidationInfo()).certificates)).toEqual(
+        hexes([CERT_A]),
+      );
+
+      // After an approval signature the store may grow: the signature stays as it was.
+      await doc.signatures.addValidationInfo({ ocspResponses: [ANSWER], crls: [LIST] });
+      const working = await doc.signatures.analyze({
+        since: { signatureIndex: 0 },
+        until: 'working-copy',
+        detail: 'full',
+      });
+      expect(working.verdict).toBe('permitted');
+      const findings = working.steps.flatMap((step) => step.findings);
+      expect(findings.filter((finding) => finding.verdict !== 'permitted')).toEqual([]);
+      expect(findings.some((finding) => finding.rule === 'dss')).toBe(true);
+
+      const bytes = await doc.download();
+      // The signature's own bytes did not move: the store is a revision after it.
+      expect(await sha256Hex(bytes.slice(0, signed.version.sizeBytes))).toBe(signed.version.sha256);
+      reopened = await reopen(engine, opts, `${fx().id}-validation-info-signed`, bytes);
+      const snapshot = await reopened.signatures.list();
+      expect(snapshot.revisions).toHaveLength(3);
+      expect(snapshot.signatures[0].coverage).toBe('whole-revision');
+      expect((await reopened.signatures.analyze({ since: { signatureIndex: 0 } })).verdict).toBe(
+        'permitted',
+      );
+      const fresh = await reopened.signatures.getValidationInfo();
+      expect(hexes(fresh.certificates)).toEqual(hexes([CERT_A]));
+      expect(hexes(fresh.ocspResponses)).toEqual(hexes([ANSWER]));
+      expect(hexes(fresh.crls)).toEqual(hexes([LIST]));
+    } finally {
+      if (reopened) await reopened.close();
+      await doc.close();
+    }
+  });
+
+  test('validation data: reading needs doc.forms.read and storing needs doc.sign', async () => {
+    if (!supported() || opts.openKind === 'id') return;
+    const engine = engineOf();
+    const openAs = async (id: string, scope: string[]) =>
+      engine.open(
+        { kind: 'bytes', id: `${fx().id}-${id}`, bytes: await fx().bytes() },
+        { scope, identity: {} },
+      );
+    // Signing the fields of a group is not the right to add validation data.
+    const signer = await openAs('group-signer', [
+      'doc.open',
+      'doc.forms.read',
+      'fields:sign:group=buyer',
+    ]);
+    try {
+      expect(
+        await caughtCode(() => signer.signatures.addValidationInfo({ certificates: [CERT_A] })),
+      ).toBe(EngineErrorCode.Forbidden);
+      expect((await signer.signatures.getValidationInfo()).certificates).toEqual([]);
+    } finally {
+      await signer.close();
+    }
+    const stranger = await openAs('no-forms', ['doc.open', 'doc.sign']);
+    try {
+      expect(await caughtCode(() => stranger.signatures.getValidationInfo())).toBe(
+        EngineErrorCode.Forbidden,
+      );
+      expect(
+        (await stranger.signatures.addValidationInfo({ certificates: [CERT_A] })).added
+          .certificates,
+      ).toBe(1);
+    } finally {
+      await stranger.close();
+    }
+  });
+
+  test('validation data: a certification that allows form filling lets it through', async () => {
+    if (!supported()) return;
+    const doc = await open(engineOf(), opts, opts.fixtures.certified);
+    try {
+      expect((await doc.signatures.list()).protection.enforced).toBe('fill');
+      expect(
+        (await doc.signatures.addValidationInfo({ certificates: [CERT_A] })).added.certificates,
+      ).toBe(1);
+      const analysis = await doc.signatures.analyze({
+        since: { signatureIndex: 0 },
+        until: 'working-copy',
+      });
+      expect(analysis.verdict).toBe('permitted');
+    } finally {
+      await doc.close();
+    }
+  });
+
+  test('validation data: a certification that allows no changes refuses it, unless protection is off', async () => {
+    const fixture = opts.fixtures.certifiedNoChanges;
+    if (!supported() || !fixture) return;
+    const doc = await open(engineOf(), opts, fixture);
+    try {
+      expect((await doc.signatures.list()).protection.enforced).toBe('lta');
+      expect(doc.security.allows('doc.sign')).toBe(false);
+      expect(
+        await caughtCode(() => doc.signatures.addValidationInfo({ certificates: [CERT_A] })),
+      ).toBe(EngineErrorCode.ProtectedDocument);
+      // Reading stays possible.
+      await doc.signatures.getValidationInfo();
+    } finally {
+      await doc.close();
+    }
+    const permitEngine = permitEngineOf();
+    if (!permitEngine) return;
+    const permitted = await open(permitEngine, opts, fixture);
+    try {
+      expect(
+        (await permitted.signatures.addValidationInfo({ certificates: [CERT_A] })).added
+          .certificates,
+      ).toBe(1);
+      // The engine wrote it; the judgement is what it was: Acrobat calls this certification
+      // changed.
+      const analysis = await permitted.signatures.analyze({
+        since: { signatureIndex: 0 },
+        until: 'working-copy',
+      });
+      expect(analysis.verdict).toBe('forbidden');
+    } finally {
+      await permitted.close();
+    }
+  });
 }
 
 async function reopen(
@@ -832,7 +1366,18 @@ async function reopen(
   if (opts.openKind === 'layerBytes') {
     return engine.open({ kind: 'layerBytes', id, baseBytes: bytes });
   }
-  return engine.open({ kind: 'bytes', id, bytes });
+  return engine.open({ kind: 'bytes', id, bytes }, EVERY_PERMISSION);
+}
+
+/** A document the signing tests open: they run on the local engine, which has `version()` and layers. */
+async function openLocal(
+  engine: Engine,
+  opts: SignatureConformanceOptions,
+  fixture: ConformanceFixture,
+): Promise<LocalDocumentHandle> {
+  const doc = await open(engine, opts, fixture);
+  if (!isLocalDocument(doc)) throw new Error('the signing tests run on the local engine');
+  return doc;
 }
 
 async function open(
@@ -841,7 +1386,10 @@ async function open(
   fixture: ConformanceFixture,
 ): Promise<DocumentHandle> {
   if (opts.openKind === 'bytes') {
-    return engine.open({ kind: 'bytes', id: fixture.id, bytes: await fixture.bytes() });
+    return engine.open(
+      { kind: 'bytes', id: fixture.id, bytes: await fixture.bytes() },
+      EVERY_PERMISSION,
+    );
   }
   if (opts.openKind === 'layerBytes') {
     return engine.open({

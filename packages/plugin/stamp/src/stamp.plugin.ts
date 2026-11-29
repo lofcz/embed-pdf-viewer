@@ -1,23 +1,45 @@
 import { definePlugin } from '@embedpdf/core';
-import { createStampCapability } from './capability';
-import { initialStampState, stampReducer } from './reducer';
-import { StampToken } from './types';
-import type { StampAction, StampCapability, StampConfig, StampState } from './types';
+import { ActionsToken } from '@embedpdf/plugin-actions/contract';
+import { AnnotationToken } from '@embedpdf/plugin-annotation/contract';
+
+import { STAMP_DEFAULTS, StampToken, type StampConfig } from './contract';
+import { createStampController } from './controller';
+import { initialStampModel } from './model';
 
 /**
- * The stamp plugin. WORKSPACE-scoped: libraries are shared across every open
- * document; placement names its document explicitly (`armAsset(documentId, …)`)
- * and delegates to that document's annotation plugin — no hard `requires`,
- * because the annotation token is document-scoped and resolved lazily per
- * placement (a viewer without the annotation plugin fails at the arm call,
- * with the kernel's own missing-capability error).
+ * Stamp libraries and assets. Workspace-scoped: libraries outlive any one
+ * document; placement targets a document through its annotation plugin.
+ * `config` is the settings the app registers, over {@link STAMP_DEFAULTS}.
  */
-export const stampPlugin = (config: StampConfig = {}) =>
-  definePlugin<StampState, StampAction, StampCapability>({
+export const stampPlugin = (config?: StampConfig) =>
+  definePlugin({
     id: 'stamp',
     token: StampToken,
     scope: 'workspace',
-    initialState: initialStampState,
-    reduce: stampReducer,
-    capability: (ctx) => createStampCapability(ctx, config),
+    optional: [AnnotationToken, ActionsToken],
+    state: initialStampModel,
+    // An engine is one value: a change replaces it, never merges into it.
+    settings: { defaults: STAMP_DEFAULTS, registered: config, whole: ['assetEngine', 'fonts'] },
+    create: createStampController,
+    // Inside a document's scope, a placing call that leaves out the document is for that one.
+    inScope: (stamp, documentId) => {
+      const scoped = <Options extends { documentId?: string }>(options?: Options) => ({
+        ...options,
+        documentId: options?.documentId ?? documentId,
+      });
+      return {
+        ...stamp,
+        createAssetFromAnnotations: (page, refs, input, options) =>
+          stamp.createAssetFromAnnotations(page, refs, input, scoped(options)),
+        armAsset: (assetId, options) => stamp.armAsset(assetId, scoped(options)),
+        disarm: (target = documentId) => stamp.disarm(target),
+        getArmedAsset: (target = documentId) => stamp.getArmedAsset(target),
+        placeAsset: (assetId, placement, options) =>
+          stamp.placeAsset(assetId, placement, scoped(options)),
+        placeAssetOnPages: (assetId, pages, placement, options) =>
+          stamp.placeAssetOnPages(assetId, pages, placement, scoped(options)),
+        canPlace: (target = documentId) => stamp.canPlace(target),
+        canCreateFromAnnotations: (target = documentId) => stamp.canCreateFromAnnotations(target),
+      };
+    },
   });

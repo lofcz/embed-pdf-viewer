@@ -1,0 +1,23 @@
+<script lang="ts" module>
+  import { DocumentGate, Viewer, type OpenInput } from '@embedpdf/svelte/runtime';
+  import { pageEditPlugin } from '@embedpdf/svelte/page-edit';
+  import { renderPlugin } from '@embedpdf/svelte/render';
+  import { cloudEngine } from '@cloudpdf/engine';
+  import PageOrganizer from './PageOrganizer.svelte';
+
+  import '../organize.css';
+
+  const engine = cloudEngine();
+  const plugins = [renderPlugin(), pageEditPlugin()];
+
+  const welcome: OpenInput = { kind: 'grant', grant: 'shr_gvpJcG1ULUMon19C0D1wODSY' };
+</script>
+
+<Viewer {engine} {plugins} initialDocuments={[{ source: welcome }]}>
+  <DocumentGate>
+    {#snippet fallback()}
+      <p class="loading">Loading…</p>
+    {/snippet}
+    <PageOrganizer />
+  </DocumentGate>
+</Viewer>

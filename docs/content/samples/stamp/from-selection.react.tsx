@@ -1,34 +1,27 @@
-import { useState } from 'react';
-import { Viewer, DocumentGate, useDocumentId } from '@embedpdf/react/runtime';
+import { useEffect, useRef } from 'react';
+import { Viewer, DocumentGate } from '@embedpdf/react/runtime';
 import type { OpenInput } from '@embedpdf/react/runtime';
-import { Stage, stagePlugin } from '@embedpdf/react/stage';
+import { Stage, stagePlugin, useStage } from '@embedpdf/react/stage';
 import { RenderLayer, renderPlugin } from '@embedpdf/react/render';
-import { interactionPlugin, useTool } from '@embedpdf/react/interaction';
+import { SelectionLayer, selectionPlugin } from '@embedpdf/react/selection';
+import { interactionPlugin } from '@embedpdf/react/interaction';
 import {
   AnnotationLayer,
   annotationPlugin,
   useAnnotation,
-  useAnnotationSelection,
+  useAnnotationState,
 } from '@embedpdf/react/annotation';
 import {
   stampPlugin,
-  useArmStampAsset,
   useStamp,
   useStampAssetPreviewUrl,
   useStampAssets,
+  useStampState,
 } from '@embedpdf/react/stamp';
 import type { StampAsset } from '@embedpdf/react/stamp';
 import { localEngine } from '@embedpdf/engine';
 
-import {
-  Button,
-  Demo,
-  Readout,
-  Spacer,
-  StageFrame,
-  Toolbar,
-  stageFill,
-} from '../stage/_shared/chrome';
+import './from-selection.css';
 
 const engine = localEngine();
 // [!asset-engine]
@@ -38,102 +31,114 @@ const plugins = [
   stagePlugin(),
   renderPlugin(),
   interactionPlugin(),
+  selectionPlugin(),
   annotationPlugin(),
   stampPlugin({ assetEngine }),
 ];
 
-// [!doc-source ebook]
-const ebook = async (): Promise<OpenInput> => {
-  const response = await fetch('https://snippet.embedpdf.com/ebook.pdf');
-  return { kind: 'bytes', id: 'ebook', bytes: new Uint8Array(await response.arrayBuffer()) };
+// [!doc-source approvals]
+const approvals = async (): Promise<OpenInput> => {
+  const response = await fetch('https://www.embedpdf.com/pdfs/approvals.pdf');
+  return { kind: 'bytes', id: 'approvals', bytes: new Uint8Array(await response.arrayBuffer()) };
 };
 // [!/doc-source]
 
 const MY_STAMPS = 'my-stamps';
+// On load: the document's frame and word, both selected, scrolled into view.
+function SelectSeal() {
+  const annotation = useAnnotation();
+  const stage = useStage();
+  const ready = useAnnotationState((state) => state.status === 'ready');
+  const done = useRef(false);
 
-function MyStamp({ asset, onArm }: { asset: StampAsset; onArm: () => void }) {
+  useEffect(() => {
+    if (!ready || done.current) return;
+    done.current = true;
+    const found = annotation
+      .list()
+      .filter((each) => each.nm === 'checked-frame' || each.nm === 'checked-text');
+    if (found.length === 0) return;
+    annotation.selection.select(found.map((each) => each.ref));
+    stage.reveal(found[0].page, { rect: found[0].rect });
+  }, [annotation, stage, ready]);
+
+  return null;
+}
+
+function MyStamp({ asset, armed }: { asset: StampAsset; armed: boolean }) {
+  const stamp = useStamp();
   const url = useStampAssetPreviewUrl(asset.id);
+
   return (
-    <Button title={`Place "${asset.label}"`} onClick={onArm}>
-      {url ? <img src={url} alt={asset.label} style={{ height: 22 }} /> : asset.label}
-    </Button>
+    <button
+      type="button"
+      className="button"
+      title={`Place “${asset.label}”`}
+      aria-pressed={armed}
+      onClick={() => (armed ? stamp.disarm() : void stamp.armAsset(asset.id))}
+    >
+      {url ? <img src={url} alt={asset.label} className="preview" /> : asset.label}
+    </button>
   );
 }
 
 function MakeStamp() {
   const stamp = useStamp();
-  const documentId = useDocumentId();
-  const annotation = useAnnotation();
-  // Subscribed to the selection (ids) so this re-renders as it changes; the
-  // refs come from the selected DTOs.
-  const selectedIds = useAnnotationSelection();
-  const selection = selectedIds.length > 0 ? annotation.getSelected().map((dto) => dto.ref) : [];
-  const mine = useStampAssets(MY_STAMPS);
-  const { armAsset } = useArmStampAsset();
-  const { activeToolId, activate } = useTool();
-  const [status, setStatus] = useState('draw a shape, select it, make a stamp');
+  const selected = useAnnotationState((state) => state.selected);
+  const mine = useStampAssets({ libraryId: MY_STAMPS });
+  const { armedAsset } = useStampState();
 
-  // One page at a time: a stamp is one page of artwork.
-  const pages = new Set(selection.map((ref) => ref.pageObjectNumber));
-  const canMake = selection.length > 0 && pages.size === 1 && documentId !== null;
+  // A stamp is one page of artwork: the selection must be on one page.
+  const page = selected[0]?.page;
+  const onePage = selected.every(
+    (annotation) => annotation.page.objectNumber === page?.objectNumber,
+  );
+  const canMake = !!page && onePage && stamp.canCreateFromAnnotations();
 
   const make = async () => {
-    if (!canMake || !documentId) return;
-    const [pon] = pages;
-    // The library is created on first use; the identifier is minted in
-    // Acrobat's `#…` form so the stamp keeps its identity there too.
-    const libraryId = stamp.library(MY_STAMPS)
-      ? MY_STAMPS
-      : await stamp.createLibrary('My stamps', { id: MY_STAMPS });
-    const assetId = await stamp.addAssetFromAnnotations(documentId, pon, [...selection], {
-      libraryId,
-      label: `Custom stamp ${mine.length + 1}`,
-    });
-    setStatus(`added ${stamp.asset(assetId)?.label ?? assetId}`);
+    if (!page) return;
+    // The library is made on first use.
+    if (!stamp.getLibrary(MY_STAMPS)) await stamp.createLibrary('My stamps', { id: MY_STAMPS });
+    const { asset } = await stamp.createAssetFromAnnotations(
+      page,
+      selected.map((annotation) => annotation.ref),
+      { libraryId: MY_STAMPS, label: `My stamp ${mine.length + 1}` },
+    );
+    await stamp.armAsset(asset.id);
   };
 
   return (
-    <Toolbar>
-      <Button
-        title="Draw a rectangle on the page"
-        onClick={() => activate(activeToolId === 'square' ? 'pointer' : 'square')}
-      >
-        {activeToolId === 'square' ? '▸ ' : ''}▭ Draw
-      </Button>
-      <Button
-        title="Turn the selected annotation(s) into a reusable stamp"
-        disabled={!canMake}
-        onClick={() => void make().catch((err) => setStatus(String(err)))}
-      >
-        Make stamp
-      </Button>
+    <div className="toolbar">
+      <button type="button" className="button" disabled={!canMake} onClick={() => void make()}>
+        Make a stamp of the selection
+      </button>
       {mine.map((asset) => (
-        <MyStamp key={asset.id} asset={asset} onArm={() => void armAsset(asset.id)} />
+        <MyStamp key={asset.id} asset={asset} armed={armedAsset?.id === asset.id} />
       ))}
-      <Spacer />
-      <Readout>{status}</Readout>
-    </Toolbar>
+      <span className="spacer" />
+      <output className="readout">
+        {armedAsset ? 'Click a page to place it' : `${selected.length} selected`}
+      </output>
+    </div>
   );
 }
 
 export default function App() {
   return (
-    <Viewer engine={engine} plugins={plugins} initialDocuments={[{ source: ebook }]}>
-      <Demo>
-        <DocumentGate fallback={<p>Loading…</p>}>
-          <MakeStamp />
-          <StageFrame height={420}>
-            <Stage style={stageFill}>
-              {() => (
-                <>
-                  <RenderLayer annotations={false} />
-                  <AnnotationLayer />
-                </>
-              )}
-            </Stage>
-          </StageFrame>
-        </DocumentGate>
-      </Demo>
+    <Viewer engine={engine} plugins={plugins} initialDocuments={[{ source: approvals }]}>
+      <DocumentGate fallback={<p className="loading">Loading…</p>}>
+        <SelectSeal />
+        <MakeStamp />
+        <Stage className="stage">
+          {() => (
+            <>
+              <RenderLayer />
+              <SelectionLayer />
+              <AnnotationLayer />
+            </>
+          )}
+        </Stage>
+      </DocumentGate>
     </Viewer>
   );
 }

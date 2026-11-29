@@ -1,0 +1,18 @@
+<embedpdf-viewer id="viewer" style="height: 100vh">
+  <epdf-menu slot="item:share" icon="link" label="Share">
+    <epdf-menu-item icon="copy" id="copy-link">Copy link</epdf-menu-item>
+    <epdf-menu-item icon="message" id="email-link">Email a link</epdf-menu-item>
+  </epdf-menu>
+</embedpdf-viewer>
+
+<script type="module">
+  import 'https://cdn.jsdelivr.net/npm/@cloudpdf/viewer@3/dist/cloudpdf.js';
+  import { copyLink, emailLink } from './share.js'; // your app
+
+  document.getElementById('viewer').config = {
+    src: { grant: 'shr_gvpJcG1ULUMon19C0D1wODSY' },
+    layout: (layout) => layout.add({ custom: 'share' }, { to: 'main', section: 'end' }),
+  };
+  document.getElementById('copy-link').addEventListener('select', copyLink);
+  document.getElementById('email-link').addEventListener('select', emailLink);
+</script>

@@ -10,56 +10,72 @@ describe("AnnotationsClient", () => {
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
         const rawResponseBody = {
-            pages: [
+            annotations: [
                 {
-                    pageState: {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
+                    subtype: "highlight",
+                    ref: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                    page: { kind: "objectNumber", objectNumber: 1 },
+                    hasAppearance: true,
+                    appearanceState: "appearanceState",
+                    structurePosition: [1],
+                    nm: "nm",
+                    rect: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                    contents: "contents",
+                    subject: "subject",
+                    blendMode: "normal",
+                    invisible: true,
+                    hidden: true,
+                    print: true,
+                    noZoom: true,
+                    noRotate: true,
+                    noView: true,
+                    readOnly: true,
+                    locked: true,
+                    toggleNoView: true,
+                    lockedContents: true,
+                    reply: {
+                        to: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                        type: "reply",
                     },
-                    annotations: [
+                    popup: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                    groupId: "groupId",
+                    author: "author",
+                    createdAt: "2024-01-15T09:30:00Z",
+                    modifiedAt: "2024-01-15T09:30:00Z",
+                    userId: "userId",
+                    createdBy: "createdBy",
+                    modifiedBy: "modifiedBy",
+                    importedBy: "importedBy",
+                    actions: {},
+                    richText: {
+                        body: {
+                            family: "family",
+                            weight: 1,
+                            italic: true,
+                            size: 1.1,
+                            color: "color",
+                            decoration: ["underline"],
+                            script: "normal",
+                            letterSpacing: 1.1,
+                            horizontalScale: 1.1,
+                            align: "left",
+                            dir: "ltr",
+                        },
+                        paragraphs: [{ runs: [{ text: "text" }] }],
+                    },
+                    color: "color",
+                    opacity: 1.1,
+                    quadPoints: [
                         {
-                            subtype: "highlight",
-                            ref: { kind: "objectNumber", pageObjectNumber: 1, annotObjectNumber: 1 },
-                            pageObjectNumber: 1,
-                            index: 1,
-                            identityQuality: "durable",
-                            nm: null,
-                            flags: {
-                                invisible: true,
-                                hidden: true,
-                                print: true,
-                                noZoom: true,
-                                noRotate: true,
-                                noView: true,
-                                readOnly: true,
-                                locked: true,
-                                toggleNoView: true,
-                                lockedContents: true,
-                            },
-                            rect: { left: 1.1, bottom: 1.1, right: 1.1, top: 1.1 },
-                            contents: null,
-                            subject: null,
-                            author: null,
-                            created: null,
-                            modified: null,
-                            blendMode: "normal",
-                            inReplyTo: null,
-                            replyType: null,
-                            color: { r: 1, g: 1, b: 1 },
-                            opacity: 1.1,
-                            quadPoints: [
-                                {
-                                    p1: { x: 1.1, y: 1.1 },
-                                    p2: { x: 1.1, y: 1.1 },
-                                    p3: { x: 1.1, y: 1.1 },
-                                    p4: { x: 1.1, y: 1.1 },
-                                },
-                            ],
+                            upperLeft: { x: 1.1, y: 1.1 },
+                            upperRight: { x: 1.1, y: 1.1 },
+                            lowerLeft: { x: 1.1, y: 1.1 },
+                            lowerRight: { x: 1.1, y: 1.1 },
                         },
                     ],
                 },
             ],
+            pages: [{ kind: "objectNumber", objectNumber: 1 }],
             auditHead: 1,
         };
 
@@ -82,7 +98,7 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -104,7 +120,7 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
@@ -127,61 +143,78 @@ describe("AnnotationsClient", () => {
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
         const rawResponseBody = {
-            pageState: {
-                pageObjectNumber: 1,
-                revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                weakAnnotationState: { kind: "unknown" },
-            },
             annotations: [
                 {
                     subtype: "highlight",
-                    ref: { kind: "objectNumber", pageObjectNumber: 1, annotObjectNumber: 1 },
-                    pageObjectNumber: 1,
-                    index: 1,
-                    identityQuality: "durable",
+                    ref: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                    page: { kind: "objectNumber", objectNumber: 1 },
+                    hasAppearance: true,
+                    appearanceState: "appearanceState",
+                    structurePosition: [1],
                     nm: "nm",
-                    flags: {
-                        invisible: true,
-                        hidden: true,
-                        print: true,
-                        noZoom: true,
-                        noRotate: true,
-                        noView: true,
-                        readOnly: true,
-                        locked: true,
-                        toggleNoView: true,
-                        lockedContents: true,
-                    },
-                    rect: { left: 1.1, bottom: 1.1, right: 1.1, top: 1.1 },
+                    rect: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
                     contents: "contents",
                     subject: "subject",
-                    author: "author",
-                    created: "2024-01-15T09:30:00Z",
-                    modified: "2024-01-15T09:30:00Z",
                     blendMode: "normal",
-                    inReplyTo: { kind: "objectNumber", pageObjectNumber: 1, annotObjectNumber: 1 },
-                    replyType: "reply",
-                    userId: "userId",
+                    invisible: true,
+                    hidden: true,
+                    print: true,
+                    noZoom: true,
+                    noRotate: true,
+                    noView: true,
+                    readOnly: true,
+                    locked: true,
+                    toggleNoView: true,
+                    lockedContents: true,
+                    reply: {
+                        to: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                        type: "reply",
+                    },
+                    popup: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
                     groupId: "groupId",
+                    author: "author",
+                    createdAt: "2024-01-15T09:30:00Z",
+                    modifiedAt: "2024-01-15T09:30:00Z",
+                    userId: "userId",
                     createdBy: "createdBy",
-                    updatedBy: "updatedBy",
-                    color: { r: 1, g: 1, b: 1 },
+                    modifiedBy: "modifiedBy",
+                    importedBy: "importedBy",
+                    actions: {},
+                    richText: {
+                        body: {
+                            family: "family",
+                            weight: 1,
+                            italic: true,
+                            size: 1.1,
+                            color: "color",
+                            decoration: ["underline"],
+                            script: "normal",
+                            letterSpacing: 1.1,
+                            horizontalScale: 1.1,
+                            align: "left",
+                            dir: "ltr",
+                        },
+                        paragraphs: [{ runs: [{ text: "text" }] }],
+                    },
+                    color: "color",
                     opacity: 1.1,
                     quadPoints: [
                         {
-                            p1: { x: 1.1, y: 1.1 },
-                            p2: { x: 1.1, y: 1.1 },
-                            p3: { x: 1.1, y: 1.1 },
-                            p4: { x: 1.1, y: 1.1 },
+                            upperLeft: { x: 1.1, y: 1.1 },
+                            upperRight: { x: 1.1, y: 1.1 },
+                            lowerLeft: { x: 1.1, y: 1.1 },
+                            lowerRight: { x: 1.1, y: 1.1 },
                         },
                     ],
                 },
             ],
+            pages: [{ kind: "objectNumber", objectNumber: 1 }],
+            auditHead: 1,
         };
 
         server
             .mockEndpoint()
-            .get("/v1/docs/docId/layers/layerName/annotations/pages/1/items")
+            .get("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items")
             .respondWith()
             .statusCode(200)
             .jsonBody(rawResponseBody)
@@ -190,7 +223,7 @@ describe("AnnotationsClient", () => {
         const response = await client.doc.annotations.list({
             docId: "docId",
             layerName: "layerName",
-            pon: 1,
+            pageKey: "pageKey",
         });
         expect(response).toEqual(rawResponseBody);
     });
@@ -199,11 +232,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .get("/v1/docs/docId/layers/layerName/annotations/pages/1/items")
+            .get("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items")
             .respondWith()
             .statusCode(404)
             .jsonBody(rawResponseBody)
@@ -213,7 +246,7 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.list({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
+                pageKey: "pageKey",
             });
         }).rejects.toThrow(CloudPDF.NotFoundError);
     });
@@ -223,28 +256,116 @@ describe("AnnotationsClient", () => {
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { key: "value" };
         const rawResponseBody = {
-            meta: {
-                affectedPages: [
+            annotation: {
+                subtype: "highlight",
+                ref: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                page: { kind: "objectNumber", objectNumber: 1 },
+                hasAppearance: true,
+                appearanceState: "appearanceState",
+                structurePosition: [1],
+                nm: "nm",
+                rect: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                contents: "contents",
+                subject: "subject",
+                blendMode: "normal",
+                invisible: true,
+                hidden: true,
+                print: true,
+                noZoom: true,
+                noRotate: true,
+                noView: true,
+                readOnly: true,
+                locked: true,
+                toggleNoView: true,
+                lockedContents: true,
+                reply: {
+                    to: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                    type: "reply",
+                },
+                popup: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                groupId: "groupId",
+                author: "author",
+                createdAt: "2024-01-15T09:30:00Z",
+                modifiedAt: "2024-01-15T09:30:00Z",
+                userId: "userId",
+                createdBy: "createdBy",
+                modifiedBy: "modifiedBy",
+                importedBy: "importedBy",
+                actions: {
+                    activate: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    cursorEnter: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    cursorExit: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    mouseDown: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    mouseUp: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    focus: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    blur: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageOpen: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageClose: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageVisible: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageInvisible: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                },
+                richText: {
+                    body: {
+                        family: "family",
+                        weight: 1,
+                        italic: true,
+                        size: 1.1,
+                        color: "color",
+                        decoration: ["underline"],
+                        script: "normal",
+                        letterSpacing: 1.1,
+                        horizontalScale: 1.1,
+                        align: "left",
+                        dir: "ltr",
+                    },
+                    paragraphs: [{ runs: [{ text: "text" }] }],
+                },
+                color: "color",
+                opacity: 1.1,
+                quadPoints: [
                     {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
+                        upperLeft: { x: 1.1, y: 1.1 },
+                        upperRight: { x: 1.1, y: 1.1 },
+                        lowerLeft: { x: 1.1, y: 1.1 },
+                        lowerRight: { x: 1.1, y: 1.1 },
                     },
                 ],
+            },
+            meta: {
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
+                changedRefs: [
+                    { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                ],
             },
         };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/annotations/pages/1/items")
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(200)
@@ -254,7 +375,7 @@ describe("AnnotationsClient", () => {
         const response = await client.doc.annotations.create({
             docId: "docId",
             layerName: "layerName",
-            pon: 1,
+            pageKey: "pageKey",
             body: {
                 key: "value",
             },
@@ -266,11 +387,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/annotations/pages/1/items")
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(400)
@@ -281,7 +402,7 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.create({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
+                pageKey: "pageKey",
                 body: {
                     string: {
                         key: "value",
@@ -295,11 +416,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/annotations/pages/1/items")
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(404)
@@ -310,7 +431,7 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.create({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
+                pageKey: "pageKey",
                 body: {
                     string: {
                         key: "value",
@@ -326,27 +447,40 @@ describe("AnnotationsClient", () => {
 
         const rawResponseBody = {
             meta: {
-                affectedPages: [
-                    {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
-                    },
-                ],
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
+                changedRefs: [
+                    { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                ],
             },
         };
 
         server
             .mockEndpoint()
-            .delete("/v1/docs/docId/layers/layerName/annotations/pages/1/items/annotKey")
+            .delete("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/annotationKey")
             .respondWith()
             .statusCode(200)
             .jsonBody(rawResponseBody)
@@ -355,8 +489,8 @@ describe("AnnotationsClient", () => {
         const response = await client.doc.annotations.delete({
             docId: "docId",
             layerName: "layerName",
-            pon: 1,
-            annotKey: "annotKey",
+            pageKey: "pageKey",
+            annotationKey: "annotationKey",
         });
         expect(response).toEqual(rawResponseBody);
     });
@@ -365,11 +499,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .delete("/v1/docs/docId/layers/layerName/annotations/pages/1/items/annotKey")
+            .delete("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/annotationKey")
             .respondWith()
             .statusCode(404)
             .jsonBody(rawResponseBody)
@@ -379,8 +513,8 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.delete({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
-                annotKey: "annotKey",
+                pageKey: "pageKey",
+                annotationKey: "annotationKey",
             });
         }).rejects.toThrow(CloudPDF.NotFoundError);
     });
@@ -390,28 +524,117 @@ describe("AnnotationsClient", () => {
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { key: "value" };
         const rawResponseBody = {
-            meta: {
-                affectedPages: [
+            annotation: {
+                subtype: "highlight",
+                ref: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                page: { kind: "objectNumber", objectNumber: 1 },
+                hasAppearance: true,
+                appearanceState: "appearanceState",
+                structurePosition: [1],
+                nm: "nm",
+                rect: { x: 1.1, y: 1.1, width: 1.1, height: 1.1 },
+                contents: "contents",
+                subject: "subject",
+                blendMode: "normal",
+                invisible: true,
+                hidden: true,
+                print: true,
+                noZoom: true,
+                noRotate: true,
+                noView: true,
+                readOnly: true,
+                locked: true,
+                toggleNoView: true,
+                lockedContents: true,
+                reply: {
+                    to: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                    type: "reply",
+                },
+                popup: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                groupId: "groupId",
+                author: "author",
+                createdAt: "2024-01-15T09:30:00Z",
+                modifiedAt: "2024-01-15T09:30:00Z",
+                userId: "userId",
+                createdBy: "createdBy",
+                modifiedBy: "modifiedBy",
+                importedBy: "importedBy",
+                actions: {
+                    activate: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    cursorEnter: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    cursorExit: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    mouseDown: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    mouseUp: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    focus: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    blur: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageOpen: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageClose: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageVisible: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                    pageInvisible: { root: null, incomplete: true, warnings: ["cycle-dropped"] },
+                },
+                richText: {
+                    body: {
+                        family: "family",
+                        weight: 1,
+                        italic: true,
+                        size: 1.1,
+                        color: "color",
+                        decoration: ["underline"],
+                        script: "normal",
+                        letterSpacing: 1.1,
+                        horizontalScale: 1.1,
+                        align: "left",
+                        dir: "ltr",
+                    },
+                    paragraphs: [{ runs: [{ text: "text" }] }],
+                },
+                color: "color",
+                opacity: 1.1,
+                quadPoints: [
                     {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
+                        upperLeft: { x: 1.1, y: 1.1 },
+                        upperRight: { x: 1.1, y: 1.1 },
+                        lowerLeft: { x: 1.1, y: 1.1 },
+                        lowerRight: { x: 1.1, y: 1.1 },
                     },
                 ],
+            },
+            appearance: { action: "preserved", changed: true },
+            meta: {
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
+                changedRefs: [
+                    { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                ],
             },
         };
 
         server
             .mockEndpoint()
-            .patch("/v1/docs/docId/layers/layerName/annotations/pages/1/items/annotKey")
+            .patch("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/annotationKey")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(200)
@@ -421,8 +644,8 @@ describe("AnnotationsClient", () => {
         const response = await client.doc.annotations.update({
             docId: "docId",
             layerName: "layerName",
-            pon: 1,
-            annotKey: "annotKey",
+            pageKey: "pageKey",
+            annotationKey: "annotationKey",
             body: {
                 key: "value",
             },
@@ -434,11 +657,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .patch("/v1/docs/docId/layers/layerName/annotations/pages/1/items/annotKey")
+            .patch("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/annotationKey")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(400)
@@ -449,8 +672,8 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.update({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
-                annotKey: "annotKey",
+                pageKey: "pageKey",
+                annotationKey: "annotationKey",
                 body: {
                     string: {
                         key: "value",
@@ -464,11 +687,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .patch("/v1/docs/docId/layers/layerName/annotations/pages/1/items/annotKey")
+            .patch("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/annotationKey")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(404)
@@ -479,8 +702,8 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.update({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
-                annotKey: "annotKey",
+                pageKey: "pageKey",
+                annotationKey: "annotationKey",
                 body: {
                     string: {
                         key: "value",
@@ -495,28 +718,46 @@ describe("AnnotationsClient", () => {
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { key: "value" };
         const rawResponseBody = {
+            page: { kind: "objectNumber", objectNumber: 1 },
+            usage: "display",
+            results: [
+                {
+                    ref: { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                    status: "applied",
+                },
+            ],
             meta: {
-                affectedPages: [
-                    {
-                        pageObjectNumber: 1,
-                        revision: { docSessionId: "docSessionId", pageObjectNumber: 1, generation: 1 },
-                        weakAnnotationState: { kind: "unknown" },
-                    },
-                ],
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
                 cacheDelta: {
                     previousDocVersion: 1,
                     docVersion: 1,
                     annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
                     layerVersion: 1,
                     working: true,
-                    pages: [{ pageObjectNumber: 1, cache: { contentVersion: 1, annotationVersion: 1 } }],
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
                 },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
             },
         };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/annotations/pages/1/items/flatten")
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/flatten")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(200)
@@ -526,7 +767,7 @@ describe("AnnotationsClient", () => {
         const response = await client.doc.annotations.flatten({
             docId: "docId",
             layerName: "layerName",
-            pon: 1,
+            pageKey: "pageKey",
             body: {
                 key: "value",
             },
@@ -538,11 +779,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/annotations/pages/1/items/flatten")
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/flatten")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(400)
@@ -553,7 +794,7 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.flatten({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
+                pageKey: "pageKey",
                 body: {
                     string: {
                         key: "value",
@@ -567,11 +808,11 @@ describe("AnnotationsClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
         const rawRequestBody = { string: { key: "value" } };
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()
-            .post("/v1/docs/docId/layers/layerName/annotations/pages/1/items/flatten")
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/flatten")
             .jsonBody(rawRequestBody)
             .respondWith()
             .statusCode(404)
@@ -582,12 +823,179 @@ describe("AnnotationsClient", () => {
             return await client.doc.annotations.flatten({
                 docId: "docId",
                 layerName: "layerName",
-                pon: 1,
+                pageKey: "pageKey",
                 body: {
                     string: {
                         key: "value",
                     },
                 },
+            });
+        }).rejects.toThrow(CloudPDF.NotFoundError);
+    });
+
+    test("reorder (1)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+        const rawRequestBody = {
+            refs: [{ kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 }],
+            position: "start",
+        };
+        const rawResponseBody = {
+            order: [{ kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 }],
+            meta: {
+                affectedPages: [{ kind: "objectNumber", objectNumber: 1 }],
+                cacheDelta: {
+                    previousDocVersion: 1,
+                    docVersion: 1,
+                    annotationsVersion: 1,
+                    formsVersion: 1,
+                    layoutVersion: 1,
+                    metadataVersion: 1,
+                    attachmentsVersion: 1,
+                    outlineVersion: 1,
+                    viewportsVersion: 1,
+                    fontsVersion: 1,
+                    contentsVersion: 1,
+                    layerVersion: 1,
+                    working: true,
+                    pages: [
+                        {
+                            page: { kind: "objectNumber", objectNumber: 1 },
+                            cache: { contentVersion: 1, annotationVersion: 1, widgetVersion: 1 },
+                        },
+                    ],
+                },
+                opId: "opId",
+                undoable: true,
+                missingCharacters: ["missingCharacters"],
+                changedRefs: [
+                    { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                ],
+            },
+        };
+
+        server
+            .mockEndpoint()
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/reorder")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(200)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        const response = await client.doc.annotations.reorder({
+            docId: "docId",
+            layerName: "layerName",
+            pageKey: "pageKey",
+            refs: [
+                {
+                    kind: "objectNumber",
+                    page: {
+                        kind: "objectNumber",
+                        objectNumber: 1,
+                    },
+                    objectNumber: 1,
+                },
+            ],
+            position: "start",
+        });
+        expect(response).toEqual(rawResponseBody);
+    });
+
+    test("reorder (2)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+        const rawRequestBody = {
+            refs: [
+                { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+            ],
+            position: "start",
+        };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/reorder")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(400)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.doc.annotations.reorder({
+                docId: "docId",
+                layerName: "layerName",
+                pageKey: "pageKey",
+                refs: [
+                    {
+                        kind: "objectNumber",
+                        page: {
+                            kind: "objectNumber",
+                            objectNumber: 1,
+                        },
+                        objectNumber: 1,
+                    },
+                    {
+                        kind: "objectNumber",
+                        page: {
+                            kind: "objectNumber",
+                            objectNumber: 1,
+                        },
+                        objectNumber: 1,
+                    },
+                ],
+                position: "start",
+            });
+        }).rejects.toThrow(CloudPDF.BadRequestError);
+    });
+
+    test("reorder (3)", async () => {
+        const server = mockServerPool.createServer();
+        const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
+        const rawRequestBody = {
+            refs: [
+                { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+                { kind: "objectNumber", page: { kind: "objectNumber", objectNumber: 1 }, objectNumber: 1 },
+            ],
+            position: "start",
+        };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
+
+        server
+            .mockEndpoint()
+            .post("/v1/docs/docId/layers/layerName/annotations/pages/pageKey/items/reorder")
+            .jsonBody(rawRequestBody)
+            .respondWith()
+            .statusCode(404)
+            .jsonBody(rawResponseBody)
+            .build();
+
+        await expect(async () => {
+            return await client.doc.annotations.reorder({
+                docId: "docId",
+                layerName: "layerName",
+                pageKey: "pageKey",
+                refs: [
+                    {
+                        kind: "objectNumber",
+                        page: {
+                            kind: "objectNumber",
+                            objectNumber: 1,
+                        },
+                        objectNumber: 1,
+                    },
+                    {
+                        kind: "objectNumber",
+                        page: {
+                            kind: "objectNumber",
+                            objectNumber: 1,
+                        },
+                        objectNumber: 1,
+                    },
+                ],
+                position: "start",
             });
         }).rejects.toThrow(CloudPDF.NotFoundError);
     });

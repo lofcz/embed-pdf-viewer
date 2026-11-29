@@ -9,8 +9,9 @@
   "types": "./dist/index.d.cts",
   "exports": {
     ".": "./src/index.ts",
+    "./commands": "./src/commands.ts",
     "./contract": "./src/contract.ts",
-    "./destination": "./src/destination.ts",
+    "./contract/host": "./src/host-contract.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -22,13 +23,17 @@
         "import": "./dist/index.js",
         "require": "./dist/index.cjs"
       },
+      "./commands": {
+        "import": "./dist/commands.js",
+        "require": "./dist/commands.cjs"
+      },
       "./contract": {
         "import": "./dist/contract.js",
         "require": "./dist/contract.cjs"
       },
-      "./destination": {
-        "import": "./dist/destination.js",
-        "require": "./dist/destination.cjs"
+      "./contract/host": {
+        "import": "./dist/contract/host.js",
+        "require": "./dist/contract/host.cjs"
       },
       "./package.json": "./package.json"
     }

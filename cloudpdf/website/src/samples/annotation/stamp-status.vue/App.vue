@@ -1,0 +1,43 @@
+<script setup lang="ts">
+import { DocumentGate, Viewer } from '@embedpdf/vue/runtime';
+import type { OpenInput } from '@embedpdf/vue/runtime';
+import { Stage, stagePlugin } from '@embedpdf/vue/stage';
+import { RenderLayer, renderPlugin } from '@embedpdf/vue/render';
+import { SelectionLayer, selectionPlugin } from '@embedpdf/vue/selection';
+import { interactionPlugin } from '@embedpdf/vue/interaction';
+import { AnnotationLayer, annotationPlugin } from '@embedpdf/vue/annotation';
+import { cloudEngine } from '@cloudpdf/engine';
+import Approvals from './Approvals.vue';
+import ShowStamps from './ShowStamps.vue';
+
+import '../stamp-status.css';
+
+const engine = cloudEngine();
+const plugins = [
+  stagePlugin(),
+  renderPlugin(),
+  interactionPlugin(),
+  selectionPlugin(),
+  annotationPlugin(),
+];
+
+const approvals: OpenInput = { kind: 'grant', grant: 'shr_lu5Sb4r9PYjKrHS3qfNeUywM' };
+</script>
+
+<template>
+  <Viewer :engine="engine" :plugins="plugins" :initial-documents="[{ source: approvals }]">
+    <DocumentGate>
+      <template #fallback><p class="loading">Loading…</p></template>
+      <ShowStamps />
+      <p class="hint">Sign a stamp off, then move it: its status goes with it.</p>
+      <Stage class="stage">
+        <template #page>
+          <RenderLayer />
+          <SelectionLayer />
+          <AnnotationLayer />
+        </template>
+        <template #overlay><Approvals /></template>
+      </Stage>
+    </DocumentGate>
+  </Viewer>
+</template>

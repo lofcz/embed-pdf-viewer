@@ -26,6 +26,20 @@ export type ExampleFile = {
 
 export type ExampleMode = 'default' | 'open' | 'demo' | 'code';
 
+/**
+ * How tall the live preview is: the demo's own height (`content`), or a frame of its own that the
+ * demo fills (`height: 100%`), for a demo with no height of its own, such as the ready-made viewer:
+ * `viewer` suits the docs column, `tall` a whole app. A frame is never taller than most of the
+ * screen, so the page around it still scrolls on a phone.
+ */
+export type ExampleFrame = 'content' | 'viewer' | 'tall';
+
+const FRAME_HEIGHT: Record<ExampleFrame, string> = {
+  content: '',
+  viewer: 'h-[min(560px,75svh)]',
+  tall: 'h-[min(760px,85svh)]',
+};
+
 type Tone = 'light' | 'dark';
 
 const ICON_BTN: Record<Tone, string> = {
@@ -139,11 +153,11 @@ function Collapsible({ open, children }: { open: boolean; children: ReactNode })
   );
 }
 
-/** The dotted light surface the demo sits on. */
-function PreviewSurface({ children }: { children: ReactNode }) {
+/** The dotted light surface the demo sits on, in its frame. */
+function PreviewSurface({ frame, children }: { frame: ExampleFrame; children: ReactNode }) {
   return (
     <div className="bg-white p-5 [background-image:radial-gradient(#DCE3F0_1px,transparent_1px)] [background-size:16px_16px] sm:p-6">
-      {children}
+      {frame === 'content' ? children : <div className={FRAME_HEIGHT[frame]}>{children}</div>}
     </div>
   );
 }
@@ -292,9 +306,14 @@ function FileBar({
   );
 }
 
-function CodePane({ file }: { file: ExampleFile }) {
+/** The code, scrolling: at most 520px tall, or, with `fill`, the rest of its column. */
+function CodePane({ file, fill = false }: { file: ExampleFile; fill?: boolean }) {
   return (
-    <pre className="dk-dark-scroll m-0 max-h-[520px] overflow-auto whitespace-pre bg-[#0B1530] px-[18px] py-4 font-mono text-[13px] leading-[1.8] text-[#C8D3EA] [tab-size:2]">
+    <pre
+      className={`dk-dark-scroll m-0 overflow-auto whitespace-pre bg-[#0B1530] px-[18px] py-4 font-mono text-[13px] leading-[1.8] text-[#C8D3EA] [tab-size:2] ${
+        fill ? 'min-h-0 flex-1' : 'max-h-[520px]'
+      }`}
+    >
       <code dangerouslySetInnerHTML={{ __html: file.highlightedCode ?? escapeHtml(file.code) }} />
     </pre>
   );
@@ -308,11 +327,14 @@ export function CodeExampleCard({
   files,
   demo,
   mode = 'default',
+  frame = 'content',
 }: {
   files: ExampleFile[];
   /** The live preview; receives whether the preview region is open. */
   demo?: (active: boolean) => ReactNode;
   mode?: ExampleMode;
+  /** How tall the live preview is (a framed demo fills its frame's height). */
+  frame?: ExampleFrame;
 }) {
   const [activeFile, setActiveFile] = useState(0);
   const hasDemo = Boolean(demo);
@@ -350,7 +372,7 @@ export function CodeExampleCard({
   if (mode === 'demo' || files.length === 0) {
     return (
       <div className="mt-6 overflow-hidden rounded-[14px] border border-[var(--dk-border)] shadow-[0_1px_2px_rgba(7,32,76,0.04)]">
-        <PreviewSurface>{demo?.(true)}</PreviewSurface>
+        <PreviewSurface frame={frame}>{demo?.(true)}</PreviewSurface>
       </div>
     );
   }
@@ -361,7 +383,7 @@ export function CodeExampleCard({
   return (
     <div className="mt-6 overflow-hidden rounded-[14px] border border-[var(--dk-border)] bg-white shadow-[0_1px_2px_rgba(7,32,76,0.04)]">
       <Collapsible open={previewOpen}>
-        <PreviewSurface>{demo?.(previewOpen)}</PreviewSurface>
+        <PreviewSurface frame={frame}>{demo?.(previewOpen)}</PreviewSurface>
       </Collapsible>
 
       <div
@@ -415,6 +437,34 @@ export function CodeExampleCard({
         <FileBar files={files} activeFile={active} onSelect={setActiveFile} />
         <CodePane file={file} />
       </Collapsible>
+    </div>
+  );
+}
+
+/**
+ * An example's code alone, filling its box: the dark file bar, then the code, which scrolls in
+ * the rest. For code beside a running example, such as on an example's own page; give it a `key`
+ * per version, so a new one starts at its first file.
+ */
+export function CodeFiles({ files }: { files: ExampleFile[] }) {
+  const [activeFile, setActiveFile] = useState(0);
+  if (files.length === 0) return null;
+  const active = Math.min(activeFile, files.length - 1);
+  const file = files[active];
+  return (
+    <div className="flex h-full min-h-0 flex-col bg-[#0B1530]">
+      <FileBar
+        files={files}
+        activeFile={active}
+        onSelect={setActiveFile}
+        right={
+          <>
+            <CopyButton code={file.code} tone="dark" />
+            <GitHubAction files={files} tone="dark" />
+          </>
+        }
+      />
+      <CodePane file={file} fill />
     </div>
   );
 }

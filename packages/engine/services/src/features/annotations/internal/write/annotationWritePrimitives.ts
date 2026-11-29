@@ -8,9 +8,14 @@ import {
   type LinePoints,
   type PdfPoint,
   type PdfRect,
-  type PdfRectDifferences,
+  rgbOf,
 } from '@embedpdf/engine-core/runtime';
-import type { PdfFunctions, PdfRuntimeMemory, Ptr } from '@embedpdf/engine-runtime';
+import {
+  NULL_PTR,
+  type PdfFunctions,
+  type PdfRuntimeMemory,
+  type Ptr,
+} from '@embedpdf/engine-runtime';
 
 import { F32_BYTES, POINTF_BYTES, RECTF_BYTES } from '../../../../runtime/memory/structs';
 import { flagsToBits } from '../annotationFlagBits';
@@ -19,11 +24,10 @@ import { lineEndingToCode } from '../lineEnding';
 
 /**
  * Write-side twin of `annotationReadPrimitives.ts`. Every annotation
- * family (text-markup, shape, and upcoming polygon/polyline/line/free-text)
- * composes these low-level setters so the PDFium FFI surface lives in one
- * place. All colour/opacity/border writes go through the EmbedPDF
- * `EPDFAnnot_*` extensions — the same path v2 used and the read primitives
- * read back — so values survive native `EPDFAnnot_GenerateAppearance`.
+ * family composes these low-level setters so the PDFium ffi surface lives
+ * in one place. All colour/opacity/border writes go through the EmbedPDF
+ * `EPDFAnnot_*` extensions — the same path the read primitives read back —
+ * so values survive native `EPDFAnnot_GenerateAppearance`.
  */
 
 /**
@@ -41,7 +45,8 @@ export function setAnnotColor(
   color: Color,
   type: number = FPDFANNOT_COLORTYPE.Color,
 ): void {
-  const ok = fn.EPDFAnnot_SetColor(annotPtr, type, color.r & 0xff, color.g & 0xff, color.b & 0xff);
+  const { r, g, b } = rgbOf(color);
+  const ok = fn.EPDFAnnot_SetColor(annotPtr, type, r, g, b);
   if (!ok) {
     throw new EngineError(EngineErrorCode.Unknown, 'EPDFAnnot_SetColor returned false');
   }
@@ -57,14 +62,27 @@ export function clearAnnotColor(fn: PdfFunctions, annotPtr: Ptr, type: number): 
 }
 
 /**
- * Set annotation opacity (`/CA`) via the dedicated `EPDFAnnot_SetOpacity`
- * extension. Input is 0..1; the native alpha is 0..255. This is the path
- * that stores `/CA` in the form native appearance generation expects, so
- * opacity survives the bake.
+ * Write an annotation colour as `[]` via `EPDFAnnot_SetNoColor`: ISO 32000's
+ * "no colour; transparent". Acrobat and Preview both draw it as none, where a
+ * stroke colour left out of `/C` is black in Preview.
+ */
+export function setAnnotNoColor(
+  fn: PdfFunctions,
+  annotPtr: Ptr,
+  type: number = FPDFANNOT_COLORTYPE.Color,
+): void {
+  if (!fn.EPDFAnnot_SetNoColor(annotPtr, type)) {
+    throw new EngineError(EngineErrorCode.Unknown, 'EPDFAnnot_SetNoColor returned false');
+  }
+}
+
+/**
+ * Set annotation opacity (`/CA`, 0..1, stored as given) via the dedicated
+ * `EPDFAnnot_SetOpacity` extension, the form native appearance generation
+ * reads, so opacity survives the bake.
  */
 export function setAnnotOpacity(fn: PdfFunctions, annotPtr: Ptr, opacity: number): void {
-  const alpha = Math.max(0, Math.min(255, Math.round(opacity * 255)));
-  if (!fn.EPDFAnnot_SetOpacity(annotPtr, alpha)) {
+  if (!fn.EPDFAnnot_SetOpacity(annotPtr, opacity)) {
     throw new EngineError(EngineErrorCode.Unknown, 'EPDFAnnot_SetOpacity returned false');
   }
 }
@@ -133,10 +151,10 @@ export function writeAnnotString(
 }
 
 /**
- * Three-state string write: `null` REMOVES the dictionary entry.
+ * Three-state string write: `null` removes the dictionary entry.
  *
  * Clearing goes through `EPDFAnnot_RemoveKey` because
- * `FPDFAnnot_SetStringValue` with a NULL value writes an EMPTY string —
+ * `FPDFAnnot_SetStringValue` with a null value writes an empty string —
  * it never removes. True removal is what keeps the read side honest:
  * `readAnnotString` returns `null` iff the key is absent, so a cleared
  * field reads back as `null`, not `''`.
@@ -198,6 +216,13 @@ export function setBorderDashPattern(
   }
 }
 
+/** Remove the `/BS` dash array, so the border is solid. */
+export function clearBorderDashPattern(fn: PdfFunctions, annotPtr: Ptr): void {
+  if (!fn.EPDFAnnot_SetBorderDashPattern(annotPtr, NULL_PTR, 0)) {
+    throw new EngineError(EngineErrorCode.Unknown, 'EPDFAnnot_SetBorderDashPattern returned false');
+  }
+}
+
 /** Set the `/BE` cloudy border effect intensity. */
 export function setBorderEffect(fn: PdfFunctions, annotPtr: Ptr, intensity: number): void {
   if (!fn.EPDFAnnot_SetBorderEffect(annotPtr, intensity)) {
@@ -214,27 +239,10 @@ export function clearBorderEffect(fn: PdfFunctions, annotPtr: Ptr): void {
 }
 
 /**
- * Write `/RD` rectangle differences via
- * `EPDFAnnot_SetRectangleDifferences`. PDFium core stores `/RD` as
- * `[left, bottom, right, top]`; we accept the wire-stable
- * `{ left, top, right, bottom }` shape and reorder at the boundary.
- */
-export function setRectangleDifferences(
-  fn: PdfFunctions,
-  annotPtr: Ptr,
-  rd: PdfRectDifferences,
-): void {
-  if (!fn.EPDFAnnot_SetRectangleDifferences(annotPtr, rd.left, rd.bottom, rd.right, rd.top)) {
-    throw new EngineError(
-      EngineErrorCode.Unknown,
-      'EPDFAnnot_SetRectangleDifferences returned false',
-    );
-  }
-}
-
-/**
  * Remove the `/RD` rectangle-differences entry. A false return is benign
- * (there was no entry to clear), so we don't treat it as an error.
+ * (there was no entry to clear), so we don't treat it as an error. Drawing a
+ * box kind's appearance writes it again when the drawing reaches past the
+ * shape.
  */
 export function clearRectangleDifferences(fn: PdfFunctions, annotPtr: Ptr): void {
   fn.EPDFAnnot_ClearRectangleDifferences(annotPtr);
@@ -358,16 +366,8 @@ export function setDefaultAppearance(
   fontSize: number,
   color: Color,
 ): void {
-  if (
-    !fn.EPDFAnnot_SetDefaultAppearance(
-      annotPtr,
-      fontCode,
-      fontSize,
-      color.r & 0xff,
-      color.g & 0xff,
-      color.b & 0xff,
-    )
-  ) {
+  const { r, g, b } = rgbOf(color);
+  if (!fn.EPDFAnnot_SetDefaultAppearance(annotPtr, fontCode, fontSize, r, g, b)) {
     throw new EngineError(EngineErrorCode.Unknown, 'EPDFAnnot_SetDefaultAppearance returned false');
   }
 }
@@ -386,19 +386,35 @@ export function setDefaultAppearanceRegisteredFont(
   fontSize: number,
   color: Color,
 ): void {
-  if (
-    !fn.EPDFAnnot_SetDefaultAppearanceRegisteredFont(
-      annotPtr,
-      fontId,
-      fontSize,
-      color.r & 0xff,
-      color.g & 0xff,
-      color.b & 0xff,
-    )
-  ) {
+  const { r, g, b } = rgbOf(color);
+  if (!fn.EPDFAnnot_SetDefaultAppearanceRegisteredFont(annotPtr, fontId, fontSize, r, g, b)) {
     throw new EngineError(
       EngineErrorCode.Unknown,
       'EPDFAnnot_SetDefaultAppearanceRegisteredFont returned false',
+    );
+  }
+}
+
+/**
+ * Write the `/DA` default appearance naming a font program the document
+ * already holds, by its stream's object number (via
+ * `EPDFAnnot_SetDefaultAppearanceDocumentFont`). The appearance generated
+ * next installs its `/DR` entry.
+ */
+export function setDefaultAppearanceDocumentFont(
+  fn: PdfFunctions,
+  annotPtr: Ptr,
+  programObjectNumber: number,
+  fontSize: number,
+  color: Color,
+): void {
+  const { r, g, b } = rgbOf(color);
+  if (
+    !fn.EPDFAnnot_SetDefaultAppearanceDocumentFont(annotPtr, programObjectNumber, fontSize, r, g, b)
+  ) {
+    throw new EngineError(
+      EngineErrorCode.InvalidArg,
+      'EPDFAnnot_SetDefaultAppearanceDocumentFont refused the program',
     );
   }
 }
@@ -423,6 +439,12 @@ export function setIntent(fn: PdfFunctions, annotPtr: Ptr, name: string): void {
   if (!fn.EPDFAnnot_SetIntent(annotPtr, name)) {
     throw new EngineError(EngineErrorCode.Unknown, 'EPDFAnnot_SetIntent returned false');
   }
+}
+
+/** Write `/IT`, or remove it for `null`. */
+export function setIntentOrClear(fn: PdfFunctions, annotPtr: Ptr, name: string | null): void {
+  if (name === null) fn.EPDFAnnot_RemoveKey(annotPtr, 'IT');
+  else setIntent(fn, annotPtr, name);
 }
 
 /**

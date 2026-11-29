@@ -2,6 +2,7 @@
 
 import {
   BoltBadgeIcon,
+  CloudBadgeIcon,
   DocsProductSwitcher as KitSwitcher,
   EngineIcon,
   PuzzleBadgeIcon,
@@ -16,27 +17,35 @@ import { docsIntegrationFromPath, docsIntegrationHref } from '@/lib/docs-integra
  * CloudPDF's product binding over the kit switcher. Viewer and Headless
  * hrefs carry the visitor's current integration across products; the
  * framework-less products keep plain routes. The API reference stays in
- * the top navbar — this dropdown is the four product documentations.
+ * the top navbar. This dropdown is the product documentations, CloudPDF SaaS
+ * (Platform) first.
  */
 const PRODUCTS: DocsProductItem[] = [
   {
+    key: 'platform',
+    label: 'Platform',
+    href: '/docs/platform',
+    icon: <CloudBadgeIcon />,
+    tintClass: 'bg-[#E6F4FF] text-[#0A6CD8]',
+  },
+  {
     key: 'viewer',
     label: 'Viewer',
-    href: '/docs/viewer/getting-started',
+    href: '/docs/viewer',
     icon: <BoltBadgeIcon />,
     tintClass: 'bg-[#E3EFFF] text-[#1677FF]',
   },
   {
     key: 'headless',
     label: 'Headless',
-    href: '/docs/headless/getting-started',
+    href: '/docs/headless',
     icon: <PuzzleBadgeIcon />,
     tintClass: 'bg-[#EEE5FF] text-[#7C3AED]',
   },
   {
     key: 'engine',
     label: 'Engine',
-    href: '/docs/engine/getting-started',
+    href: '/docs/engine',
     icon: <EngineIcon />,
     tintClass: 'bg-[#DFF5F1] text-[#087F73]',
   },

@@ -7,8 +7,8 @@ import type * as CloudPDF from "../../../../../../index.js";
  *     {
  *         docId: "docId",
  *         layerName: "layerName",
- *         pon: 1,
- *         annotKey: "annotKey",
+ *         pageKey: "pageKey",
+ *         annotationKey: "annotationKey",
  *         body: {
  *             "key": "value"
  *         }
@@ -17,9 +17,13 @@ import type * as CloudPDF from "../../../../../../index.js";
 export interface UpdateAnnotationsRequest {
     docId: string;
     layerName: string;
-    pon: number;
-    annotKey: string;
+    /** The page's address, `obj:N`: the page's indirect object number, the durable identity every `PageLayout.ref` carries. Mirrors `annotationKey` and `fieldKey`. */
+    pageKey: string;
+    /** The annotation's address on the page: `obj:N`, its indirect object number, or `base:N` for an annotation the uploaded file stored inline (without an object number of its own), the position it was born at in the page's /Annots. The name the annotation's `ref` carries for life. */
+    annotationKey: string;
     /** Base64-encoded password for an encrypted document. Valid only with the API token (403 anywhere else). An encrypted document answers 422 DocPasswordRequired when the header is absent. Viewer doc JWTs use the SDK password-session flow instead. */
     "X-Document-Password"?: string;
+    /** Names the change: 1 to 255 printable ASCII characters. A retry under the same key on the same layer answers with what the first request committed, and changes nothing. */
+    "Idempotency-Key"?: string;
     body: CloudPDF.DocAnnotationsUpdateRequest;
 }

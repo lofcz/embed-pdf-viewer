@@ -1,4 +1,4 @@
-import type { FreeTextFont, StandardFont } from '@embedpdf/engine-core/runtime';
+import type { FontName, StandardFont } from '@embedpdf/engine-core/runtime';
 
 /**
  * `FPDF_STANDARD_FONT` enum codes (the 14 standard PDF fonts) mapped to the
@@ -32,6 +32,13 @@ const CODE_TO_FONT: Record<number, StandardFont> = Object.fromEntries(
   Object.entries(FONT_TO_CODE).map(([font, code]) => [code, font as StandardFont]),
 ) as Record<number, StandardFont>;
 
+/**
+ * `FPDF_FONT_UNKNOWN`: rewriting `/DA` with it keeps the font `/DA` names
+ * (the annotation's own, its field's or the form's) and changes only the
+ * size and colour.
+ */
+export const KEEP_FONT_CODE = -1;
+
 /** Default when a `/DA` font is missing or unrecognised. */
 export const DEFAULT_STANDARD_FONT: StandardFont = 'helvetica';
 
@@ -45,7 +52,7 @@ export function standardFontToCode(font: StandardFont): number {
  * therefore reserved — a registered font keyed `'helvetica'` resolves as the
  * standard font.
  */
-export function isStandardFont(font: FreeTextFont): font is StandardFont {
+export function isStandardFont(font: FontName): font is StandardFont {
   return Object.prototype.hasOwnProperty.call(FONT_TO_CODE, font);
 }
 

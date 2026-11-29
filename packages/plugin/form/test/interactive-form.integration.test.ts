@@ -3,16 +3,17 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
+import type { DocumentMeta } from '@embedpdf/core';
 import { createQuickJsSandbox } from '@embedpdf/core-js-sandbox';
 import { createLocalEngine } from '@embedpdf/engine';
 import type {
   DocumentHandle,
-  FormFieldDTO,
+  FormField,
   FormSnapshot,
   PdfActionTree,
 } from '@embedpdf/engine-core/runtime';
 
-import { createFormScriptingController } from '../src/scripting';
+import { engineScripts } from './helpers/engine-scripts';
 import { standaloneRealm } from './helpers/standalone-realm';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -28,47 +29,51 @@ const fixturePath = resolve(
   'interactive_pdf_forms_javascript_demo.pdf',
 );
 
-async function activationFor(doc: DocumentHandle, field: FormFieldDTO): Promise<PdfActionTree> {
+async function activationFor(
+  doc: DocumentHandle,
+  field: FormField,
+): Promise<PdfActionTree<unknown>> {
   const widget = field.widgets[0];
-  if (!widget || widget.annotObjectNumber <= 0 || widget.pageObjectNumber <= 0) {
+  if (!widget || widget.objectNumber <= 0 || !widget.page) {
     throw new Error(`field '${field.name}' has no addressable widget`);
   }
-  const { annotations } = await doc.page(widget.pageObjectNumber).annotations.list();
-  const annotation = annotations.find(
-    ({ ref }) => ref.kind === 'objectNumber' && ref.annotObjectNumber === widget.annotObjectNumber,
+  // A widget's row, with its actions, comes with the form.
+  const { widgets } = await doc.forms.list();
+  const row = widgets.find(
+    ({ ref }) => ref.kind === 'objectNumber' && ref.objectNumber === widget.objectNumber,
   );
-  const action = annotation?.actions?.activate;
+  const action = row?.actions?.activate;
   if (!action) throw new Error(`field '${field.name}' has no activation action`);
   return action;
 }
 
 function expectAdobeResetState(snapshot: FormSnapshot): void {
   expect(snapshot.fields.find(({ name }) => name === 'package')).toMatchObject({
-    family: 'combobox',
+    kind: 'combobox',
     value: 'Studio - $500',
   });
   expect(snapshot.fields.find(({ name }) => name === 'recording')).toMatchObject({
-    family: 'checkbox',
+    kind: 'checkbox',
     checked: false,
   });
   expect(snapshot.fields.find(({ name }) => name === 'catering')).toMatchObject({
-    family: 'checkbox',
+    kind: 'checkbox',
     checked: false,
   });
   expect(snapshot.fields.find(({ name }) => name === 'base_amount')).toMatchObject({
-    family: 'text',
+    kind: 'text',
     value: '$500.00',
   });
   expect(snapshot.fields.find(({ name }) => name === 'guest_amount')).toMatchObject({
-    family: 'text',
+    kind: 'text',
     value: '$180.00',
   });
   expect(snapshot.fields.find(({ name }) => name === 'extras_amount')).toMatchObject({
-    family: 'text',
+    kind: 'text',
     value: '$0.00',
   });
   expect(snapshot.fields.find(({ name }) => name === 'total_amount')).toMatchObject({
-    family: 'text',
+    kind: 'text',
     value: '$680.00',
   });
 }
@@ -85,12 +90,17 @@ describe('interactive form JavaScript acceptance', () => {
       { scope: ['*'] },
     );
     const pages = await doc.pages.list();
-    const document = () => ({
+    const document = (): DocumentMeta => ({
       id: doc.id,
+      instanceId: doc.id,
       name: 'interactive_pdf_forms_javascript_demo.pdf',
       pageCount: pages.pageCount,
       pages: pages.pages,
-      revision: 0,
+      pagesSequence: 0,
+      hasUnsavedChanges: false,
+      renderPolicy: { kind: 'continuous' },
+      pageLabels: [],
+      pendingPages: new Map(),
     });
     const realm = standaloneRealm(doc, document, {
       now: () => Date.UTC(2026, 6, 15, 9, 30, 0),
@@ -98,7 +108,7 @@ describe('interactive form JavaScript acceptance', () => {
       randomSeed: () => 7,
       sandboxFactory: createQuickJsSandbox,
     });
-    const controller = createFormScriptingController({
+    const controller = engineScripts({
       doc,
       document,
       transaction: realm.transaction,
@@ -116,7 +126,11 @@ describe('interactive form JavaScript acceptance', () => {
       );
 
       expect(summaryResult.status).toBe('applied');
-      expect(summaryResult.uiEffects).toContainEqual({ kind: 'gotoPage', page: 1, phase: 'user' });
+      expect(summaryResult.uiEffects).toContainEqual({
+        type: 'goToPage',
+        pageIndex: 1,
+        phase: 'user',
+      });
       const afterSummary = await doc.forms.list();
       const summary = afterSummary.fields.find(({ name }) => name === 'summary');
       expect(summary?.valueEntry).toMatchObject({ kind: 'scalar' });
@@ -133,26 +147,19 @@ describe('interactive form JavaScript acceptance', () => {
 
       expect(printResult).toMatchObject({
         status: 'unchanged',
-        effectsResult: null,
-        uiEffects: [{ kind: 'print', phase: 'user' }],
+        uiEffects: [{ type: 'print', phase: 'user' }],
       });
 
       const packageField = afterSummary.fields.find(({ name }) => name === 'package');
       const recording = afterSummary.fields.find(({ name }) => name === 'recording');
-      if (packageField?.family !== 'combobox' || recording?.family !== 'checkbox') {
+      if (packageField?.kind !== 'combobox' || recording?.kind !== 'checkbox') {
         throw new Error('demo package/recording fields are missing');
       }
       const premium = packageField.options.find(({ label }) => label === 'Premium - $900');
       if (!premium) throw new Error('Premium package option is missing');
 
-      await controller.commit(packageField.ref, {
-        type: 'choice',
-        values: [premium.value],
-      });
-      await controller.commit(recording.ref, {
-        type: 'toggle',
-        state: recording.exportValue,
-      });
+      await controller.commit(packageField.ref, { value: premium.value });
+      await controller.commit(recording.ref, { checked: true });
 
       const beforeReset = await doc.forms.list();
       const resetButton = beforeReset.fields.find(({ name }) => name === 'btn_reset');
@@ -179,8 +186,8 @@ describe('interactive form JavaScript acceptance', () => {
       }
 
       const confirmation = afterReset.fields.find(({ name }) => name === 'confirmation');
-      if (confirmation?.family !== 'text') throw new Error('confirmation field is missing');
-      await controller.commit(confirmation.ref, { type: 'text', value: 'CONFIRM' });
+      if (confirmation?.kind !== 'text') throw new Error('confirmation field is missing');
+      await controller.commit(confirmation.ref, { value: 'CONFIRM' });
 
       const beforeConfirm = await doc.forms.list();
       const confirmButton = beforeConfirm.fields.find(({ name }) => name === 'btn_confirm');
@@ -190,7 +197,7 @@ describe('interactive form JavaScript acceptance', () => {
         await activationFor(doc, confirmButton),
       );
       expect(confirmResult.uiEffects).toContainEqual({
-        kind: 'alert',
+        type: 'alert',
         message: 'Event confirmed. This alert was launched by embedded PDF JavaScript.',
         icon: 3,
         phase: 'user',
@@ -198,7 +205,7 @@ describe('interactive form JavaScript acceptance', () => {
 
       const afterConfirm = await doc.forms.list();
       expect(afterConfirm.fields.find(({ name }) => name === 'confirmation_result')).toMatchObject({
-        family: 'text',
+        kind: 'text',
         value: expect.stringContaining('Confirmed on '),
       });
     } finally {

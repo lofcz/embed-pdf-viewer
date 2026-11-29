@@ -1,30 +1,31 @@
 import { definePlugin } from '@embedpdf/core';
 import { AnnotationToken } from '@embedpdf/plugin-annotation/contract/host';
-import { InteractionToken } from '@embedpdf/plugin-interaction/contract';
+import { SearchToken } from '@embedpdf/plugin-search/contract';
 import { SelectionToken } from '@embedpdf/plugin-selection/contract';
-import { createRedactionCapability } from './capability';
-import { initialRedactionState, redactionReducer } from './reducer';
-import { RedactionToken } from './types';
-import type { RedactionAction, RedactionCapability, RedactionState } from './types';
+
+import { REDACTION_DEFAULTS, RedactionToken, type RedactionConfig } from './contract';
+import { createRedactionController } from './controller';
+import { initialRedactionModel } from './model';
 
 /**
- * Document-scoped redaction plugin — the DESTRUCTIVE half of the two-stage
- * model. Marking is annotation-plane work (the composed `redact` tool ships
- * with plugin-annotation); this plugin wraps `doc.redaction.apply`, projects
- * the pending queue out of annotation state, and estimates collateral for
+ * Document-scoped redaction plugin: the destructive half of the two-stage
+ * model. Marking is annotation work (the composed `redact` tool ships with
+ * plugin-annotation); this plugin wraps `doc.redaction.apply`, projects the
+ * pending queue out of annotation state, and estimates collateral for
  * confirm dialogs. It owns no mark state of its own.
  *
- * Trust boundary: on a layered document, applying rewrites the LAYER's bytes;
- * the immutable base keeps the original. See the package README.
+ * Trust boundary: on a layered document, applying rewrites the layer's bytes;
+ * the immutable base keeps the original. The package README explains the consequences.
+ * `config` is the settings the app registers, over {@link REDACTION_DEFAULTS}.
  */
-export const redactionPlugin = () =>
-  definePlugin<RedactionState, RedactionAction, RedactionCapability>({
+export const redactionPlugin = (config?: RedactionConfig) =>
+  definePlugin({
     id: 'redaction',
     token: RedactionToken,
     scope: 'document',
     requires: [AnnotationToken],
-    optional: [InteractionToken, SelectionToken],
-    initialState: initialRedactionState,
-    reduce: redactionReducer,
-    capability: createRedactionCapability,
+    optional: [SelectionToken, SearchToken],
+    state: initialRedactionModel,
+    settings: { defaults: REDACTION_DEFAULTS, registered: config },
+    create: createRedactionController,
   });

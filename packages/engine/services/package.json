@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-engine-services",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "Engine v3 service implementations: synchronous, runtime-agnostic logic that runs identically inside the local WASM worker and the @cloudpdf/server worker_thread.",
+  "description": "The PDF logic of the EmbedPDF engine, the same code in the browser's worker and on a CloudPDF server.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -44,6 +44,7 @@
   ],
   "license": "Apache-2.0",
   "dependencies": {
+    "@embedpdf/core-fonts": "workspace:@lofcz/embedpdf-core-fonts@*",
     "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*",
     "@embedpdf/engine-runtime": "workspace:@lofcz/embedpdf-engine-runtime@*"
   },

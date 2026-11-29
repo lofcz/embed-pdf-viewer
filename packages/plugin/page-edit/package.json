@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-plugin-page-edit",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "Document-scoped page-edit capability: PON-addressed rotate/move/delete over the engine DocumentHandle. Owns relative→absolute rotation so framework adapters never re-derive it; the home for pending/undo/gating state.",
+  "description": "Page editing for EmbedPDF: rotates, reorders, inserts and deletes pages.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -43,7 +43,10 @@
   "devDependencies": {
     "typescript": "^5.0.0",
     "vitest": "^2.1.9",
-    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*"
+    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*",
+    "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*",
+    "@embedpdf/engine-core": "workspace:@lofcz/embedpdf-engine-core@*",
+    "@embedpdf/plugin-history": "workspace:@lofcz/embedpdf-plugin-history@*"
   },
   "license": "Apache-2.0",
   "sideEffects": false,

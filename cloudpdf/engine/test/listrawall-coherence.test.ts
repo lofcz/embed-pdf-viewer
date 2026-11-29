@@ -1,17 +1,18 @@
 import { describe, expect, test } from 'vitest';
-import type { DocumentEvent } from '@embedpdf/engine-core/runtime';
+import { toPageRef, type DocumentEvent } from '@embedpdf/engine-core/runtime';
+import { CACHED_READ_KINDS } from '@embedpdf/engine-core/wire';
 import { HttpClient } from '../src/transport/HttpClient';
 import { CloudDocumentHandle } from '../src/document/CloudDocumentHandle';
 
 /**
- * listRawAll coherence against a stubbed multi-page server:
+ * Whole-document `annotations.list()` coherence against a stubbed multi-page server:
  *
- *   - ONE bulk read of the immutable `annotations/items@annotationsVersion`
+ *   - one bulk read of the immutable `annotations/items@annotationsVersion`
  *     leaf at the manifest's pin, with the body-stamped `auditHead`;
  *   - a stale pin (concurrent mutation → 404) refreshes the manifest and
  *     retries the fresh leaf; an absorbed cacheDelta re-pins without any
  *     manifest refetch;
- *   - `listRaw(pon)` reads the versioned per-page leaf with the standard
+ *   - `listRaw(ref)` reads the versioned per-page leaf with the standard
  *     refresh-on-404 ladder;
  *   - the SSE `full-refresh` frame surfaces as a `stream.desynced` event.
  */
@@ -40,65 +41,77 @@ interface Stub {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function annotation(pon: number, index: number) {
+function annotation(pageObjectNumber: number, index: number) {
   return {
     subtype: 'unsupported',
-    ref: { kind: 'objectNumber', pageObjectNumber: pon, annotObjectNumber: pon * 1000 + index },
-    pageObjectNumber: pon,
-    index,
-    identityQuality: 'durable',
-    nm: `stub-${pon}-${index}`,
-    flags: {
-      invisible: false,
-      hidden: false,
-      print: true,
-      noZoom: false,
-      noRotate: false,
-      noView: false,
-      readOnly: false,
-      locked: false,
-      toggleNoView: false,
-      lockedContents: false,
+    ref: {
+      kind: 'objectNumber',
+      page: toPageRef(pageObjectNumber),
+      objectNumber: pageObjectNumber * 1000 + index,
     },
-    rect: { left: 0, top: 0, right: 10, bottom: 10 },
+    page: toPageRef(pageObjectNumber),
+    hasAppearance: true,
+    appearanceState: null,
+    structurePosition: null,
+    nm: `stub-${pageObjectNumber}-${index}`,
+    invisible: false,
+    hidden: false,
+    print: true,
+    noZoom: false,
+    noRotate: false,
+    noView: false,
+    readOnly: false,
+    locked: false,
+    toggleNoView: false,
+    lockedContents: false,
+    rect: { x: 0, y: 0, width: 10, height: 10 },
     contents: null,
     subject: null,
     author: null,
-    created: null,
-    modified: null,
+    createdAt: null,
+    modifiedAt: null,
     blendMode: 'normal',
-    inReplyTo: null,
-    replyType: null,
+    reply: null,
+    popup: null,
+    groupId: null,
+    userId: null,
+    createdBy: null,
+    modifiedBy: null,
+    importedBy: null,
+    actions: null,
     rawSubtypeCode: 0,
     rawSubtypeName: null,
-  };
-}
-
-function pageState(pon: number) {
-  return {
-    pageObjectNumber: pon,
-    revision: { docSessionId: 'stub-session', pageObjectNumber: pon, generation: 0 },
-    weakAnnotationState: { kind: 'known', hasAnyWeakAnnotations: false },
   };
 }
 
 function headPayload(docVersion: number) {
   return {
     id: DOC_ID,
-    baseSha: 'stub-sha',
-    storageSizeBytes: 1024,
+    baseSha256: 'stub-sha',
+    protection: null,
+    sizeBytes: 1024,
     docVersion,
     state: 'ready',
     encryption: { state: 'none', requiresPassword: false },
     permissions: {
       known: true,
-      bits: 0xffffffff,
+      flags: {
+        print: true,
+        modifyContents: true,
+        copy: true,
+        modifyAnnotations: true,
+        fillForms: true,
+        copyForAccessibility: true,
+        assemble: true,
+        printHighQuality: true,
+      },
       allAllowed: true,
       openedAs: 'none',
       securityHandlerRevision: null,
       canUpgradeToOwner: false,
     },
     access: { required: false, reasons: [] },
+    engine: Object.fromEntries(CACHED_READ_KINDS.map((kind) => [kind, 'e1'])),
   };
 }
 
@@ -106,7 +119,9 @@ function buildStub(overrides: Partial<StubState> = {}): Stub {
   const state: StubState = {
     docVersion: 1,
     auditHead: 40,
-    annotationVersions: new Map(PAGE_OBJECT_NUMBERS.map((pon) => [pon, 1])),
+    annotationVersions: new Map(
+      PAGE_OBJECT_NUMBERS.map((pageObjectNumber) => [pageObjectNumber, 1]),
+    ),
     annotationsVersion: 1,
     ...overrides,
   };
@@ -140,7 +155,7 @@ function buildStub(overrides: Partial<StubState> = {}): Stub {
       return json(headPayload(state.docVersion));
     }
 
-    const manifestMatch = path.match(/\/manifest@docVersion=(\d+)$/);
+    const manifestMatch = path.match(/\/manifest@docVersion=(\d+),engine=e1,shape=1$/);
     if (manifestMatch) {
       if (Number(manifestMatch[1]) !== state.docVersion) return notFound('stale docVersion');
       return json({
@@ -149,37 +164,45 @@ function buildStub(overrides: Partial<StubState> = {}): Stub {
         metadataVersion: 1,
         annotationsVersion: state.annotationsVersion,
         auditHead: state.auditHead,
-        baseSha: 'stub-sha',
-        pages: PAGE_OBJECT_NUMBERS.map((pon) => ({
-          state: pageState(pon),
-          cache: { contentVersion: 1, annotationVersion: state.annotationVersions.get(pon)! },
+        baseSha256: 'stub-sha',
+        protection: null,
+        pages: PAGE_OBJECT_NUMBERS.map((pageObjectNumber) => ({
+          page: toPageRef(pageObjectNumber),
+          cache: {
+            contentVersion: 1,
+            annotationVersion: state.annotationVersions.get(pageObjectNumber)!,
+            widgetVersion: 1,
+          },
         })),
       });
     }
 
-    const bulkMatch = path.match(/\/annotations\/items@annotationsVersion=(\d+)$/);
+    const bulkMatch = path.match(
+      /\/annotations\/items@annotationsVersion=(\d+),engine=e1,shape=1$/,
+    );
     if (bulkMatch) {
       if (Number(bulkMatch[1]) !== state.annotationsVersion) {
         return notFound('stale annotationsVersion');
       }
       return json({
-        pages: PAGE_OBJECT_NUMBERS.map((pon) => ({
-          pageState: pageState(pon),
-          annotations: [annotation(pon, 0)],
-        })),
+        annotations: PAGE_OBJECT_NUMBERS.map((pageObjectNumber) => annotation(pageObjectNumber, 0)),
+        pages: PAGE_OBJECT_NUMBERS.map((pageObjectNumber) => toPageRef(pageObjectNumber)),
         auditHead: state.auditHead,
       });
     }
 
-    const leafMatch = path.match(/\/annotations\/pages\/(\d+)\/items@annotationVersion=(\d+)$/);
+    const leafMatch = path.match(
+      /\/annotations\/pages\/obj%3A(\d+)\/items@annotationVersion=(\d+),engine=e1,shape=1$/,
+    );
     if (leafMatch) {
-      const pon = Number(leafMatch[1]);
+      const pageObjectNumber = Number(leafMatch[1]);
       const version = Number(leafMatch[2]);
-      if (!state.annotationVersions.has(pon)) return notFound('unknown page');
-      if (version !== state.annotationVersions.get(pon)) return notFound('stale annotationVersion');
+      if (!state.annotationVersions.has(pageObjectNumber)) return notFound('unknown page');
+      if (version !== state.annotationVersions.get(pageObjectNumber))
+        return notFound('stale annotationVersion');
       return json({
-        pageState: pageState(pon),
-        annotations: [annotation(pon, 0)],
+        annotations: [annotation(pageObjectNumber, 0)],
+        pages: [toPageRef(pageObjectNumber)],
       });
     }
 
@@ -215,23 +238,21 @@ const waitFor = async (predicate: () => boolean, what: string, timeoutMs = 5_000
   }
 };
 
-describe('listRawAll — one bulk read at the manifest pin', () => {
+describe('annotations.list() — one bulk read at the manifest pin', () => {
   test('one bulk request serves the whole document; auditHead rides the body', async () => {
     const fx = buildStub();
     const doc = new CloudDocumentHandle(fx.http, DOC_ID);
     try {
-      const snap = await doc.annotations.listRawAll();
+      const snap = await doc.annotations.list();
 
       expect(snap.pages).toHaveLength(PAGE_OBJECT_NUMBERS.length);
       expect(snap.auditHead).toBe(40);
-      expect(new Set(snap.pages.map((p) => p.pageState.pageObjectNumber))).toEqual(
-        new Set(PAGE_OBJECT_NUMBERS),
-      );
-      // Exactly ONE items request — the versioned bulk leaf; the per-page
+      expect(new Set(snap.pages.map((p) => p.objectNumber))).toEqual(new Set(PAGE_OBJECT_NUMBERS));
+      // Exactly one items request — the versioned bulk leaf; the per-page
       // leaves are never touched.
       const itemCalls = fx.calls.filter((p) => p.includes('/items'));
       expect(itemCalls).toEqual([
-        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=1`,
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=1,engine=e1,shape=1`,
       ]);
     } finally {
       await doc.close();
@@ -242,7 +263,7 @@ describe('listRawAll — one bulk read at the manifest pin', () => {
     const fx = buildStub();
     const doc = new CloudDocumentHandle(fx.http, DOC_ID);
     try {
-      await doc.annotations.listRawAll(); // warms the manifest cache at pin 1
+      await doc.annotations.list(); // warms the manifest cache at pin 1
 
       // The server moves on: an annotation mutation bumps the bulk pin.
       fx.state.docVersion += 1;
@@ -250,12 +271,12 @@ describe('listRawAll — one bulk read at the manifest pin', () => {
       fx.state.auditHead = 50;
 
       const before = fx.calls.length;
-      const snap = await doc.annotations.listRawAll();
+      const snap = await doc.annotations.list();
       expect(snap.auditHead).toBe(50);
       const tail = fx.calls.slice(before).filter((p) => p.includes('/items'));
       expect(tail).toEqual([
-        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=1`,
-        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=2`,
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=1,engine=e1,shape=1`,
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=2,engine=e1,shape=1`,
       ]);
     } finally {
       await doc.close();
@@ -266,7 +287,7 @@ describe('listRawAll — one bulk read at the manifest pin', () => {
     const fx = buildStub();
     const doc = new CloudDocumentHandle(fx.http, DOC_ID);
     try {
-      await doc.annotations.listRawAll(); // manifest cached at pin 1
+      await doc.annotations.list(); // manifest cached at pin 1
 
       // A mutation result rides in with the new pins (the absorb path).
       fx.state.docVersion = 2;
@@ -281,11 +302,11 @@ describe('listRawAll — one bulk read at the manifest pin', () => {
       );
 
       const before = fx.calls.length;
-      const snap = await doc.annotations.listRawAll();
+      const snap = await doc.annotations.list();
       expect(snap.auditHead).toBe(50);
       const tail = fx.calls.slice(before);
       expect(tail).toEqual([
-        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=2`,
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=2,engine=e1,shape=1`,
       ]);
     } finally {
       await doc.close();
@@ -298,10 +319,10 @@ describe('listRaw — versioned single-page reads', () => {
     const fx = buildStub();
     const doc = new CloudDocumentHandle(fx.http, DOC_ID);
     try {
-      const first = await doc.annotations.listRaw(11);
+      const first = await doc.annotations.list({ pages: [toPageRef(11)] });
       expect(first.annotations).toHaveLength(1);
       expect(fx.calls.filter((p) => p.includes('/items'))).toEqual([
-        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/pages/11/items@annotationVersion=1`,
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/pages/obj%3A11/items@annotationVersion=1,engine=e1,shape=1`,
       ]);
 
       // Server moves on; the cached manifest pin goes stale → one 404,
@@ -309,12 +330,12 @@ describe('listRaw — versioned single-page reads', () => {
       fx.state.docVersion += 1;
       fx.state.annotationVersions.set(11, 2);
       const before = fx.calls.length;
-      const second = await doc.annotations.listRaw(11);
+      const second = await doc.annotations.list({ pages: [toPageRef(11)] });
       expect(second.annotations).toHaveLength(1);
       const tail = fx.calls.slice(before).filter((p) => p.includes('/items'));
       expect(tail).toEqual([
-        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/pages/11/items@annotationVersion=1`,
-        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/pages/11/items@annotationVersion=2`,
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/pages/obj%3A11/items@annotationVersion=1,engine=e1,shape=1`,
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/pages/obj%3A11/items@annotationVersion=2,engine=e1,shape=1`,
       ]);
     } finally {
       await doc.close();
@@ -329,17 +350,74 @@ describe('stream.desynced — the SSE full-refresh surfaces to subscribers', () 
     try {
       const events: DocumentEvent[] = [];
       doc.events.subscribe((e) => events.push(e));
-      await waitFor(
-        () => fx.calls.some((p) => p.endsWith('/events')),
-        'the SSE stream to open',
-      );
+      await waitFor(() => fx.calls.some((p) => p.endsWith('/events')), 'the SSE stream to open');
 
       fx.pushSse('event: full-refresh');
       await waitFor(() => events.length > 0, 'the desync event');
 
       expect(events).toHaveLength(1);
       expect(events[0]).toMatchObject({ type: 'stream.desynced', reason: 'backlog-overflow' });
-      expect(typeof (events[0] as { ts: number }).ts).toBe('number');
+      expect(typeof (events[0] as { at: string }).at).toBe('string');
+    } finally {
+      await doc.close();
+    }
+  });
+
+  test('a full-refresh frame that says why passes its reason on', async () => {
+    const fx = buildStub();
+    const doc = new CloudDocumentHandle(fx.http, DOC_ID);
+    try {
+      const events: DocumentEvent[] = [];
+      doc.events.subscribe((e) => events.push(e));
+      await waitFor(() => fx.calls.some((p) => p.endsWith('/events')), 'the SSE stream to open');
+
+      fx.pushSse('event: full-refresh\nid: 41\ndata: {"reason":"unknown-change"}');
+      await waitFor(() => events.length > 0, 'the desync event');
+      expect(events).toEqual([
+        { type: 'stream.desynced', reason: 'unknown-change', at: expect.any(String) },
+      ]);
+    } finally {
+      await doc.close();
+    }
+  });
+
+  test('a row of a kind this version lacks reads as a desync, and the next read is fresh', async () => {
+    const fx = buildStub();
+    const doc = new CloudDocumentHandle(fx.http, DOC_ID);
+    try {
+      await doc.annotations.list(); // manifest cached at pin 1
+      const events: DocumentEvent[] = [];
+      doc.events.subscribe((e) => events.push(e));
+      await waitFor(() => fx.calls.some((p) => p.endsWith('/events')), 'the SSE stream to open');
+
+      // Another session's change, of a kind a newer server has, moved the annotation list.
+      fx.state.docVersion = 2;
+      fx.state.annotationsVersion = 2;
+      fx.state.auditHead = 41;
+      const meta = { affectedPages: [], cacheDelta: null, opId: 'copy-1', undoable: true };
+      const row = {
+        id: 41,
+        ts: 1,
+        sub: 'bob',
+        kind: 'change',
+        pageObjectNumber: null,
+        affectedPages: [],
+        originSessionId: 'someone-else',
+        payload: { items: [{ type: 'future.thing', meta }], meta },
+      };
+      fx.pushSse(`id: 41\nevent: mutation\ndata: ${JSON.stringify(row)}`);
+      await waitFor(() => events.length > 0, 'the desync event');
+      // No event without a type, and nothing left to read stale.
+      expect(events).toEqual([
+        { type: 'stream.desynced', reason: 'unknown-change', at: expect.any(String) },
+      ]);
+
+      const before = fx.calls.length;
+      const snap = await doc.annotations.list();
+      expect(snap.auditHead).toBe(41);
+      expect(fx.calls.slice(before).filter((p) => p.includes('/items'))).toEqual([
+        `/v1/docs/${DOC_ID}/layers/${LAYER_NAME}/annotations/items@annotationsVersion=2,engine=e1,shape=1`,
+      ]);
     } finally {
       await doc.close();
     }

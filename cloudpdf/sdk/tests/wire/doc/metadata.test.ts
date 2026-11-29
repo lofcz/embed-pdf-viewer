@@ -16,10 +16,9 @@ describe("MetadataClient", () => {
             keywords: "keywords",
             producer: "producer",
             creator: "creator",
-            created: "2024-01-15T09:30:00Z",
-            modified: "2024-01-15T09:30:00Z",
+            createdAt: "2024-01-15T09:30:00Z",
+            modifiedAt: "2024-01-15T09:30:00Z",
             trapped: "true",
-            custom: { key: "value" },
         };
 
         server
@@ -41,7 +40,7 @@ describe("MetadataClient", () => {
         const server = mockServerPool.createServer();
         const client = new CloudPDFClient({ maxRetries: 0, token: "test", environment: server.baseUrl });
 
-        const rawResponseBody = { key: "value" };
+        const rawResponseBody = { error: { code: "Unknown", message: "message" } };
 
         server
             .mockEndpoint()

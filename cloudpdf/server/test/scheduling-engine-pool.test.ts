@@ -177,7 +177,7 @@ describe('SchedulingEnginePool', () => {
         },
       } as never,
       encoder: {
-        encodeToBuffer: async () => ({ bytes: new Uint8Array(), contentType: 'image/webp' }),
+        encodeToBuffer: async () => ({ bytes: new Uint8Array(), mimeType: 'image/webp' }),
       } as never,
       documents: {
         setThumbnail: async (_d: string, _t: string, state: string) => {
@@ -205,14 +205,14 @@ describe('overload over HTTP (host fixture, maxInFlight=1)', () => {
     try {
       await seedDocument(fx, 'tenant-s', 'docsched1');
       await seedDocument(fx, 'tenant-s', 'docsched2');
-      // Warm BOTH docs while the slot is free.
+      // Warm both docs while the slot is free.
       expect((await listAnnotations(fx, 'tenant-s', 'docsched1', 'alice')).status).toBe(200);
       expect((await listAnnotations(fx, 'tenant-s', 'docsched2', 'alice')).status).toBe(200);
       // Park a create in the engine (__STALL__ never replies) — it holds
       // the single admission slot.
       const stalled = createAnnotation(fx, 'tenant-s', 'docsched1', 'alice', '__STALL__');
       await until(() => fx.bundle.engineScheduler!.schedulingStats().interactive.inFlight >= 1);
-      // The probe uses a DIFFERENT document: a read of docsched1's own
+      // The probe uses a different document: a read of docsched1's own
       // layer would park on the write-in-flight marker (the dirty window)
       // before ever reaching admission — correct, but not what this test
       // measures. docsched2 goes straight to the scheduler.
@@ -220,7 +220,7 @@ describe('overload over HTTP (host fixture, maxInFlight=1)', () => {
       expect(shed.status).toBe(503);
       expect(JSON.parse(shed.body).error.code).toBe('EngineBusy');
       const raw = await fetch(
-        `${fx.baseUrl}/v1/docs/docsched2/layers/alice/annotations/pages/1/items`,
+        `${fx.baseUrl}/v1/docs/docsched2/layers/alice/annotations/pages/obj:1/items`,
         { headers: { Authorization: `Bearer ${docToken('tenant-s', 'docsched2', 'alice')}` } },
       );
       expect(raw.status).toBe(503);

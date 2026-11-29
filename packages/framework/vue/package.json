@@ -1,0 +1,223 @@
+{
+  "name": "@lofcz/embedpdf-vue",
+  "version": "3.4.0",
+  "private": false,
+  "description": "Vue 3 components and composables for building your own PDF viewer with EmbedPDF.",
+  "type": "module",
+  "sideEffects": false,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lofcz/embed-pdf-viewer.git",
+    "directory": "packages/framework/vue"
+  },
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "files": [
+    "dist"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./actions": "./src/actions.ts",
+    "./anchored": "./src/anchored.ts",
+    "./annotation": "./src/annotation.ts",
+    "./attachment": "./src/attachment.ts",
+    "./commands": "./src/commands.ts",
+    "./form": "./src/form.ts",
+    "./fonts": "./src/fonts.ts",
+    "./i18n": "./src/i18n.ts",
+    "./interaction": "./src/interaction.ts",
+    "./link": "./src/link.ts",
+    "./measurement": "./src/measurement.ts",
+    "./metadata": "./src/metadata.ts",
+    "./outline": "./src/outline.ts",
+    "./history": "./src/history.ts",
+    "./page-edit": "./src/page-edit.ts",
+    "./page-view": "./src/page-view.ts",
+    "./redaction": "./src/redaction.ts",
+    "./render": "./src/render.ts",
+    "./runtime": "./src/runtime.ts",
+    "./search": "./src/search.ts",
+    "./selection": "./src/selection.ts",
+    "./shell": "./src/shell.ts",
+    "./signature": "./src/signature.ts",
+    "./stage": "./src/stage.ts",
+    "./stamp": "./src/stamp.ts",
+    "./toolbar": "./src/toolbar.ts",
+    "./view-manager": "./src/view-manager.ts",
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "main": "./dist/index.cjs",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "import": "./dist/index.js",
+        "require": "./dist/index.cjs"
+      },
+      "./actions": {
+        "import": "./dist/actions.js",
+        "require": "./dist/actions.cjs"
+      },
+      "./anchored": {
+        "import": "./dist/anchored.js",
+        "require": "./dist/anchored.cjs"
+      },
+      "./annotation": {
+        "import": "./dist/annotation.js",
+        "require": "./dist/annotation.cjs"
+      },
+      "./attachment": {
+        "import": "./dist/attachment.js",
+        "require": "./dist/attachment.cjs"
+      },
+      "./commands": {
+        "import": "./dist/commands.js",
+        "require": "./dist/commands.cjs"
+      },
+      "./form": {
+        "import": "./dist/form.js",
+        "require": "./dist/form.cjs"
+      },
+      "./fonts": {
+        "import": "./dist/fonts.js",
+        "require": "./dist/fonts.cjs"
+      },
+      "./i18n": {
+        "import": "./dist/i18n.js",
+        "require": "./dist/i18n.cjs"
+      },
+      "./interaction": {
+        "import": "./dist/interaction.js",
+        "require": "./dist/interaction.cjs"
+      },
+      "./link": {
+        "import": "./dist/link.js",
+        "require": "./dist/link.cjs"
+      },
+      "./measurement": {
+        "import": "./dist/measurement.js",
+        "require": "./dist/measurement.cjs"
+      },
+      "./metadata": {
+        "import": "./dist/metadata.js",
+        "require": "./dist/metadata.cjs"
+      },
+      "./outline": {
+        "import": "./dist/outline.js",
+        "require": "./dist/outline.cjs"
+      },
+      "./history": {
+        "import": "./dist/history.js",
+        "require": "./dist/history.cjs"
+      },
+      "./page-edit": {
+        "import": "./dist/page-edit.js",
+        "require": "./dist/page-edit.cjs"
+      },
+      "./page-view": {
+        "import": "./dist/page-view.js",
+        "require": "./dist/page-view.cjs"
+      },
+      "./redaction": {
+        "import": "./dist/redaction.js",
+        "require": "./dist/redaction.cjs"
+      },
+      "./render": {
+        "import": "./dist/render.js",
+        "require": "./dist/render.cjs"
+      },
+      "./runtime": {
+        "import": "./dist/runtime.js",
+        "require": "./dist/runtime.cjs"
+      },
+      "./search": {
+        "import": "./dist/search.js",
+        "require": "./dist/search.cjs"
+      },
+      "./selection": {
+        "import": "./dist/selection.js",
+        "require": "./dist/selection.cjs"
+      },
+      "./shell": {
+        "import": "./dist/shell.js",
+        "require": "./dist/shell.cjs"
+      },
+      "./signature": {
+        "import": "./dist/signature.js",
+        "require": "./dist/signature.cjs"
+      },
+      "./stage": {
+        "import": "./dist/stage.js",
+        "require": "./dist/stage.cjs"
+      },
+      "./stamp": {
+        "import": "./dist/stamp.js",
+        "require": "./dist/stamp.cjs"
+      },
+      "./toolbar": {
+        "import": "./dist/toolbar.js",
+        "require": "./dist/toolbar.cjs"
+      },
+      "./view-manager": {
+        "import": "./dist/view-manager.js",
+        "require": "./dist/view-manager.cjs"
+      },
+      "./package.json": "./package.json"
+    }
+  },
+  "scripts": {
+    "build": "vite build && vue-tsc -p tsconfig.build.json && node ../../../tooling/build/src/fully-specify-imports.mjs --cjs-types && node ../../../tooling/build/src/check-framework-package.mjs",
+    "typecheck": "vue-tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@embedpdf/core-annotation": "workspace:@lofcz/embedpdf-core-annotation@*",
+    "@embedpdf/core-geometry": "workspace:@lofcz/embedpdf-core-geometry@*",
+    "@embedpdf/core": "workspace:@lofcz/embedpdf-core@*",
+    "@embedpdf/plugin-annotation": "workspace:@lofcz/embedpdf-plugin-annotation@*",
+    "@embedpdf/plugin-attachment": "workspace:@lofcz/embedpdf-plugin-attachment@*",
+    "@embedpdf/plugin-commands": "workspace:@lofcz/embedpdf-plugin-commands@*",
+    "@embedpdf/plugin-fonts": "workspace:@lofcz/embedpdf-plugin-fonts@*",
+    "@embedpdf/plugin-form": "workspace:@lofcz/embedpdf-plugin-form@*",
+    "@embedpdf/plugin-i18n": "workspace:@lofcz/embedpdf-plugin-i18n@*",
+    "@embedpdf/plugin-interaction": "workspace:@lofcz/embedpdf-plugin-interaction@*",
+    "@embedpdf/plugin-link": "workspace:@lofcz/embedpdf-plugin-link@*",
+    "@embedpdf/plugin-metadata": "workspace:@lofcz/embedpdf-plugin-metadata@*",
+    "@embedpdf/plugin-outline": "workspace:@lofcz/embedpdf-plugin-outline@*",
+    "@embedpdf/plugin-history": "workspace:@lofcz/embedpdf-plugin-history@*",
+    "@embedpdf/plugin-page-edit": "workspace:@lofcz/embedpdf-plugin-page-edit@*",
+    "@embedpdf/plugin-redaction": "workspace:@lofcz/embedpdf-plugin-redaction@*",
+    "@embedpdf/plugin-render": "workspace:@lofcz/embedpdf-plugin-render@*",
+    "@embedpdf/plugin-search": "workspace:@lofcz/embedpdf-plugin-search@*",
+    "@embedpdf/plugin-selection": "workspace:@lofcz/embedpdf-plugin-selection@*",
+    "@embedpdf/plugin-shell": "workspace:@lofcz/embedpdf-plugin-shell@*",
+    "@embedpdf/plugin-signature": "workspace:@lofcz/embedpdf-plugin-signature@*",
+    "@embedpdf/plugin-stage": "workspace:@lofcz/embedpdf-plugin-stage@*",
+    "@embedpdf/plugin-stamp": "workspace:@lofcz/embedpdf-plugin-stamp@*",
+    "@embedpdf/core-signature": "workspace:@lofcz/embedpdf-core-signature@*",
+    "@embedpdf/plugin-view-manager": "workspace:@lofcz/embedpdf-plugin-view-manager@*",
+    "@embedpdf/core-stage": "workspace:@lofcz/embedpdf-core-stage@*",
+    "@embedpdf/core-ui": "workspace:@lofcz/embedpdf-core-ui@*",
+    "@embedpdf/web": "workspace:@lofcz/embedpdf-web@*",
+    "@embedpdf/plugin-actions": "workspace:@lofcz/embedpdf-plugin-actions@*",
+    "@embedpdf/plugin-measurement": "workspace:@lofcz/embedpdf-plugin-measurement@*"
+  },
+  "peerDependencies": {
+    "vue": ">=3.4"
+  },
+  "devDependencies": {
+    "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*",
+    "@vitejs/plugin-vue": "^6.0.3",
+    "@vue/test-utils": "^2.4.6",
+    "happy-dom": "^20.11.0",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5",
+    "vitest": "^2.1.9",
+    "vue": "^3.5.13",
+    "vue-tsc": "^3.2.4",
+    "@embedpdf/tooling-build": "workspace:@lofcz/embedpdf-tooling-build@*"
+  }
+}

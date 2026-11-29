@@ -1,4 +1,7 @@
-import type { FormFieldRef, FormWidgetRef } from '../identity/FormFieldRef';
+import type { ResourceBytes } from '../annotation/resources';
+import type { DateInput, IsoDateTime } from '../dto/IsoDateTime';
+import type { FormFieldWidget } from '../forms/field';
+import type { FormFieldRef } from '../identity/FormFieldRef';
 import type { MutationMeta } from '../mutation/MutationMeta';
 
 /**
@@ -46,10 +49,12 @@ export type DocMdpPermission = 1 | 2 | 3;
 /**
  * The modification level a signed document allows, as a product policy:
  *   - `none`: no byte change at all (not a DocMDP value)
- *   - `lta`: DSS and document timestamps only (P = 1)
- *   - `fill`: + form fill, signatures, new signature fields (P = 2, and how a
- *     validator reads an approval signature)
- *   - `annotate`: + annotations (P = 3)
+ *   - `lta`: nothing (P = 1). ISO 32000-2 would let validation data and
+ *     document timestamps follow, which is where the name comes from; Acrobat
+ *     reports the certification as altered, so the engine allows neither
+ *   - `fill`: + form fill, signatures, new signature fields (P = 2)
+ *   - `annotate`: + annotations (P = 3, and how a validator reads an approval
+ *     signature)
  */
 export type ModificationLevel = 'none' | 'lta' | 'fill' | 'annotate';
 
@@ -84,35 +89,53 @@ export interface SignatureSigner {
   reason: string | null;
   location: string | null;
   contactInfo: string | null;
-  /** `/M` as written (PDF date string). */
-  claimedTime: string | null;
+  /** `/M`: when the signer says they signed. */
+  signedAt: IsoDateTime | null;
 }
 
-/** The field's `/SV` seed value: what a signature on this field must satisfy. */
+/** What a signature says about its signer, as `prepare()` and `sign()` take it. */
+export interface SignatureSignerInput {
+  name?: string;
+  reason?: string;
+  location?: string;
+  contactInfo?: string;
+  signedAt?: DateInput;
+}
+
+/**
+ * The field's `/SV` seed value: what a signature on this field should, or
+ * must, satisfy. Each entry is a suggestion unless its `…Required` is true
+ * (the `/Ff` bits); an entry the seed value leaves out is `null` or empty.
+ */
 export interface SignatureSeedValue {
-  /** `/Ff` bits: which of the entries below are requirements rather than suggestions. */
-  requiredFlags: number;
-  /** Which entries are present at all (same bit layout, plus Cert/MDP/TimeStamp). */
-  presentFlags: number;
-  /** `/V`: the seed-value parser capability the signer needs (1 = PDF 1.5, 2 = PDF 1.7). */
-  version: number | null;
+  /** `/V`: the seed-value parser the signer needs (1 = PDF 1.5, 2 = PDF 1.7). */
+  parserVersion: number | null;
+  parserVersionRequired: boolean;
   /** `/MDP /P` when present: 0 = approval signature only. */
   mdp: 0 | 1 | 2 | 3 | null;
   filter: string | null;
+  filterRequired: boolean;
   subFilters: string[];
+  subFiltersRequired: boolean;
   digestMethods: string[];
+  digestMethodsRequired: boolean;
   reasons: string[];
+  reasonsRequired: boolean;
   /** A required entry this engine does not implement — signing this field is refused. */
   unsupportedRequired: boolean;
 }
 
-export interface SignatureDTO {
+export interface Signature {
   /** Position in `SignatureSnapshot.signatures` (field order). */
   index: number;
   /** Always an `objectNumber` ref: the durable identity. */
   field: FormFieldRef;
   fieldName: string;
-  widget: FormWidgetRef | null;
+  /**
+   * The field's widget, or `null` when it has none. Where the signature
+   * shows is the widget's row in the form (`doc.forms.list()`), by `ref`.
+   */
+  widget: FormFieldWidget | null;
   signed: boolean;
   kind: SignatureKind;
   /** Raw `/Filter` and `/SubFilter` names. */
@@ -120,7 +143,7 @@ export interface SignatureDTO {
   subFilter: string | null;
   byteRange: [number, number, number, number] | null;
   /** DER length of `/Contents` as its TLV declares (0 when unsigned or malformed). */
-  contentsSize: number;
+  contentsSizeBytes: number;
   /** `null` when unsigned. */
   coverage: SignatureCoverage | null;
   /** Which revision the signature seals; `null` unless coverage is `whole-revision`. */
@@ -128,7 +151,7 @@ export interface SignatureDTO {
   signer: SignatureSigner;
   /** The DocMDP permission the signature carries (its `/Reference`), whether or not the catalog points at it. */
   docMdp: DocMdpPermission | null;
-  /** `/Root /Perms /DocMDP` names this signature: it is THE certification. */
+  /** `/Root /Perms /DocMDP` names this signature: it is the certification. */
   catalogCertification: boolean;
   /** The FieldMDP transform this signature carries. */
   fieldMdp: FieldLockSpec | null;
@@ -137,10 +160,16 @@ export interface SignatureDTO {
   seedValue: SignatureSeedValue | null;
 }
 
-/** A lock an earlier signature established on the current bytes. */
-export interface DocumentFieldLock {
+/** Which signed signature locked a form field, and by what (`FormField.lockedBy`). */
+export interface FieldSignatureLock {
+  /** The signature whose lock covers the field: its `index` in `signatures.list()`. */
   signatureIndex: number;
+  /** `fieldmdp`: the signature's FieldMDP lock; `lock`: the `/Lock` of the field it signed. */
   source: 'fieldmdp' | 'lock';
+}
+
+/** A lock a signed signature put on the current bytes, with the fields it covers. */
+export interface DocumentFieldLock extends FieldSignatureLock {
   spec: FieldLockSpec;
 }
 
@@ -148,16 +177,15 @@ export interface DocumentFieldLock {
  * What the signatures already in a document mean for what comes after, in
  * two separate answers:
  *
- *   - `enforced`: what a signer DECLARED — a certification's /P, a signed
+ *   - `enforced`: what a signer declared — a certification's /P, a signed
  *     field's /Lock /P. The engine refuses what it forbids (mapped onto
  *     capabilities like encryption permission bits). A plain approval
  *     signature declares nothing: `null`.
  *   - `judged`: what a validator holds later changes to — the declared level,
- *     or the approval baseline (`fill`: form fill-in and signing keep the
- *     signature valid, anything else does not; Acrobat's reading, ISO 32000
- *     is silent) when only approval signatures exist. Never refused, only
- *     judged: an annotation after an approval signature is allowed and then
- *     reads as invalidating, exactly as in Acrobat.
+ *     or the approval baseline (`annotate`: form fill-in, signing and
+ *     annotations keep the signature valid, anything else does not;
+ *     Acrobat's reading, ISO 32000 is silent) when only approval signatures
+ *     exist. Never refused, only judged.
  */
 export interface DocumentProtection {
   /** Declared and enforced; `null` when nothing declared (unsigned, or approval signatures only). */
@@ -175,7 +203,7 @@ export interface SignatureSnapshot {
   chainValid: boolean;
   /** Oldest first. Empty when `chainValid` is false. */
   revisions: PdfRevision[];
-  signatures: SignatureDTO[];
+  signatures: Signature[];
   protection: DocumentProtection;
 }
 
@@ -186,7 +214,7 @@ export interface SignatureSnapshot {
  */
 export interface BaseVersionInfo {
   sha256: string;
-  byteLength: number;
+  sizeBytes: number;
 }
 
 /**
@@ -205,32 +233,55 @@ export interface DocumentVersionRef {
 // ---------------------------------------------------------------------------
 
 /**
- * Widget artwork for the signature, as a page of a PDF (the same path
- * stamps take: the page is drawn into the widget's appearance stream).
+ * A signature's mark: what its field's widget shows. It is the bytes of a
+ * PNG, a JPEG or a one-page PDF, the formats an `appearance` resource takes
+ * (`ResourceBytes`), drawn at its own size and fitted whole into the box,
+ * upright in a turned field. Bytes of another format are refused with
+ * `InvalidArg` before anything is sent.
+ *
+ * `{ pdf }` ({@link SignatureAppearanceInput}) is a one-page PDF's bytes
+ * under a key. It takes a PDF only: an image under it is refused.
+ */
+export type SignatureAppearance = ResourceBytes | SignatureAppearanceInput;
+
+/**
+ * Widget artwork for the signature, as a one-page PDF (the same path stamps
+ * take: the page is drawn into the widget's appearance stream). A PDF with
+ * more pages is refused with `InvalidArg`.
+ *
+ * One spelling of a {@link SignatureAppearance}, for a one-page PDF only.
+ * The bytes themselves are the other, which takes an image as well.
  */
 export interface SignatureAppearanceInput {
-  /** A PDF whose page carries the artwork. */
+  /** A one-page PDF that carries the artwork. */
   pdf: Uint8Array;
-  /** Which page; default 0. */
-  pageIndex?: number;
 }
 
 export interface SignaturePrepareInput {
-  field: FormFieldRef;
+  /**
+   * The signature field to sign. A signature needs one. A document timestamp
+   * (`kind: 'timestamp'`) may leave it out: the engine then makes a field for
+   * it, with a name no other field has and one widget of no size on the first
+   * page, in the same revision as the timestamp.
+   */
+  field?: FormFieldRef;
   kind?: SignatureKind;
   subFilter?: SignatureSubFilter;
   digest?: Exclude<DigestAlgorithm, 'sha1'>;
   /** Room reserved for the CMS, in bytes (256 .. 4 MiB). Default 8192. */
-  contentsSize?: number;
-  /** What the signature dictionary says about the signer: `/Name`, `/Reason`, `/Location`, `/ContactInfo`. */
-  attribution?: { name?: string; reason?: string; location?: string; contactInfo?: string };
-  /** PDF date string for `/M`; default: now. */
-  signingTime?: string;
+  contentsSizeBytes?: number;
+  /**
+   * What the signature dictionary says about the signer — `/Name`, `/Reason`,
+   * `/Location`, `/ContactInfo` and `/M` (`signedAt`, default: now): the
+   * fields a read returns as `signer`.
+   */
+  signer?: SignatureSignerInput;
   /** Make this the certification signature (`/Root /Perms /DocMDP`). Only ever the first signature. */
   certify?: { permission: DocMdpPermission };
   /** FieldMDP for this signature plus a mirroring `/Lock` on the field. */
   lock?: FieldLockSpec;
-  appearance?: SignatureAppearanceInput;
+  /** The mark the field's widget shows once it is signed: a PNG, a JPEG or a one-page PDF. */
+  appearance?: SignatureAppearance;
 }
 
 export interface SignaturePrepared {
@@ -238,11 +289,17 @@ export interface SignaturePrepared {
   digest: Uint8Array;
   algorithm: Exclude<DigestAlgorithm, 'sha1'>;
   byteRange: [number, number, number, number];
-  contentsSize: number;
+  contentsSizeBytes: number;
   subFilter: SignatureSubFilter | 'ETSI.RFC3161';
   expectedVersion: DocumentVersionRef;
   /** ISO timestamp after which the candidate is discarded. */
   expiresAt: string | null;
+  /**
+   * The field the engine made for a document timestamp that was prepared
+   * with no `field`, by its name. The field is in the document once the
+   * signing completes. Absent when a `field` was given.
+   */
+  field?: FormFieldRef;
 }
 
 export interface SignatureCompleteInput {
@@ -255,7 +312,7 @@ export interface SignatureCompleteInput {
 export interface SignatureCompleteResult {
   /** `already-completed` on an idempotent replay with the same CMS. */
   status: 'completed' | 'already-completed';
-  signature: SignatureDTO;
+  signature: Signature;
   /** The version the sealed bytes became. */
   version: BaseVersionInfo;
   /** What it was built on. */
@@ -266,6 +323,29 @@ export interface SignatureCompleteResult {
   meta: MutationMeta;
 }
 
-export interface SignatureAbortResult {
-  status: 'aborted' | 'already-completed' | 'unknown';
+export interface SignatureCancelResult {
+  status: 'cancelled' | 'already-completed' | 'unknown';
+}
+
+/**
+ * What a document holds so that its signatures can be checked later with no
+ * network (the document security store, `/DSS`): certificates, OCSP
+ * responses and CRLs, each entry one DER object.
+ */
+export interface ValidationInfo {
+  certificates: Uint8Array[];
+  ocspResponses: Uint8Array[];
+  crls: Uint8Array[];
+}
+
+/** The lists of a {@link ValidationInfo}. */
+export type ValidationInfoKind = keyof ValidationInfo;
+
+/** How many entries of each kind a write stored. */
+export type ValidationInfoCounts = Record<ValidationInfoKind, number>;
+
+export interface ValidationInfoAddResult {
+  /** The entries that were new: one the document already held is not stored again. */
+  added: ValidationInfoCounts;
+  meta: MutationMeta;
 }

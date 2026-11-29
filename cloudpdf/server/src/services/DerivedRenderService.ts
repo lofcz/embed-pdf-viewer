@@ -1,6 +1,8 @@
 import { Buffer } from 'node:buffer';
 
 import {
+  AbortError,
+  appearanceLatticeScale,
   EngineError,
   EngineErrorCode,
   wirePack,
@@ -11,8 +13,12 @@ import {
 import {
   encodeRenderToken,
   flatten,
+  PAGE_RENDER_FAMILIES,
   pageRenderOptionsFromImageOptions,
+  type PageRenderFamily,
+  SHAPES,
   type RenderPolicy,
+  type RenderVersions,
 } from '@embedpdf/engine-core/wire';
 
 import type { DocumentsRepo } from '../db/repos/documents.repo';
@@ -22,30 +28,32 @@ import { EngineBusyError } from '../runtime/SchedulingEnginePool';
 import type { BaseFileCache } from '../storage/BaseFileCache';
 import { StorageKeys } from '../storage/keys';
 import type { ObjectStore } from '../storage/ObjectStore';
+import { EngineValues } from './EngineValues';
+import type { ServerFonts } from './ServerFonts';
 
 export interface DerivedRenderServiceOptions {
   storage: ObjectStore;
   /**
-   * Full-page width ladder. The bounded quantity is OUTPUT PIXELS, never
+   * Full-page width ladder. The bounded quantity is output pixels, never
    * zoom. Default `[320, 640, 1280, 2560]`.
    */
   widths?: number[];
   /**
    * Annotation-appearance scale lattice. Appearances are sized by
    * `rect × scale`, and — unlike full pages — they must track the page's
-   * EFFECTIVE render scale to composite crisply, so their canonical axis
+   * effective render scale to composite crisply, so their canonical axis
    * is scale, not width. Default `[1, 2, 4]` (couples with the width
    * ladder's ~2× steps). Advertised as `policy().appearances`.
    */
   appearanceScales?: number[];
   /**
-   * Worker-side output-pixel budget for EVERY server render (width bounds
+   * Worker-side output-pixel budget for every server render (width bounds
    * width, not height — degenerate geometry still explodes vertically).
    * Default 32,000,000 (~32MP). Advertised in the policy.
    */
   maxRenderPixels?: number;
   /**
-   * When true, off-lattice VERSIONED FULL-PAGE render tokens are rejected
+   * When true, off-lattice versioned full-page render tokens are rejected
    * with 400 (`renderPolicy` echoed). Rect-target requests are exempt —
    * they belong to the tile policy once advertised and stay compute-only
    * until then. When false (default until the client stack
@@ -62,6 +70,8 @@ export interface DerivedRenderServiceOptions {
   pool?: EnginePool;
   encoder?: SharpImageEncoder;
   documents?: DocumentsRepo;
+  /** The server's fonts: a warmed picture is keyed by them, as a requested one is. */
+  serverFonts?: ServerFonts;
   /**
    * Called when a thumbnail warm fails, right before the document's
    * thumbnail state is recorded as `failed`. Warming is deliberately
@@ -74,15 +84,15 @@ export interface DerivedRenderServiceOptions {
 export interface LatticeClassification {
   onLattice: boolean;
   /**
-   * Whether this is a FULL-PAGE request (`target` absent or `{kind:
+   * Whether this is a full-page request (`target` absent or `{kind:
    * 'page'}`). Enforcement applies only to these; rect targets are the
    * (future) tile policy's jurisdiction.
    */
   fullPage: boolean;
   /**
-   * The CANONICAL token re-encoded from the validated values — never the
+   * The canonical token re-encoded from the validated values — never the
    * client's raw string, so value spelling差 (`320` vs `320.0`) cannot mint
-   * distinct artifacts. Present only when on-lattice AND version-pinned
+   * distinct artifacts. Present only when on-lattice and version-pinned
    * (unpinned renders are never durable — they have no identity).
    */
   canonicalToken?: string;
@@ -94,13 +104,23 @@ export interface DerivedRenderResult {
   source: 'store' | 'produced';
 }
 
+/** One render in progress for a key, shared by every caller of that key. */
+interface Flight {
+  readonly done: Promise<DerivedRenderResult>;
+  /** Aborted once no caller waits any more. */
+  readonly controller: AbortController;
+  /** Callers waiting with a signal they may abort, or without one. */
+  waiting: number;
+}
+
 /**
  * The derived-artifact plane for renders.
  *
- * ONE door: `getOrRender` is a read-through over the object store with
+ * One door: `getOrRender` is a read-through over the object store with
  * per-key singleflight — the route's miss path and the ingest warmer both
  * come through here, so a warm racing a dashboard read collapses to one
- * render. Cross-replica duplicates are accepted (cache, not truth).
+ * render. Cross-replica duplicates are accepted (cache, not truth). A shared
+ * render stops only once every caller waiting for it has left.
  *
  * The lattice makes durability sane: URL space == artifact space at the
  * canonical points, so a page has a bounded artifact set per version.
@@ -116,8 +136,9 @@ export class DerivedRenderService {
   private readonly encoder?: SharpImageEncoder;
   private readonly encodeInEngine: boolean;
   private readonly documents?: DocumentsRepo;
+  private readonly engineValues?: EngineValues;
   private readonly onWarmError?: (err: unknown, ctx: { docId: string; tenantId: string }) => void;
-  private readonly inFlight = new Map<string, Promise<DerivedRenderResult>>();
+  private readonly inFlight = new Map<string, Flight>();
 
   constructor(opts: DerivedRenderServiceOptions) {
     this.storage = opts.storage;
@@ -130,6 +151,7 @@ export class DerivedRenderService {
     this.encoder = opts.encoder;
     this.encodeInEngine = opts.encodeInEngine ?? true;
     this.documents = opts.documents;
+    this.engineValues = opts.serverFonts && new EngineValues(opts.serverFonts);
     this.onWarmError = opts.onWarmError;
   }
 
@@ -137,7 +159,7 @@ export class DerivedRenderService {
   policy(): RenderPolicy {
     return {
       fullPage: { widths: [...this.widths] },
-      // `tiles` is deliberately ABSENT until deep-zoom tile support ships;
+      // `tiles` is deliberately absent until deep-zoom tile support ships;
       // the schema reserves its shape so the contract never churns.
       appearances: { scales: [...this.appearanceScales] },
       maxRenderPixels: this.maxPixels,
@@ -166,15 +188,14 @@ export class DerivedRenderService {
     imageOptions: PageImageOptions;
     format: PageNetworkRenderFormat;
     /**
-     * The render FAMILY the request arrived on (token/path law):
-     * annotatedness is path-expressed, so the route supplies it — the
-     * token cannot. Drives whether `annotationVersion` belongs in the
-     * canonical token (annotation churn stays out of the free family's
-     * keys by construction).
+     * The picture family the request arrived on: it's in the path, so the
+     * route supplies it. Its pins, and only those, go into the canonical
+     * token, so an annotation edit never moves the key of a picture that
+     * doesn't draw annotations.
      */
-    annotated: boolean;
-    contentVersion?: number;
-    annotationVersion?: number;
+    family: PageRenderFamily;
+    /** The request's pins; unpinned (no `contentVersion`) is never stored. */
+    pins: RenderVersions | Partial<RenderVersions>;
   }): LatticeClassification {
     const o = input.imageOptions;
     const viewport = o.viewport;
@@ -189,14 +210,24 @@ export class DerivedRenderService {
       (o.rotation === undefined || o.rotation === 0) &&
       o.quality === undefined;
 
-    if (!onLattice || input.contentVersion === undefined) {
+    if (!onLattice || input.pins.contentVersion === undefined) {
       return { onLattice, fullPage };
     }
 
+    const pins: Record<string, number | string> = {};
+    for (const pin of PAGE_RENDER_FAMILIES[input.family].pins) {
+      const value = input.pins[pin];
+      if (value !== undefined) pins[pin] = value;
+    }
+    // The engine value it was drawn with keys it too: a change of the
+    // server's fonts or of how it draws stores the picture again.
+    if (input.pins.pin !== undefined) {
+      pins.engine = input.pins.pin.engine;
+      pins.shape = input.pins.pin.shape;
+    }
     const canonicalToken = encodeRenderToken(
       flatten({
-        contentVersion: input.contentVersion,
-        ...(input.annotated ? { annotationVersion: input.annotationVersion } : {}),
+        ...pins,
         background: 'white',
         format: 'webp',
         viewport: { kind: 'width', width },
@@ -208,10 +239,10 @@ export class DerivedRenderService {
   /**
    * Classify an appearance-batch render against the appearance scale
    * lattice. Same conservative construction as `classify`: any option
-   * outside the canonical set — off-lattice scale, rotation, quality,
-   * non-normal modes, png — is off-lattice. `scale` defaults to 1 (the
-   * DTO's documented default), so an unspecified scale is canonical when
-   * the lattice contains 1. Durable appearance batches are a fast-follow;
+   * outside the canonical set — a `width` viewport, an off-lattice scale,
+   * rotation, quality, non-normal modes, png — is off-lattice. The scale
+   * defaults to 1 (the DTO's documented default), so an unspecified
+   * viewport is canonical when the lattice contains 1. Durable appearance batches are a fast-follow;
    * until then this feeds enforcement only.
    */
   classifyAppearance(input: {
@@ -219,14 +250,17 @@ export class DerivedRenderService {
     format: PageNetworkRenderFormat;
   }): { onLattice: boolean } {
     const o = input.imageOptions;
-    const scale = o.scale ?? 1;
-    const normalOnly = o.modes === undefined || (o.modes.length === 1 && o.modes[0] === 'normal');
+    const scale = o.viewport === undefined ? 1 : appearanceLatticeScale(o.viewport);
+    // Every mode (the default, what the viewer asks), or the look at rest only.
+    const canonicalModes =
+      o.modes === undefined || (o.modes.length === 1 && o.modes[0] === 'normal');
     const onLattice =
+      scale !== undefined &&
       this.appearanceScales.includes(scale) &&
       input.format === 'webp' &&
       (o.rotation === undefined || o.rotation === 0) &&
       o.quality === undefined &&
-      normalOnly;
+      canonicalModes;
     return { onLattice };
   }
 
@@ -249,9 +283,9 @@ export class DerivedRenderService {
     baseSha: string,
     pageObjectNumber: number,
     token: string,
-    annotated = false,
+    family: PageRenderFamily,
   ): string {
-    return StorageKeys.derivedRenderBase(tenantId, baseSha, pageObjectNumber, token, annotated);
+    return StorageKeys.derivedRenderBase(tenantId, baseSha, pageObjectNumber, token, family);
   }
 
   layerKey(
@@ -260,7 +294,7 @@ export class DerivedRenderService {
     layerName: string,
     pageObjectNumber: number,
     token: string,
-    annotated = false,
+    family: PageRenderFamily,
   ): string {
     return StorageKeys.derivedRenderLayer(
       tenantId,
@@ -268,7 +302,7 @@ export class DerivedRenderService {
       layerName,
       pageObjectNumber,
       token,
-      annotated,
+      family,
     );
   }
 
@@ -277,39 +311,91 @@ export class DerivedRenderService {
    * key per process), persist best-effort, serve. A failed persist never
    * fails the response — the artifact is a cache, the bytes in hand are
    * the truth.
+   *
+   * `signal` is the caller's: when it aborts, that caller is rejected at
+   * once, and when every caller waiting for the render has left, the signal
+   * `produce` got aborts, so the engine stops the render. A caller without a
+   * signal never leaves.
    */
   async getOrRender(
     key: string,
-    produce: () => Promise<{ bytes: Uint8Array; contentType: string }>,
+    produce: (signal: AbortSignal) => Promise<{ bytes: Uint8Array; contentType: string }>,
+    signal?: AbortSignal,
   ): Promise<DerivedRenderResult> {
+    if (signal?.aborted) throw new AbortError(signal.reason);
     const stored = await this.storage.get(key);
     if (stored) {
       return { bytes: stored, contentType: contentTypeForKey(key), source: 'store' };
     }
     const existing = this.inFlight.get(key);
-    if (existing) return existing;
+    if (existing) return this.wait(existing, signal);
 
-    const job = (async (): Promise<DerivedRenderResult> => {
-      // Re-check under the flight: a concurrent producer (other replica,
-      // or a warm that finished between our miss and now) may have landed.
-      const won = await this.storage.get(key);
-      if (won) {
-        return { bytes: won, contentType: contentTypeForKey(key), source: 'store' };
+    const controller = new AbortController();
+    const flight: Flight = {
+      controller,
+      waiting: 0,
+      done: (async (): Promise<DerivedRenderResult> => {
+        // Re-check under the flight: a concurrent producer (other replica,
+        // or a warm that finished between our miss and now) may have landed.
+        const won = await this.storage.get(key);
+        if (won) {
+          return { bytes: won, contentType: contentTypeForKey(key), source: 'store' };
+        }
+        const produced = await produce(controller.signal);
+        await this.storage
+          .put(key, produced.bytes, { contentLength: produced.bytes.byteLength })
+          .catch(() => undefined);
+        return { bytes: produced.bytes, contentType: produced.contentType, source: 'produced' };
+      })().finally(() => {
+        if (this.inFlight.get(key) === flight) this.inFlight.delete(key);
+      }),
+    };
+    // Every caller left: stop the render, and let a later caller start a new
+    // one rather than join this one as it ends.
+    controller.signal.addEventListener(
+      'abort',
+      () => {
+        if (this.inFlight.get(key) === flight) this.inFlight.delete(key);
+      },
+      { once: true },
+    );
+    // Waiters see a failure through wait(); this only keeps one that no
+    // caller waits for any more from going unhandled.
+    flight.done.catch(() => undefined);
+    this.inFlight.set(key, flight);
+    return this.wait(flight, signal);
+  }
+
+  /** Waits for `flight` until it ends or `signal` aborts; see getOrRender. */
+  private wait(flight: Flight, signal: AbortSignal | undefined): Promise<DerivedRenderResult> {
+    flight.waiting += 1;
+    if (!signal) return flight.done;
+    return new Promise<DerivedRenderResult>((resolve, reject) => {
+      const leave = () => {
+        reject(new AbortError(signal.reason));
+        flight.waiting -= 1;
+        if (flight.waiting === 0) flight.controller.abort(signal.reason);
+      };
+      if (signal.aborted) {
+        leave();
+        return;
       }
-      const produced = await produce();
-      await this.storage
-        .put(key, produced.bytes, { contentLength: produced.bytes.byteLength })
-        .catch(() => undefined);
-      return { bytes: produced.bytes, contentType: produced.contentType, source: 'produced' };
-    })().finally(() => {
-      this.inFlight.delete(key);
+      signal.addEventListener('abort', leave, { once: true });
+      flight.done.then(
+        (result) => {
+          signal.removeEventListener('abort', leave);
+          resolve(result);
+        },
+        (error: unknown) => {
+          signal.removeEventListener('abort', leave);
+          reject(error);
+        },
+      );
     });
-    this.inFlight.set(key, job);
-    return job;
   }
 
   /**
-   * Ingest warm: render page ONE's thumbnail lattice point (scale 1,
+   * Ingest warm: render page one's thumbnail lattice point (scale 1,
    * annotations off) through the same door, ad hoc — no live session, the
    * `document.probeSecurityFile` pattern. Fire-and-forget from the commit
    * pipeline; the read-through is the correctness path regardless.
@@ -321,8 +407,8 @@ export class DerivedRenderService {
     /** Object key of the base PDF (the lifecycle's upload key). */
     baseKey: string;
   }): Promise<void> {
-    const { cache, pool, encoder, documents } = this;
-    if (!cache || !pool || !encoder || !documents) return;
+    const { cache, pool, encoder, documents, engineValues } = this;
+    if (!cache || !pool || !encoder || !documents || !engineValues) return;
 
     try {
       const imageOptions: PageImageOptions = {
@@ -330,26 +416,29 @@ export class DerivedRenderService {
         format: 'webp',
         background: 'white',
       };
-      // Base view, annotation-free family: content pins are the immutable
+      // Base view, the page-only picture: content pins are the immutable
       // base epoch.
       const classification = this.classify({
         imageOptions,
         format: 'webp',
-        annotated: false,
-        contentVersion: 1,
+        family: 'pages',
+        pins: {
+          contentVersion: 1,
+          pin: { engine: await engineValues.of('render'), shape: SHAPES.render },
+        },
       });
       if (!classification.canonicalToken) return;
       const token = classification.canonicalToken;
 
       const handle = await cache.acquire({ sha: input.baseSha, key: input.baseKey });
       try {
-        // The artifact key needs page ONE's object number, which only the
+        // The artifact key needs page one's object number, which only the
         // document knows — so the warm renders first, keys second. A read
         // arriving in that sub-window may render the same point once more
         // (same acceptance as cross-replica duplicates); the store and the
         // per-key flight converge on one artifact either way.
         const renderOptions = {
-          ...pageRenderOptionsFromImageOptions(imageOptions, false),
+          ...pageRenderOptionsFromImageOptions(imageOptions),
           maxOutputPixels: this.maxPixels,
         };
         // With in-engine encoding (the default), render and encode use one worker op — the
@@ -363,6 +452,7 @@ export class DerivedRenderService {
             (jobId) =>
               wirePack({
                 kind: 'document.renderPageFileEncoded' as const,
+                effect: 'read' as const,
                 jobId,
                 path: handle.path,
                 password: null,
@@ -379,14 +469,15 @@ export class DerivedRenderService {
               `unexpected renderPageFileEncoded payload: ${payload.tag}`,
             );
           }
-          encoded = { bytes: payload.image.bytes, contentType: payload.image.contentType };
-          pageObjectNumber = payload.pageObjectNumber;
+          encoded = { bytes: payload.image.bytes, contentType: payload.image.mimeType };
+          pageObjectNumber = payload.page.objectNumber;
         } else {
           const payload = await pool.runAdHoc(
             input.baseSha,
             (jobId) =>
               wirePack({
                 kind: 'document.renderPageFile' as const,
+                effect: 'read' as const,
                 jobId,
                 path: handle.path,
                 password: null,
@@ -402,10 +493,17 @@ export class DerivedRenderService {
               `unexpected renderPageFile payload: ${payload.tag}`,
             );
           }
-          encoded = await encoder.encodeToBuffer(payload.raster, { format: 'webp' });
-          pageObjectNumber = payload.pageObjectNumber;
+          const image = await encoder.encodeToBuffer(payload.raster, { format: 'webp' });
+          encoded = { bytes: image.bytes, contentType: image.mimeType };
+          pageObjectNumber = payload.page.objectNumber;
         }
-        const finalKey = this.baseKey(input.tenantId, input.baseSha, pageObjectNumber, token);
+        const finalKey = this.baseKey(
+          input.tenantId,
+          input.baseSha,
+          pageObjectNumber,
+          token,
+          'pages',
+        );
         await this.getOrRender(finalKey, async () => ({
           bytes: encoded.bytes,
           contentType: encoded.contentType,
@@ -416,7 +514,7 @@ export class DerivedRenderService {
       }
     } catch (err) {
       // A scheduler shed is a deliberate skip of a latency optimization,
-      // not an encoding failure: leave the thumbnail state RETRYABLE (the
+      // not an encoding failure: leave the thumbnail state retryable (the
       // read-through is the system) instead of recording `failed`.
       if (err instanceof EngineBusyError) return;
       this.onWarmError?.(err, { docId: input.docId, tenantId: input.tenantId });

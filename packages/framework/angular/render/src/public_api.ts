@@ -1,7 +1,18 @@
 /**
- * @embedpdf/angular/render — `<epdf-render-layer>`.
+ * @embedpdf/angular/render: the page pictures.
+ *
+ *   withRender(options)      the plugin, for provideEmbedPdf()
+ *   inject(EpdfRender)       pictures on demand, redraws, the settings
+ *   <epdf-render-layer>      the picture of each page on a Stage
+ *   <epdf-snapshot-layer>    the snapshot tool's box on each page
+ *   <epdf-snapshot-menu>     your UI by the snapshot, in <epdf-stage>
+ *   injectPictureState()     whether a page's picture is on screen yet, for a loading indicator
  */
 
-// One-line-per-feature: registration travels with the UI.
+// The plugin's types and helpers, so app code has one import for the feature.
 export * from '@embedpdf/plugin-render';
-export * from './render-layer';
+export { renderCommands } from './commands';
+export * from './render';
+export { EpdfRenderLayer } from './render-layer';
+export { EpdfSnapshotLayer } from './snapshot-layer';
+export { EpdfSnapshotMenu } from './snapshot-menu';

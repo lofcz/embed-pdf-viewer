@@ -1,4 +1,4 @@
 export { shellPlugin } from './shell.plugin';
+export { shellState, type ShellState } from './state';
 export * from './contract';
-export type { DefaultOpenSurface, ShellConfig } from './types';
-export { emptyShellState, initialShellState, shellReducer } from './reducer';
+export { initialShellModel } from './model';

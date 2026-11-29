@@ -1,11 +1,18 @@
+import type { TextRange } from '../text/TextRange';
+
 /**
  * Text folding for literal search: the deterministic normalization applied
- * to BOTH the page text and the needle so that "Café" finds "cafe" and a
+ * to both the page text and the needle so that "Café" finds "cafe" and a
  * line-wrapped "hello\n  world" finds "hello world".
  *
- * Fold version 1:
+ * Fold version 2:
+ *   - invisible characters are ignored, so a match runs straight across
+ *     them: format characters (soft hyphen, zero-width space and joiners,
+ *     bidi marks, `U+FEFF`), control codes other than whitespace, and
+ *     noncharacters,
  *   - whitespace runs collapse to a single space (any `\s`, including the
- *     spaces some compatibility decompositions emit),
+ *     spaces some compatibility decompositions emit) — or are dropped
+ *     entirely with `dropWhitespace` (ignoreWhitespace),
  *   - each code point is NFKD-decomposed (ligatures split: "ﬁ" → "fi",
  *     "²" → "2"),
  *   - combining marks are stripped unless `keepMarks`,
@@ -18,18 +25,23 @@
  * original-text ranges — the property the whole anchor stage rests on.
  *
  * Pre-folded corpus artifacts store this fold's output; bump
- * `SEARCH_FOLD_VERSION` on ANY semantic change so stored corpora are
+ * `SEARCH_FOLD_VERSION` on any semantic change so stored corpora are
  * rebuilt instead of silently mismatching fresh needles.
  */
 
-/** Version stamp for persisted pre-folded corpus artifacts. */
-export const SEARCH_FOLD_VERSION = 1;
+/**
+ * The fold's version: stamps persisted pre-folded corpora, and a server's
+ * engine value for search changes with it, so cached searches run again.
+ */
+export const SEARCH_FOLD_VERSION = 2;
 
 export interface FoldOptions {
   /** Preserve case (matchCase). */
   keepCase?: boolean;
   /** Preserve combining marks (matchDiacritics). */
   keepMarks?: boolean;
+  /** Drop whitespace instead of collapsing it to one space (ignoreWhitespace). */
+  dropWhitespace?: boolean;
 }
 
 export interface FoldedText {
@@ -39,14 +51,11 @@ export interface FoldedText {
   original: string;
 }
 
-/** A half-open match range in ORIGINAL code-unit space. */
-export interface SearchMatchRange {
-  start: number;
-  length: number;
-}
-
 const WHITESPACE = /\s/;
 const MARKS = /\p{M}/gu;
+// Invisible in print and meaningless to a reader. Tab and line breaks are
+// whitespace instead.
+const IGNORABLE = /^(?![\t\n\v\f\r])[\p{Cf}\p{Cc}\p{Noncharacter_Code_Point}]$/u;
 
 export function foldText(original: string, options: FoldOptions = {}): FoldedText {
   const units: string[] = [];
@@ -55,6 +64,11 @@ export function foldText(original: string, options: FoldOptions = {}): FoldedTex
 
   let index = 0;
   for (const cp of original) {
+    // Before the whitespace test: JavaScript's `\s` includes `U+FEFF`.
+    if (IGNORABLE.test(cp)) {
+      index += cp.length;
+      continue;
+    }
     let piece: string;
     if (WHITESPACE.test(cp)) {
       piece = ' ';
@@ -64,12 +78,12 @@ export function foldText(original: string, options: FoldOptions = {}): FoldedTex
       if (!options.keepCase) piece = piece.toUpperCase().toLowerCase();
     }
     // A decomposition can itself contain whitespace (U+00A8 → space +
-    // combining diaeresis), so collapse runs at the unit level, not just
-    // for source whitespace.
+    // combining diaeresis), so collapse (or drop) runs at the unit level,
+    // not just for source whitespace.
     for (let u = 0; u < piece.length; u++) {
       const unit = piece[u];
       if (WHITESPACE.test(unit)) {
-        if (lastWasSpace) continue;
+        if (options.dropWhitespace || lastWasSpace) continue;
         units.push(' ');
         map.push(index);
         lastWasSpace = true;
@@ -96,7 +110,8 @@ function codePointLengthAt(text: string, index: number): number {
 }
 
 /**
- * Translate a match found in folded space back to the original text.
+ * Translate a match found in folded space back to a range of the original
+ * text (code units).
  * The range covers whole original code points: a hit on either folded
  * half of "ﬁ" spans the full ligature, and a hit ending on a collapsed
  * space extends only through the first whitespace char of the run (the
@@ -106,9 +121,9 @@ export function toOriginalRange(
   folded: FoldedText,
   foldedStart: number,
   foldedLength: number,
-): SearchMatchRange {
+): TextRange {
   const start = folded.map[foldedStart];
   const lastOriginal = folded.map[foldedStart + foldedLength - 1];
   const end = lastOriginal + codePointLengthAt(folded.original, lastOriginal);
-  return { start, length: end - start };
+  return { start, count: end - start };
 }

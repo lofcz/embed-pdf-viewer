@@ -1,0 +1,30 @@
+<script lang="ts" module>
+  import { DocumentGate, Viewer, type OpenInput } from '@embedpdf/svelte/runtime';
+  import { renderPlugin } from '@embedpdf/svelte/render';
+  import { stagePlugin } from '@embedpdf/svelte/stage';
+  import { interactionPlugin } from '@embedpdf/svelte/interaction';
+  import { commandsPlugin, standardCommands } from '@embedpdf/svelte/commands';
+  import { cloudEngine } from '@cloudpdf/engine';
+  import ShortcutArea from './ShortcutArea.svelte';
+
+  import '../shortcuts.css';
+
+  const engine = cloudEngine();
+  const plugins = [
+    stagePlugin(),
+    renderPlugin(),
+    interactionPlugin(),
+    commandsPlugin({ commands: standardCommands }),
+  ];
+
+  const welcome: OpenInput = { kind: 'grant', grant: 'shr_gvpJcG1ULUMon19C0D1wODSY' };
+</script>
+
+<Viewer {engine} {plugins} initialDocuments={[{ source: welcome }]}>
+  <DocumentGate>
+    {#snippet fallback()}
+      <p class="loading">Loading…</p>
+    {/snippet}
+    <ShortcutArea />
+  </DocumentGate>
+</Viewer>

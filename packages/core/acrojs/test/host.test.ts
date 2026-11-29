@@ -15,7 +15,7 @@ const output = (over: Partial<ScriptOutput> = {}): ScriptOutput => ({
 
 const world = (): ScriptWorldInput => ({ fields: [], event: { kind: 'widget-activate' } });
 
-function fakeSandboxFactory(opts?: { dieOnRun?: number }) {
+function fakeSandboxFactory(options?: { dieOnRun?: number }) {
   const calls: string[] = [];
   const inputs: ScriptInput[] = [];
   let built = 0;
@@ -25,7 +25,7 @@ function fakeSandboxFactory(opts?: { dieOnRun?: number }) {
     let disposed = false;
     let runs = 0;
     return {
-      get disposed() {
+      get destroyed() {
         return disposed;
       },
       boot: (sources, input) => {
@@ -37,10 +37,10 @@ function fakeSandboxFactory(opts?: { dieOnRun?: number }) {
         runs += 1;
         calls.push(`run#${id}:${source}`);
         inputs.push(input);
-        if (opts?.dieOnRun === runs && id === 1) disposed = true; // resource fault
+        if (options?.dieOnRun === runs && id === 1) disposed = true; // resource fault
         return output();
       },
-      dispose: () => {
+      destroy: () => {
         disposed = true;
       },
     };
@@ -133,7 +133,7 @@ describe('createScriptHost', () => {
     const fake = fakeSandboxFactory();
     const host = makeHost(fake, []);
     await host.transaction((txn) => txn.run('a()', world()));
-    host.dispose();
+    host.destroy();
     await expect(host.transaction(async () => undefined)).rejects.toThrow(/disposed/);
   });
 });

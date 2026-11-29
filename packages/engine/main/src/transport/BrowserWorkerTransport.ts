@@ -11,10 +11,16 @@ interface InitErrorMsg {
 }
 
 /**
- * Latch a live worker's readiness handshake NOW, before anything else runs.
+ * The worker's script never ran: a URL that isn't served, a policy that blocks it, a syntax
+ * error. Apart from a worker that ran and failed to initialize, which says why itself.
+ */
+export class WorkerStartError extends Error {}
+
+/**
+ * Latch a live worker's readiness handshake now, before anything else runs.
  *
  * A dedicated worker starts initializing the moment `new Worker()` executes,
- * and its `ready` / `init-error` message is DROPPED if no listener is attached
+ * and its `ready` / `init-error` message is dropped if no listener is attached
  * when it fires. Any code that accepts an already-created `Worker` but defers
  * the transport (lazy engine boot) must therefore attach this latch
  * synchronously at accept time, then hand the promise to
@@ -24,7 +30,7 @@ interface InitErrorMsg {
 export function watchWorkerReady(worker: Worker): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     // The handshake can end three ways, and only one is a message: a worker
-    // whose SCRIPT never runs (bad URL, CSP-rejected, syntax error, module
+    // whose script never runs (bad URL, CSP-rejected, syntax error, module
     // resolution failure) fires `error` instead — without these listeners the
     // promise would hang forever. Deliberately no timeout: a slow wasm fetch
     // + compile on a weak device is legitimate, and `error`/`messageerror`
@@ -47,7 +53,7 @@ export function watchWorkerReady(worker: Worker): Promise<void> {
     const onError = (e: ErrorEvent) => {
       settle(() =>
         reject(
-          new Error(
+          new WorkerStartError(
             `worker failed to start: ${
               e.message ||
               'script error — bad worker URL, a Content-Security-Policy that blocks it, or a syntax error in the worker script'

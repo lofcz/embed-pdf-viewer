@@ -6,17 +6,20 @@ import type * as CloudPDF from "../../../../../../index.js";
  * @example
  *     {
  *         docId: "docId",
- *         sha: "sha"
+ *         layerName: "layerName",
+ *         sha256: "sha256"
  *     }
  */
 export interface AnalysisVersionsRequest {
     docId: string;
-    sha: string;
+    layerName: string;
+    sha256: string;
     "since.signature"?: number;
     "since.revision"?: number;
     level?: CloudPDF.doc.AnalysisVersionsRequestLevel;
     until?: number;
-    policy?: number;
+    /** The `analysis` engine value from the layer's head (`engine.analysis`): the rules the answer is judged with. With it, a settled answer is cached. */
+    engine?: string;
     /** Base64-encoded password for an encrypted document. Valid only with the API token (403 anywhere else). An encrypted document answers 422 DocPasswordRequired when the header is absent. Viewer doc JWTs use the SDK password-session flow instead. */
     "X-Document-Password"?: string;
 }

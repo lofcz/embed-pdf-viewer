@@ -1,0 +1,644 @@
+---
+title: Filling forms
+description: Let people fill in PDF forms, read and set values from your code, check required fields, and move form data in and out.
+---
+
+{/* Generated from docs/content — edit there, then `pnpm docs:sync`. */}
+
+# Filling forms
+
+Many PDFs are forms: text boxes, checkboxes, dropdowns, signature fields. Register `formPlugin()` and
+put `<FormLayer>` in each page, and people can fill them in:
+
+<Snippet name="forms/form-layer" />
+
+<Example name="form/basic" />
+
+Each field becomes a real HTML control, placed and styled like the field in the PDF: people type in text
+boxes, tick checkboxes, pick from lists, and move between fields with Tab. A value is saved into the
+document as it's entered, so it's there when the PDF is downloaded, and every PDF app shows it. The
+form layer paints the fields as the engine draws them, so while it's on the page, the render layer
+leaves them out of the page picture.
+
+## Read the form
+
+<Fw only={['react', 'vue', 'svelte']}>
+
+`useFormState()` gives you every field, and <Word of="rerenders" /> when a value changes:
+
+</Fw>
+
+<Fw only="angular">
+
+`form.fields()` is every field, as a signal: your view updates when a value changes.
+
+</Fw>
+
+<Snippet name="forms/field-list" />
+
+Each field has its full `name` (such as `billing.name`), its `kind` (`'text'`, `'checkbox'`,
+`'radio'`, `'combobox'`, `'listbox'`, `'pushbutton'` or `'signature'`), its value, and a `ref`: its
+address for everything else. The fields and their values are the engine's; see
+[Forms](/docs/engine/forms#read-the-form) for every kind's value.
+
+For one field, such as a total you show in your own UI, use `useFormValue()`:
+
+<Snippet name="forms/invoice-total" />
+
+`toFieldRef(name)` makes a ref from a field's full name, for when you know a field by name.
+
+<Example name="form/read" />
+
+## Fill in a field
+
+`setValue()` takes the same values a field reads:
+
+```ts
+await form.setValue(name.ref, { value: 'Ada Lovelace' }); // text
+await form.setValue(agree.ref, { checked: true }); // checkbox
+await form.setValue(plan.ref, { value: 'yearly' }); // radio group: the button's export value
+await form.setValue(country.ref, { value: 'NL' }); // dropdown: an option's value
+await form.setValue(toppings.ref, { selectedValues: ['cheese', 'olives'] }); // list
+```
+
+It runs the same checks and scripts as typing does, and resolves with `{ field, status }`: `status`
+is `'applied'`, `'unchanged'`, or `'rejected'` when the form's own validation refused the value.
+
+The field shows the new value at once, before the engine answers, and the promise resolves once it
+has. What the form's scripts calculate from it goes with it, as one change: one request, and one
+step to undo. The field stays editable meanwhile; filling it in again is the next change. A value
+the engine refuses goes back to the one the field had.
+
+<Fw only="angular">
+
+Your own inputs can fill in fields too. `form.controlOf(ref)` gives you a field as an Angular
+`FormControl`: it holds the field's value, and fills in the field when the control changes, with
+the same checks and scripts:
+
+<Snippet name="forms/form-control" />
+
+</Fw>
+
+To fill many fields at once, such as from your backend, pass them by name:
+
+```ts
+await form.importValues({ 'billing.name': 'Ada Lovelace', 'billing.country': 'NL', agree: true });
+```
+
+`importValues()` and `setValues()` write every value as one change, with the calculations run once
+after them. Each field's own keystroke and validation scripts don't run, as when a script sets a
+field's `value` in Acrobat.
+
+<Example name="form/fill" />
+
+## Image fields
+
+An [image field](forms/building#image-fields) holds a picture: initials, a second signature, a
+photo. Put a picture in, or take it out:
+
+```ts
+await form.setButtonImage(initials.ref, { source: png }); // a PNG, a JPEG or a one-page PDF
+await form.setButtonImage(initials.ref, null); // empty again
+```
+
+`source` takes what a stamp's does: a `Uint8Array`, a `Blob`, or `{ data, mimeType }`. It
+resolves `{ field }`.
+
+- **It's filling in.** It takes what `setValue()` takes, `form.canFill(ref)`, so a signer puts
+  pictures into their own image fields and the ones [anyone fills in](#fields-anyone-fills-in).
+- **Only an image field takes one.** Any other push button rejects `invalid-input`, a button
+  that only shows a picture, such as a logo, among them: nobody fills that in.
+- **One change, one step to undo.** The box says it holds a picture (`empty` is `false`) at once,
+  and the picture shows once the engine has drawn it. Cancelled with its `signal` while the
+  picture loads, it writes nothing.
+- **An empty one is empty.** A required image field is on the list of
+  [what's still to fill in](#check-required-fields) until it holds a picture.
+- **`prefill()` leaves it alone:** the app knows no picture for a purpose.
+- **Signing locks it** once it holds a picture, as it locks a filled-in text field: a field
+  anyone fills in, filled by one signer, is locked by their signature.
+
+With the [signature plugin](forms/signatures#sign-here-in-a-form), pressing an empty or a filled
+image field makes it the target, as pressing a signature field does. Your card puts the
+person's mark in with `signature.placeMark(mark, { field })`, which always puts a mark into an
+image field as its picture: it never signs it. An armed mark
+[clicked on the field](forms/signatures#let-people-click-to-sign) goes in the same way. Without
+the signature plugin, the press does nothing, and your own UI calls `setButtonImage()`.
+
+## Check required fields
+
+A form marks some fields as required. Check them before you submit or download:
+
+```ts
+const { valid, missing } = form.validate();
+if (!valid) form.focus(missing[0].ref);
+```
+
+`missing` lists the required fields that are empty, in page order, so you can take the user to the
+first one: `focus()` brings it into view and puts the cursor in it. Only the fields the user may fill
+in count: another signer's are theirs to fill. A [`date-signed`](forms/building#what-a-field-is-for)
+field never counts: nobody types the day of signing, so nobody is asked for it.
+
+<Example name="form/validate" />
+
+## Move between fields
+
+Tab and Shift+Tab move through the fields in the document's order, from page to page, including
+pages that aren't on screen: the view follows the field. On each page the fields come in the order
+the PDF gives: as its tags read (most tagged forms say so), by rows, by columns or as they were added.
+See [Keyboard order](/docs/engine/documents/pages#keyboard-order). Fields the user can't fill in are skipped,
+and a group of radio buttons is one stop, whose buttons the arrow keys move between. Tab on the last
+field, or Shift+Tab on the first, leaves the form, as it does on a web page.
+
+A signature field is a stop when something can sign it: the signature plugin makes it a button
+(see ["Sign here" in a form](forms/signatures#sign-here-in-a-form)), or a
+[control of your own](forms/controls) draws it. With neither, the field is only its picture, and
+the cursor passes over it.
+
+Your code moves the cursor too. `focus(ref)` brings a field into view, on whatever page it is, and
+puts the cursor in it; `focusNext()` goes on from the field the cursor is in, or was in last:
+
+```ts
+form.focus(email.ref); // the cursor in a field
+form.focus(email.ref, { select: true }); // with its text selected, so typing replaces it
+form.focusNext(); // the next field, as Tab does
+form.focusNext({ backward: true }); // the one before
+form.focusNext({ empty: true, wrap: true }); // the next empty field, starting over at the end
+```
+
+Both return `false` when there is no such field, none the user can fill in, or none with anything
+to put the cursor in. A field takes the cursor as soon as it's on screen; on iPhone and iPad, the
+keyboard opens for a field that was already showing, and one that had to come into view opens it on
+a tap.
+
+<Fw only={['react', 'vue', 'svelte']}>`focusedField`</Fw><Fw only="angular">`form.focusedField()`</Fw> is the field the cursor is in, or `null`, and
+<Fw only={['react', 'vue', 'svelte']}>`onFocusChanged`</Fw><Fw only="angular">`focusChanged$`</Fw> tells you each time it moves, for a help text next to the
+form or a step counter.
+
+## Calculations, formatting and validation
+
+Many forms add up totals, format dates and check values with scripts. With JavaScript on in the
+[actions plugin](documents/actions), they run as people type, as in Acrobat:
+
+<Snippet name="forms/scripts" />
+
+When a script refuses a value, such as a date in the wrong format, the field keeps its old value,
+the box keeps what was typed so it can be corrected, as in Acrobat, and
+<Fw only={['react', 'vue', 'svelte']}>`onValidationRejected`</Fw><Fw only="angular">`validationRejected$`</Fw> tells you why, so you can show a message.
+
+<Example name="form/scripts" />
+
+The scripts read the form as the user sees it, values still on their way included, so nothing is
+read from the engine for them. Their engine starts when the first field of a form with scripts takes
+focus, so the first value doesn't wait for it; a form without scripts never starts it.
+
+## Dates
+
+A text field or a dropdown can say what shape its value has: its `format`. A date field is a text
+field with a date format, and a pattern such as `dd/mm/yyyy`:
+
+```ts
+const start = form.get(toFieldRef('start'));
+if (start?.kind === 'text') {
+  start.format; // { kind: 'date', pattern: 'dd/mm/yyyy' }
+}
+```
+
+In the PDF that is Acrobat's own date format. So a date field made in Acrobat is one here, and
+Acrobat shows its date picker on one made here. A format is one of these:
+
+- **`{ kind: 'date', pattern }` or `{ kind: 'time', pattern }`:** a date or a time, written the
+  way the [pattern](/docs/engine/forms/authoring#patterns) says.
+- **`{ kind: 'other' }`:** a format only the PDF's own script knows, such as a number format.
+- **`null`:** none. Any text goes.
+
+What people type into a date or a time field is checked against its pattern, and shown the way
+the pattern writes it: `5/3/26` in a `dd/mm/yyyy` field shows as `05/03/2026`. Text that is no
+date is refused like any value the form refuses: the field keeps its old value, and
+<Fw only={['react', 'vue', 'svelte']}>`onValidationRejected`</Fw><Fw only="angular">`validationRejected$`</Fw> fires.
+
+This works with JavaScript on or off. With it on, the field's own scripts do it. With it off, the
+form plugin checks and writes the date itself, with the same code those scripts run, so the PDF
+holds the same text either way. An `'other'` format needs its script: with JavaScript off, such a
+field takes any text.
+
+For a date picker of your own, `formatDate()` writes a date the way a pattern asks, and
+`parseDate()` reads one back:
+
+```ts
+const today = { year: 2026, month: 11, day: 24 };
+
+formatDate(today, 'dd/mm/yyyy'); // '24/11/2026'
+parseDate('5/3/26', 'dd/mm/yyyy', today);
+// { year: 2026, month: 3, day: 5, hour: 0, … }
+parseDate('soon', 'dd/mm/yyyy', today); // null
+```
+
+Both come from the same import as <Fw only={['react', 'vue', 'svelte']}>`useForm()`</Fw><Fw only="angular">`EpdfForm`</Fw>. A date is its parts as the field shows them, with no
+time zone, and `today` fills in what the text leaves out.
+[Show a calendar next to a date field](forms/controls#show-a-calendar-next-to-a-date-field) puts
+them to work, and a field gets its format when the form is
+[built](forms/building#change-a-fields-settings).
+
+## A field's look and its tint
+
+A field shows in two layers, one over the other.
+
+- **Its look is in the PDF:** its border, its background and the color of its text. Every PDF
+  app shows it, and it prints.
+- **Its tint is the viewer's,** a light fill and an edge over the look, never saved. It says
+  which fields are the user's to fill in. A field's tint is its
+  [group's color](#fields-for-several-people). A field [anyone fills in](#fields-anyone-fills-in)
+  takes `fields.anyoneTintColor`, a cyan at first. A field in no group takes
+  `fields.tintColor` when you give one; it's `null` at first, so such a field has no tint.
+
+While a user fills in the form, the viewer paints only the fields they fill in: the tint, an
+edge in `fields.border` on a field with no border of its own and no tint, and
+[what an empty field shows](forms/controls#placeholders). Every other field looks as the PDF
+has it and takes no input: another person's, a read-only one, a signature field that's signed,
+the date of signing, which the Date signed tool makes read-only, and a field a signature locked,
+whoever signed. So does every field `fillable` leaves out. In
+[design mode](forms/building#place-fields-for-a-signer) every field shows: in its tint, else with
+the `fields.border` edge, so a field with no look of its own shows too. How strongly a tint shows
+is `fields.tint`, and `0` turns tints off.
+
+## Fields for several people
+
+When a form goes to several people, each fills in their own fields: a field can be in a
+[group](/docs/engine/forms/groups), and a user's permissions name the groups they fill in. The form
+layer shows whose field is whose, each group in a color of its own, with nothing to set up.
+
+The PDF holds only each field's group id. Who a group is belongs to your app, and it changes from
+one document to the next, so you tell each open document:
+
+```ts
+form.setGroups([
+  { id: 'buyer', label: 'Dana Smith', color: '#2563eb' },
+  { id: 'seller', label: 'Lanternfield' }, // a color is picked for it
+]);
+```
+
+Call it where the document shows, so every document you open gets its own list:
+
+<Snippet name="forms/signing-flow/name-groups" />
+
+- **The fields a user may fill in show in their group's color:** a light fill and an edge. Other
+  people's fields show as the PDF has them, and take no input. So does a field that takes no value
+  any more: a read-only one, or a signature field that's signed. In
+  [design mode](forms/building#place-fields-for-a-signer) every field shows its group's color.
+- **`label` is who the group is, for people.** Screen readers read it after the field's name,
+  "Signature, Dana Smith", on the user's own fields and on other people's.
+- **`color` is a CSS color,** so it can name a variable of yours: `color: 'var(--signer-1)'`.
+  Without one, a group gets one of eight colors by its place in the list, so the first eight
+  never share one.
+- **`setGroups()` takes the whole list,** and an empty one clears it. Call it again when your
+  list changes; the same list again changes nothing. Naming a group needs no permission, so a
+  signer's page names them too.
+- **Each open document has its own list.** The same id can be one person in this document and
+  another in the next.
+- **A group you don't name shows too,** in one of the eight colors and with no name. A field in no
+  group takes `fields.tintColor`, when you give one.
+- **A field anyone fills in is every signer's,** in a color of its own. See
+  [Fields anyone fills in](#fields-anyone-fills-in).
+
+For a legend of your own, <Fw only={['react', 'vue', 'svelte']}>`groups`</Fw><Fw only="angular">`form.groups()`</Fw> in the form's [state](#state) has every group you named, in your order, then
+every other group the form's fields are in, each as `{ id, label, color }`. A group you didn't
+name has `null` for its label. `form.listGroups()` reads the same list once.
+
+Two pages show a group in the same color when they name the same groups in the same order, so
+give the sender's page and each signer's the same list. For a color that never depends on the
+order, give each group its own.
+
+Names and colors stay in your app, never in the PDF. How strongly the fill shows is
+`fields.tint`, and `0` turns the colors off; see [Settings](#settings).
+[Place fields for a signer](forms/building#place-fields-for-a-signer) has a live example.
+
+### Fields anyone fills in
+
+A field can be for no one signer: a date either party may settle, a note anyone may add. It's
+[for anyone](/docs/engine/forms/groups#fields-anyone-fills-in) (its `assignment` is `{ kind: 'anyone' }`), in no group,
+and every user who may fill in some field fills it in: each signer, and the sender.
+
+- **It's every signer's to fill in,** so it shows on every signer's page in
+  `fields.anyoneTintColor`, a cyan at first. `null` gives it `fields.tintColor`, and
+  `--epdf-form-field-anyone-tint-color` wins over the setting.
+- **Screen readers read "Anyone" after its name,** in the viewer's language, where a group's
+  field reads its group's label: "Return by, Anyone". `listGroups()` and `groups` stay the
+  groups alone; put "Anyone" in your legend yourself.
+- **Once filled in and signed, it's locked.** Signing locks every field anyone fills in that
+  holds a value, so the next signer sees it as the PDF has it. An empty one stays open for the
+  next signer. See [Signing](/docs/engine/forms/groups#signing).
+- **A required one is on every signer's list** of [what's still to fill in](#check-required-fields)
+  until someone fills it in.
+- **`prefill()` leaves it alone:** a name, an address or a date is one signer's.
+
+[Place fields anyone fills in](forms/building#place-fields-anyone-fills-in) shows how to make one.
+
+## Values the app already knows
+
+A field can say what it's for: a name, an email address, the day of signing. That is its
+`purpose`, set when the form is [built](forms/building#what-a-field-is-for). For five purposes
+your app already has the answer, four of them in the user's
+[identity](concepts/permissions#where-the-limits-come-from):
+
+- **`name`** is filled in with the identity's `displayName`.
+- **`email`** with its `email`.
+- **`organization`** with its `organization`.
+- **`organization-title`** with its `title`.
+- **`date-signed`** with today's date, on the person's own device, in the field's date pattern,
+  else `yyyy-mm-dd`.
+
+`prefill()` writes them into the user's empty fields:
+
+```ts
+const { applied, skipped } = await form.prefill();
+```
+
+Call it when the person starts filling in, usually right after the document opens:
+
+<Snippet name="forms/prefill" />
+
+From then on they are values like any other. People see them, and change them unless the field
+is read-only.
+
+- **It is one change:** one request, and one step to undo.
+- **Only the user's own fields.** A field they may not fill in is another person's, and is left
+  for them. So is a field [anyone fills in](#fields-anyone-fills-in): the first signer to open
+  the document would put their name there for everyone.
+- **A field that has a value is left alone,** whoever wrote it. So calling `prefill()` twice
+  writes nothing the second time.
+- **A read-only field is filled in too.** Read-only stops people from typing, not your code: make
+  a name field read-only when the signer shouldn't change the name you know.
+- **The date is written, never asked.** A `date-signed` field is read-only, shows the date as
+  text, and says "Filled in when you sign" as its tooltip. It is never on the list of
+  [what's still to fill in](#check-required-fields), required or not.
+- **A date already written stays,** as any value does: a person who comes back on a later day
+  keeps the date `prefill()` wrote the first time.
+- **Neither is a purpose of your own.** Any word is a purpose, and the field keeps it, but the
+  viewer has no value for a word it doesn't know. Write that field yourself, with `setValue()`.
+
+It resolves `{ applied, skipped, failed }`, as `setValues()` does. `applied` has the fields it
+wrote. `skipped` has the ones it left, each as `{ ref, reason }`: `'filled'` for a field that has
+a value, `'no-value'` when the app has nothing for its purpose, such as an identity without an
+email address, and `'for-anyone'` for a field anyone fills in.
+
+<Example name="form/purposes" />
+
+> **Try it:** as the sender, click the borrower's Name box to place a name field for Dana, then
+> pick **Date signed** and click the Date box under it. Pick **Ada Lovelace** and **Name**, and
+> click the Name box under "Approved by". Each empty field shows what it's for. Open the form as
+> **Dana Smith**: her name and today's date are filled in, and Ada's
+> field is left for Ada. Open it as **Ada Lovelace**: her name is filled in now, and Dana's field
+> holds what Dana left.
+
+## Reset the form
+
+```ts
+await form.reset(); // every field the user may fill in, back to its default
+await form.reset([name.ref, email.ref]); // some fields
+```
+
+## Move form data in and out
+
+For your own backend, plain values are simplest:
+
+```ts
+const values = form.exportValues(); // { 'billing.name': 'Ada Lovelace', agree: true, … }
+await form.importValues(values);
+```
+
+Fields are matched by their full name. A field the form doesn't have, or a value it can't take, is
+skipped; the rest still land.
+
+To copy the fields themselves to another document, with their boxes, values and scripts, take
+them out as a bundle and import it there. `FormTransfer` turns a bundle into one JSON text to
+store, and back:
+
+```ts
+const bundle = await form.export(); // every field; or form.export({ fields }), ({ pages })
+const text = FormTransfer.stringify(bundle);
+
+const { fields, dropped } = await otherForm.import(await FormTransfer.parse(text));
+```
+
+The import adds the fields as one change, and one step to undo: an undo takes them away again.
+When your app adds the fields by itself, pass `{ history: false }`, and undo leaves them alone. A
+field whose name the form has already is left out and listed in `dropped`. By default each field
+keeps who created it, which needs `canRestoreAttribution()`; pass
+`{ attribution: 'stamp' }` to make them yours. See
+[Import & export](/docs/engine/forms/import-export).
+
+<Example name="form/data" />
+
+## Methods
+
+What `useForm()` gives you for reading and filling. The verbs that change the form itself are
+on [Building forms](forms/building#methods).
+
+| Method                     | What it does                                                                                                                                   |
+| :------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- |
+| `get(ref)`                 | One field, with its value, or `null` when the form has no such field. [Read the form](#read-the-form)                                           |
+| `getValue(ref)`            | One field's value, in the shape `setValue()` takes, or `null`. In a component, use `useFormValue(ref)`.                                        |
+| `getFieldForWidget(widget)` | The field a box belongs to, from the box's ref                                                                                                |
+| `getWidget(widget)`        | A box's row: its page, its place (`rect`), its look and its state, or `null` when no page shows it                                             |
+| `getWidgets(ref)`          | Every box a field shows in, as rows in the field's order: a radio group's buttons, or a field repeated on several pages                       |
+| `listGroups()`             | Every group `setGroups()` named, then every other group the form's fields are in, as `{ id, label, color }`. [Fields for several people](#fields-for-several-people) |
+| `setGroups(groups)`        | Says who this document's groups are, `{ id, label, color }` each: the whole list, and `[]` clears it. Fires <Fw only={['react', 'vue', 'svelte']}>`onGroupsChanged`</Fw><Fw only="angular">`groupsChanged$`</Fw>. [Fields for several people](#fields-for-several-people) |
+| `listWidgets(page)`        | Each field box on a page, with its place (`box`, `rotation` and `rect`), its control, its value and whether it can be filled. For drawing the fields yourself; see [What a box tells you](forms/controls#what-a-box-tells-you) and [Turned fields](#turned-fields). |
+| `getWidgetAt(page, point)` | The field box under a point on a page, with its field and its place (`box`, `rotation` and `rect`), or `null`                                  |
+| `setValue(ref, value)`     | Fills in a field with `{ value }`, `{ checked }` or `{ selectedValues }`, running the form's checks and scripts. Resolves `{ field, status }`. [Fill in a field](#fill-in-a-field) |
+| `setValues(entries)`       | Fills in several fields, each `{ ref, value }`, as one change with one recalculation; a field you may not fill in, or a value it can't take, fails on its own. Resolves `{ applied, skipped, failed }`. |
+| `setButtonImage(ref, image)` | Puts a picture into an image field, `{ source }`, or takes it out, `null`, as one step to undo. Resolves `{ field }`. [Image fields](#image-fields) |
+| `importValues(values)`     | Fills in fields by full name from a plain object, as one change with one recalculation. Resolves `{ applied, skipped, failed }`. [Move form data in and out](#move-form-data-in-and-out) |
+| `prefill()`                | Fills in the user's empty fields whose purpose the app has a value for, as one change. Resolves `{ applied, skipped, failed }`. [Values the app already knows](#values-the-app-already-knows) |
+| `exportValues()`           | Every value, keyed by full name, as a plain object                                                                                             |
+| `export(selection?)`       | Whole fields with their boxes, values and scripts, as a bundle: every field, or `{ fields }` or `{ pages }`. [Move form data in and out](#move-form-data-in-and-out) |
+| `import(bundle, options?)` | Adds a bundle's fields, as one change and one step to undo. Resolves `{ fields, refMap, dropped }`. Needs `canDesign()`. [Move form data in and out](#move-form-data-in-and-out) |
+| `reset(refs?)`             | Puts back each field's default, for every field the user may fill in or the fields you pass. Resolves `{ fields }`, the fields it changed. [Reset the form](#reset-the-form) |
+| `validate()`               | Checks the required fields the user may fill in. Returns `{ valid, missing }`, the empty ones in page order. [Check required fields](#check-required-fields) |
+| `listPurposes()`           | Every purpose the viewer knows, each as `{ id, label }`, the label in the viewer's language. [What a field is for](forms/building#what-a-field-is-for) |
+| `focus(ref, options?)`     | Brings a field into view and puts the cursor in it; `{ select: true }` selects its text. Returns `false` for a field the user can't fill in. [Move between fields](#move-between-fields) |
+| `focusNext(options?)`      | Moves the cursor to the next field, as Tab does: `{ backward, empty, wrap }`. Returns `false` when there's none. [Move between fields](#move-between-fields) |
+| `getFocusedField()`        | The field the cursor is in, or `null`                                                                                                          |
+| `activateWidget(widget)`   | Does what a click on a field box does, such as running a button's action                                                                       |
+| `getSnapshot()`            | Everything at once, as the user sees it: what the engine's `list()` returns, with the values still on their way. `fields`, `widgets`, `formKind`, `needsAppearances` and `calculationOrder` |
+| `refresh()`                | Reads the whole form again, and <Fw only={['react', 'vue', 'svelte']}>`onResynced`</Fw><Fw only="angular">`resynced$`</Fw> fires. You rarely need it: the plugin follows every change, whoever made it.                      |
+| `canRead()`, `canFill(ref)` | Whether reading the form, and filling in a field, are allowed. [Permissions](#permissions)                                                   |
+| `getSettings()`, `updateSettings(changes)`, `resetSettings()` | Reads the settings, changes them while the app runs, or goes back to what you registered. In a component, use `useFormSettings()`. [Settings](#settings) |
+
+Every method that returns a promise also takes a `signal` in its options, to cancel it.
+
+## State
+
+<StateIntro hook="useFormState()" />
+
+| Field           | What it is                                                                                      | Read once                                            |
+| :-------------- | :---------------------------------------------------------------------------------------------- | :--------------------------------------------------- |
+| `fields`        | Every field, with its value                                                                     | `list()`, or `list({ kind, page, name })` for some   |
+| `status`        | Whether the form is read: `'idle'`, `'loading'`, `'ready'`, `'forbidden'` or `'error'`           | `getStatus()`                                        |
+| `formKind`      | What the document has: `'none'`, `'acroform'` (a regular PDF form) or `'xfa'`                   | `getFormKind()`                                      |
+| `selectedField` | In design mode, the field whose boxes are selected (one, or several of the same field), or `null`; see [Building forms](forms/building#change-a-fields-settings) | `getSelectedField()`          |
+| `focusedField`  | The field the cursor is in, or `null`; see [Move between fields](#move-between-fields)            | `getFocusedField()`                                  |
+| `selectedFields` | In design mode, every field with a selected box; see [Building forms](forms/building#give-fields-to-a-signer) | `listSelectedFields()` |
+| `groups`        | Every group you named or the form's fields are in, as `{ id, label, color }`; see [Fields for several people](#fields-for-several-people) | `listGroups()` |
+| `designGroup`   | In design mode, the group that fields placed with a tool go in, or `null` for none, and while they are for anyone; see [Building forms](forms/building#place-fields-for-a-signer) | `getDesignGroup()` |
+| `designAssignment` | In design mode, who fields placed with a tool are for: a group, anyone or nobody; see [Building forms](forms/building#place-fields-anyone-fills-in) | `getDesignAssignment()` |
+
+For one field, `useFormValue(ref)` <Word of="rerenders" /> only when that field's value changes.
+
+## Settings
+
+Set them when you register the plugin, and change them while the app runs with
+`form.updateSettings({ … })`; `form.resetSettings()` goes back to what you registered, and
+`useFormSettings()` gives you the current settings.
+
+| Setting             | What it does                                                               | Default                      | From CSS                       |
+| :------------------ | :------------------------------------------------------------------------- | :--------------------------- | :----------------------------- |
+| `validation`        | Run the form's own checks (`'scripts'`), or accept every value (`'none'`)  | `'scripts'`                  | —                              |
+| `focus.color`       | The ring around the field being filled in                                  | the viewer's accent          | `--epdf-form-focus`            |
+| `fields.border`     | The edge of a field that has no border of its own and no tint: on the fields the user fills in, and on every field in design mode. See [A field's look and its tint](#a-fields-look-and-its-tint) | the viewer's accent at 55%   | `--epdf-form-field-border`     |
+| `fields.background` | Inside a field that has no background of its own                           | `'rgb(255 255 255 / 0.92)'`    | `--epdf-form-field-background` |
+| `fields.color`      | The check mark and text of a field that has no color of its own            | `'#1f2a44'`                    | `--epdf-form-field-color`      |
+| `fillable`          | Which fields people fill in by hand: `true`, `false`, or field kinds       | `true`                       | —                              |
+| `fields.tint`       | How strongly a field shows its [tint](#a-fields-look-and-its-tint), from `0`, not at all, to `1` | `0.16`                       | `--epdf-form-field-tint`       |
+| `fields.tintColor`  | The tint of a field in no group, a CSS color. `null` leaves such a field untinted. See [A field's look and its tint](#a-fields-look-and-its-tint) | `null`                       | `--epdf-form-field-tint-color` |
+| `fields.anyoneTintColor` | The tint of a field anyone fills in, a CSS color. `null` gives it `fields.tintColor`. See [Fields anyone fills in](#fields-anyone-fills-in) | `'#0891b2'` | `--epdf-form-field-anyone-tint-color` |
+| `fields.placeholder` | What an empty field shows, its own [placeholder](forms/building#a-fields-placeholder) or its [purpose's](forms/building#what-a-field-is-for) label: the color of that text | `'rgb(31 42 68 / 0.55)'`      | `--epdf-form-field-placeholder` |
+| `tools`             | Your own field tools. [Make your own field tool](forms/building#make-your-own-field-tool) | `[]`                         | —                              |
+
+Scripts need JavaScript on in the actions plugin. Without it, `'scripts'` still checks a
+[date or a time](#dates) against its field's pattern and accepts every other value, and a form
+with scripts logs a hint once. `'none'` checks nothing, dates included.
+
+`fillable` is for the people using your app. A field it leaves out draws as a read-only field
+does, and takes no typing, clicks or picks; your code still fills it in with `setValue()` and
+`importValues()`, and `canFill(ref)` doesn't change:
+
+```ts
+formPlugin({ fillable: false }); // show the values, take no input
+form.updateSettings({ fillable: ['text', 'checkbox'] }); // only these kinds
+form.updateSettings({ fillable: true }); // every field again
+```
+
+The kinds are `'text'`, `'checkbox'`, `'radio'`, `'combobox'`, `'listbox'`, `'pushbutton'` and
+`'signature'` (signing a field is filling it in). To stop your code too, leave `doc.forms.fill` out
+of the scope (see [Permissions](#permissions)).
+
+The colors are what the viewer draws around fields; a field's own colors are saved in the PDF (see
+[Building forms](forms/building)). A CSS variable wins over the setting: see
+[Colors & theming](ui/theming).
+
+`tools` is read when a document opens, so set it when you register the plugin.
+
+<Example name="form/colors" />
+
+## Events
+
+<Snippet name="forms/autosave" />
+
+| Event                  | Fires when                                                                | Carries           |
+| :--------------------- | :------------------------------------------------------------------------ | :---------------- |
+| `onValueChanged`       | A field's value changed                                                   | `field`, `origin` |
+| `onValidationRejected` | The form's validation refused a value                                     | `field`, `issues` |
+| `onFocusChanged`       | The cursor moved into a field, to another one, or out of the fields       | `field`, `widget` |
+| `onResynced`           | The whole form was read, as when it opens, after `refresh()` or a repair  | `snapshot`        |
+| `onGroupsChanged`      | `setGroups()` changed who the document's groups are                       | `groups`          |
+| `onSettingsChanged` | The settings changed | `settings`, `changedKeys` |
+
+Fields that are added, changed or removed have their own events; see
+[Building forms](forms/building#events).
+
+## Permissions
+
+| Permission       | What it allows   | Check               |
+| :--------------- | :--------------- | :------------------ |
+| `doc.forms.read` | Reading the form | `form.canRead()`    |
+| `doc.forms.fill` | Filling it in    | `form.canFill(ref)` |
+
+Without it, the fields show their values but can't be changed. A user with a `fields:fill`
+permission for one group fills in that group's fields only: `form.canFill(ref)` answers per field,
+the other fields can't be changed and Tab skips them, `validate()` leaves them out, and `reset()`
+leaves them as they are. A field [anyone fills in](#fields-anyone-fills-in) is theirs too. See
+[Signers and groups](/docs/engine/forms/groups).
+
+## Good to know
+
+### Forms and annotations
+
+A field's widgets are the form's: the annotation plugin never lists them. With the
+[annotation plugin](annotations) registered, the `<FormLayer>` and the annotation layer share the page: fields stay fillable with the
+`pointer` tool, and become movable boxes in [design mode](forms/building#design-mode). Under any
+other tool, such as a stamp or a pen, they show as they do while filling but take no input, so the
+tool works over them.
+
+### Keyboard
+
+Tab and Shift+Tab move between fields in the document's order (see [Move between
+fields](#move-between-fields)), and the arrow keys between the buttons of a radio group. In a text
+box, Enter confirms and Escape puts back the value it had.
+
+### Screen readers
+
+Each control is named by the field's tooltip (its `alternateName`), or by its name when it has
+none. A radio button adds the option it stands for, its export value, the way screen readers read
+one in Acrobat: `Plan: monthly`. It also says where it comes in its group (`1 of 2`, in the order
+the arrow keys go round), since a group's buttons stand apart on the page. A field of a
+[group you named](#fields-for-several-people) says whose it is last: `Plan: monthly, Dana Smith`,
+and a field [anyone fills in](#fields-anyone-fills-in) says `Anyone`.
+When you draw the fields
+yourself, each entry of `listWidgets(page)` carries the name as `label`, and a radio button its
+place as `inGroup`, `{ position, size }`, for `aria-posinset` and `aria-setsize`.
+
+### Turned fields
+
+A field can be turned a quarter turn: so that it reads upright on a page that is shown turned, such
+as a scan saved sideways, or so that a label runs up the side of a page. `<FormLayer>` places each
+control in the field's frame and turns it with the field, so people type, tick and pick in the
+direction the field reads. A dropdown's open list is the browser's own, and opens unturned.
+
+When you draw the fields yourself, each entry of `listWidgets(page)` says where it is with three
+values:
+
+| Value      | What it is                                                                     |
+| :--------- | :----------------------------------------------------------------------------- |
+| `box`      | The frame the field's contents are laid out in, before the turn                |
+| `rotation` | The turn, clockwise about the middle of `box`: `0`, `90`, `180` or `270`       |
+| `rect`     | Where the field stands on the page: `box` turned                               |
+
+Place your control at `box` and turn it by `rotation` about its middle: it then covers `rect`. For
+a field that isn't turned, `box` and `rect` are the same and `rotation` is `0`.
+
+### Collecting responses
+
+<Engine local>
+
+On the local engine, the values live in the document in this tab until it's downloaded.
+
+<CloudPdfCallout
+  title="Collect form responses on your server"
+  href="https://www.cloudpdf.com/docs/headless/forms"
+  cta="Collect forms with CloudPDF"
+>
+
+With CloudPDF, each value is stored on your server as it's entered, so a half-filled form survives a
+closed tab, and your backend reads the answers without asking the user to download or upload a
+file.
+
+</CloudPdfCallout>
+
+</Engine>
+
+<Engine cloud>
+
+Each value is stored on your server as it's entered, so a half-filled form survives a closed tab.
+
+</Engine>
+
+### XFA forms
+
+Some PDFs also carry a form in the older XFA format. The viewer works with the document's regular
+fields and never runs XFA; see [Forms](/docs/engine/forms#xfa-forms).
+
+### Signed documents
+
+A signature can lock the whole form, or some fields. Locked fields show their values and can't be
+changed; see [Signatures](forms/signatures).

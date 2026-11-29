@@ -1,12 +1,13 @@
-import type { FormFieldFamily } from '../../forms/field';
+import type { FormFieldKind } from '../../forms/field';
 import type {
   BaseVersionInfo,
   DocMdpPermission,
   DocumentFieldLock,
   FieldLockSpec,
   ModificationLevel,
-  SignatureDTO,
+  Signature,
 } from '../types';
+import type { PdfCoordinates } from '../../pageSpace/coordinates';
 
 /**
  * The shallow serialisation of a PDF object as the fork's revision diff
@@ -32,11 +33,17 @@ export type PdfValue =
  * lists the objects it was resolved through, from the anchor's side down
  * to the object. A widget's appearance stream reached through an unchanged
  * indirect `/AP` dictionary is therefore
- * `{ parent: widget, label: 'AP/N', via: [apDict] }`.
+ * `{ parent: widget, label: 'AP/N', via: [apDict] }`. A route inside a loop
+ * of unchanged objects is written `…`, and `via` names the member the edge
+ * enters the loop at and the one it leaves from: a page under a structure
+ * tree is `{ parent: catalog, label: 'StructTreeRoot/…/Pg', via: [structTreeRoot, element] }`.
  */
 export interface ObjectReferrer {
   parent: number;
-  /** Escaped dictionary keys and `[n]` indexes joined by `/`, e.g. `AcroForm/Fields/[0]`, `AP/N`. */
+  /**
+   * Escaped dictionary keys and `[n]` indexes joined by `/`, e.g.
+   * `AcroForm/Fields/[0]`, `AP/N`; `…` for a route inside a loop.
+   */
   label: string;
   via?: number[];
 }
@@ -46,7 +53,7 @@ export type ObjectChangeType = 'added' | 'modified' | 'freed';
 /**
  * What reading the object from one revision's bytes came to. `failed` is a
  * live mapping whose bytes do not parse (or a stream whose data cannot be
- * read): the side is present and its value is NOT evidence - two failed
+ * read): the side is present and its value is not evidence - two failed
  * reads are never "the same value".
  */
 export type ObjectReadStatus = 'ok' | 'failed' | 'absent';
@@ -111,11 +118,23 @@ export interface ObjectChange {
   usageIncomplete?: boolean;
 }
 
+/**
+ * An object a rule reads that the step did not write, as the revision's
+ * bytes hold it. It reads the same in both revisions: a step lists every
+ * object whose cross-reference mapping moved, and this one's did not.
+ */
+export interface UnwrittenObject {
+  objectNumber: number;
+  /** Null when the object is absent, could not be read, or is past the inspection cap. */
+  value: PdfValue | null;
+  read: ObjectReadStatus;
+}
+
 export interface RevisionField {
   objectNumber: number;
   /** Fully qualified name. */
   name: string;
-  family: FormFieldFamily;
+  kind: FormFieldKind;
   /** Widget annotation object numbers (a merged field-widget lists its own number). */
   widgets: number[];
   /**
@@ -138,7 +157,8 @@ export interface RevisionStructure {
   pagesRoot: number;
   pages: number[];
   fields: RevisionField[];
-  signatures: SignatureDTO[];
+  /** In the file's coordinates: a past revision's pages may not be the document's now. */
+  signatures: Signature[];
 }
 
 export interface ChangeFinding {
@@ -214,7 +234,7 @@ export interface AnalyzeInput {
 
 /**
  * How the judged revision stands against the revision the signature
- * sealed. The verdict is the NET state - `until` compared with `since`
+ * sealed. The verdict is the net state - `until` compared with `since`
  * directly - the way Acrobat judges an approval signature (a page changed
  * and byte-restored later is unchanged; corpus v2/15, 42, 44, v3/81, 85).
  * A certification window replays every intervening revision as well
@@ -228,7 +248,7 @@ export interface ChangeAnalysis {
   until: { revisionIndex: number };
   /** The restrictions this window was judged under (see `RestrictionAnchor`). */
   restrictions: RestrictionAnchor[];
-  /** THE verdict, with the findings behind it. */
+  /** The verdict, with the findings behind it. */
   current: Assessment & { method: 'net-state' | 'net-state+replay' };
   /** Facts about the revisions between `since` and `until`; never a verdict. */
   later: {
@@ -252,6 +272,12 @@ export interface StepInput {
   older: number;
   newer: number;
   changes: ObjectChange[];
+  /**
+   * The objects `unwrittenObjectsToRead` names, read from the revisions'
+   * bytes. Absent on a transport that reads none: a rule that needs one then
+   * finds its evidence missing.
+   */
+  unwritten?: UnwrittenObject[];
   before: RevisionStructure;
   after: RevisionStructure;
   /** What the transport learned about each revision as a whole (see `RevisionHealth`). */

@@ -5,14 +5,14 @@
   "scripts": {
     "build": "next build",
     "build:demos": "vite build --config vite.demos.config.ts && vite build --config vite.demos-ng.config.ts",
-    "check:samples": "tsc -p tsconfig.samples-engine.json && tsc -p tsconfig.samples-react.json && ngc -p tsconfig.samples-angular.json",
+    "check:samples": "tsc -p tsconfig.samples-engine.json && node ../docs/content/scripts/samples.mjs --root src/samples",
     "dev": "turbo run build:demos && pnpm run search:index:build && next dev --port 3100",
-    "docs:check": "node ../docs/content/scripts/sync.mjs --target . --engine local --check",
-    "docs:sync": "node ../docs/content/scripts/sync.mjs --target . --engine local",
+    "docs:check": "node ../docs/content/scripts/sync.mjs --target . --engine local --check && tsx ../docs/content/scripts/readmes.mjs --engine local --check",
+    "docs:sync": "node ../docs/content/scripts/sync.mjs --target . --engine local && tsx ../docs/content/scripts/readmes.mjs --engine local",
     "og:preview": "node ../docs/kit/scripts/collect-og-cards.mjs",
-    "prebuild": "pnpm run docs:check",
-    "search:index": "tsx scripts/build-search-index.ts",
-    "search:index:build": "tsx scripts/build-search-index.ts --if-configured",
+    "prebuild": "pnpm run docs:check && pnpm run search:index:build",
+    "search:index": "node ../docs/content/scripts/publish-gate.mjs --engine local --if-missing && tsx scripts/build-search-index.ts",
+    "search:index:build": "node ../docs/content/scripts/publish-gate.mjs --engine local --if-missing && tsx scripts/build-search-index.ts --if-configured",
     "start": "next start",
     "test": "vitest run",
     "typecheck": "tsc --noEmit && pnpm run check:samples"
@@ -23,7 +23,11 @@
     "@embedpdf/docs-kit": "workspace:@lofcz/embedpdf-docs-kit@*",
     "@embedpdf/engine": "workspace:@lofcz/embedpdf-engine@*",
     "@embedpdf/react": "workspace:@lofcz/embedpdf-react@*",
+    "@embedpdf/viewer": "workspace:@lofcz/embedpdf-viewer@*",
+    "@embedpdf/viewer-angular": "workspace:@lofcz/embedpdf-viewer-angular@*",
     "@embedpdf/viewer-react": "workspace:@lofcz/embedpdf-viewer-react@*",
+    "@embedpdf/viewer-svelte": "workspace:@lofcz/embedpdf-viewer-svelte@*",
+    "@embedpdf/viewer-vue": "workspace:@lofcz/embedpdf-viewer-vue@*",
     "@hugeicons/core-free-icons": "^4.2.0",
     "@hugeicons/react": "^1.1.7",
     "@theguild/remark-npm2yarn": "^0.3.3",
@@ -41,7 +45,7 @@
     "shiki": "3.14.0",
     "unified": "^11.0.5",
     "unist-util-visit": "^5.0.0",
-    "zod": "^4.3.6"
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@angular/common": "~20.2.0",
@@ -57,6 +61,7 @@
     "@types/react-dom": "^18.3.0",
     "@vitejs/plugin-react": "^4.3.4",
     "@vitejs/plugin-vue": "^6.0.3",
+    "parse5": "^8.0.1",
     "postcss": "^8.5.6",
     "svelte": "^5.39.5",
     "tailwindcss": "^4.1.18",
@@ -66,6 +71,15 @@
     "vite": "^6.3.5",
     "vitest": "^4.1.10",
     "vue": "^3.5.13",
-    "yaml": "^2.9.0"
+    "yaml": "^2.9.0",
+    "vue-tsc": "^3.2.4",
+    "svelte-check": "^4.3.0",
+    "@embedpdf/vue": "workspace:@lofcz/embedpdf-vue@*",
+    "@embedpdf/svelte": "workspace:@lofcz/embedpdf-svelte@*",
+    "@angular/forms": "~20.2.0",
+    "@angular/router": "~20.2.0",
+    "@angular/cdk": "~20.2.0",
+    "vue-router": "^4.5.0",
+    "@sveltejs/kit": "^2.20.0"
   }
 }

@@ -6,7 +6,8 @@
   "scripts": {
     "matrix:build": "ng build --configuration production",
     "matrix:build:assets": "ng build --configuration assets",
-    "matrix:build:portable": "ng build --configuration portable"
+    "matrix:build:portable": "ng build --configuration portable",
+    "matrix:serve": "ng serve"
   },
   "dependencies": {
     "@embedpdf/bundler-probe": "workspace:@lofcz/embedpdf-bundler-probe@*",
@@ -20,6 +21,7 @@
     "@angular/build": "~20.2.0",
     "@angular/cli": "~20.2.0",
     "typescript": "~5.8.3",
-    "@embedpdf/engine-runtime-wasm32": "workspace:@lofcz/embedpdf-engine-runtime-wasm32@*"
+    "@embedpdf/engine-runtime-wasm32": "workspace:@lofcz/embedpdf-engine-runtime-wasm32@*",
+    "@angular/compiler-cli": "~20.2.0"
   }
 }

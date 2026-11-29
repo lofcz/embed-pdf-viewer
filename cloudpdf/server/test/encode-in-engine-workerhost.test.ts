@@ -3,7 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPdfRuntime } from '@embedpdf/engine-runtime';
 import { WorkerHost, type WorkerImageEncoder } from '@embedpdf/engine-services';
-import type { WirePack, WorkerRequest, WorkerResponse } from '@embedpdf/engine-core/runtime';
+import {
+  toPageRef,
+  type WirePack,
+  type WorkerRequest,
+  type WorkerResponse,
+} from '@embedpdf/engine-core/runtime';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { SharpImageEncoder } from '../src/render/SharpImageEncoder';
 
@@ -12,11 +17,11 @@ import { SharpImageEncoder } from '../src/render/SharpImageEncoder';
  *
  * The route-level suite (`encode-in-engine.test.ts`) runs against the stub
  * worker, which reimplements the encoded kinds; this file dispatches them
- * through the REAL `WorkerHost` with the REAL native PDFium runtime and
- * the REAL sharp injection worker-entry uses — the exact production code
+ * through the real `WorkerHost` with the real native PDFium runtime and
+ * the real sharp injection worker-entry uses — the exact production code
  * path minus the worker_threads transport (whose transferable plumbing is
  * generic across kinds and covered by the stub suites). Notably it pins
- * the TRANSFER MANIFEST: the resolve envelope must transfer exactly the
+ * the transfer manifest: the resolve envelope must transfer exactly the
  * encoded image's own buffer.
  *
  * Requires the native engine binary for this platform (a hard server
@@ -113,6 +118,7 @@ describe('encoded kinds through the real WorkerHost (native runtime + sharp)', (
     const docId = 'real-doc';
     await resolved({
       kind: 'open.layerFileBase',
+      effect: 'open',
       jobId: nextJob++,
       docId,
       baseKey: 'sha-min',
@@ -120,31 +126,33 @@ describe('encoded kinds through the real WorkerHost (native runtime + sharp)', (
       layer: { kind: 'fresh' },
       password: null,
     });
-    const list = (await resolved({ kind: 'pages.list', jobId: nextJob++, docId })).result as {
+    const list = (await resolved({ kind: 'pages.list', effect: 'read', jobId: nextJob++, docId }))
+      .result as {
       tag: string;
-      snapshot: { pages: Array<{ pageObjectNumber: number }> };
+      snapshot: { pages: Array<{ ref: { objectNumber: number } }> };
     };
     expect(list.tag).toBe('pages.list');
-    const pon = list.snapshot.pages[0]!.pageObjectNumber;
+    const pageObjectNumber = list.snapshot.pages[0]!.ref.objectNumber;
 
     const { result, transfer } = await resolved({
       kind: 'pages.renderEncoded',
+      effect: 'read',
       jobId: nextJob++,
       docId,
-      pageObjectNumber: pon,
+      page: toPageRef(pageObjectNumber),
       options: { viewport: { kind: 'width', width: 120 } },
       encode: { format: 'webp' },
     });
     const payload = result as {
       tag: string;
-      image: { contentType: string; width: number; height: number; bytes: Uint8Array };
+      image: { mimeType: string; width: number; height: number; bytes: Uint8Array };
     };
     expect(payload.tag).toBe('pages.renderEncoded');
-    expect(payload.image.contentType).toBe('image/webp');
+    expect(payload.image.mimeType).toBe('image/webp');
     expect(payload.image.width).toBe(120);
     expect(payload.image.height).toBe(60); // 200×100 page at width 120
     expect(isWebp(payload.image.bytes)).toBe(true);
-    // The transfer manifest must transfer the image's OWN buffer — the
+    // The transfer manifest must transfer the image's own buffer — the
     // zero-copy contract the whole payload win rests on.
     expect(transfer).toHaveLength(1);
     expect(transfer[0]).toBe(payload.image.bytes.buffer);
@@ -154,20 +162,22 @@ describe('encoded kinds through the real WorkerHost (native runtime + sharp)', (
     const png = (
       await resolved({
         kind: 'pages.renderEncoded',
+        effect: 'read',
         jobId: nextJob++,
         docId,
-        pageObjectNumber: pon,
+        page: toPageRef(pageObjectNumber),
         options: { viewport: { kind: 'width', width: 120 } },
         encode: { format: 'png' },
       })
-    ).result as { image: { contentType: string; bytes: Uint8Array } };
-    expect(png.image.contentType).toBe('image/png');
+    ).result as { image: { mimeType: string; bytes: Uint8Array } };
+    expect(png.image.mimeType).toBe('image/png');
     expect(isPng(png.image.bytes)).toBe(true);
   }, 30_000);
 
   test('document.renderPageFileEncoded: ad-hoc file render encodes in-worker', async () => {
     const { result, transfer } = await resolved({
       kind: 'document.renderPageFileEncoded',
+      effect: 'read',
       jobId: nextJob++,
       path: pdfPath,
       password: null,
@@ -177,13 +187,13 @@ describe('encoded kinds through the real WorkerHost (native runtime + sharp)', (
     });
     const payload = result as {
       tag: string;
-      pageObjectNumber: number;
+      page: { objectNumber: number };
       pageCount: number;
       image: { bytes: Uint8Array };
     };
     expect(payload.tag).toBe('document.renderPageFileEncoded');
     expect(payload.pageCount).toBe(1);
-    expect(payload.pageObjectNumber).toBeGreaterThan(0);
+    expect(payload.page.objectNumber).toBeGreaterThan(0);
     expect(isWebp(payload.image.bytes)).toBe(true);
     expect(transfer[0]).toBe(payload.image.bytes.buffer);
   }, 30_000);
@@ -191,9 +201,10 @@ describe('encoded kinds through the real WorkerHost (native runtime + sharp)', (
   test('annotations.renderAppearancesEncoded: async path resolves an empty batch on a blank page', async () => {
     const { result, transfer } = await resolved({
       kind: 'annotations.renderAppearancesEncoded',
+      effect: 'read',
       jobId: nextJob++,
       docId: 'real-doc',
-      pageObjectNumber: 3, // the page object of the minimal PDF
+      page: toPageRef(3), // the page object of the minimal PDF
       encode: { format: 'webp' },
     });
     const payload = result as { tag: string; result: { appearances: unknown[] } };

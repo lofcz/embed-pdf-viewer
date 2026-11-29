@@ -1,4 +1,9 @@
+import * as asn1js from 'asn1js';
 import { describe, expect, test } from 'vitest';
+
+import { OID } from '../src/cms/oids';
+import { certificateFromDer, parseCmsInternal } from '../src/cms/parse';
+import { x509Time } from '../src/cms/time';
 import {
   buildDetachedCms,
   createTestSigner,
@@ -8,6 +13,8 @@ import {
   verifyForCompletion,
   type RawSigner,
 } from '../src/index';
+import { derProblem, signedAttributesAsSet } from './helpers/der';
+import { createIdentity } from './helpers/pki';
 
 const digest = new Uint8Array(32).map((_, i) => (i * 7 + 3) & 0xff);
 const prepared = {
@@ -15,7 +22,7 @@ const prepared = {
   digest,
   algorithm: 'sha256' as const,
   byteRange: [0, 100, 200, 50] as [number, number, number, number],
-  contentsSize: 8192,
+  contentsSizeBytes: 8192,
   subFilter: 'ETSI.CAdES.detached' as const,
   expectedVersion: { baseSha256: 'x', editsVersion: 0 },
   expiresAt: null,
@@ -48,7 +55,7 @@ describe('detached CMS: build → parse → verify', () => {
 
   test('a PKCS#7 CMS carries signing-time and no ESS attribute', async () => {
     const signer = await createTestSigner();
-    const when = new Date('2026-09-11T00:00:00Z');
+    const when = '2026-09-11T00:00:00.000Z';
     const cms = await buildDetachedCms({
       digest,
       hash: 'sha256',
@@ -57,7 +64,7 @@ describe('detached CMS: build → parse → verify', () => {
       signingTime: when,
     });
     const parsed = parseDetachedCms(cms);
-    expect(parsed.signingTime?.toISOString()).toBe(when.toISOString());
+    expect(parsed.signingTime).toBe(when);
     expect(parsed.signingCertificateV2).toBe(false);
     expect(parsed.signatureAlgorithm).toBe('1.2.840.113549.1.1.11');
     expect(await verifyCmsSignature(cms)).toBe('valid');
@@ -101,7 +108,7 @@ describe('detached CMS: build → parse → verify', () => {
     expect(
       await verifyForCompletion({
         cms,
-        prepared: { ...prepared, contentsSize: 16 },
+        prepared: { ...prepared, contentsSizeBytes: 16 },
         profile: 'cades-b',
       }),
     ).toMatchObject({ ok: false, reason: 'too-large' });
@@ -157,10 +164,62 @@ describe('detached CMS: build → parse → verify', () => {
       { anchors: async () => [signer.certificate] },
       {
         kind: 'timestamp',
-        genTime: new Date('2000-01-01T00:00:00Z'),
+        stampedAt: '2000-01-01T00:00:00.000Z',
         tokenVerified: true,
       },
     );
     expect(early.status).toBe('untrusted');
+  });
+});
+
+describe('a time from 2050 on', () => {
+  // UTCTime has two digits for the year and ends with 2049. RFC 5652 and RFC 5280 both have a
+  // later time written as GeneralizedTime.
+  test('a signing time is UTCTime through 2049 and GeneralizedTime after', async () => {
+    const signer = await createTestSigner();
+    for (const [when, form] of [
+      ['2049-12-31T23:59:59.000Z', asn1js.UTCTime],
+      ['2050-01-01T00:00:00.000Z', asn1js.GeneralizedTime],
+      ['2071-06-15T08:30:00.000Z', asn1js.GeneralizedTime],
+    ] as const) {
+      const cms = await buildDetachedCms({
+        digest,
+        hash: 'sha256',
+        profile: 'pkcs7',
+        signer,
+        signingTime: when,
+      });
+      const written = parseCmsInternal(cms).signerInfo.signedAttrs!.attributes.find(
+        (attribute) => attribute.type === OID.signingTime,
+      )!.values[0];
+      // A GeneralizedTime is a UTCTime to `instanceof`, so the class is compared itself.
+      expect(written.constructor, when).toBe(form);
+      expect(parseDetachedCms(cms).signingTime).toBe(when);
+      expect(await verifyCmsSignature(cms)).toBe('valid');
+      expect(derProblem(cms), when).toBeNull();
+      expect(derProblem(signedAttributesAsSet(cms)), when).toBeNull();
+    }
+  });
+
+  test('a signing time is written to the second', async () => {
+    const cms = await buildDetachedCms({
+      digest,
+      hash: 'sha256',
+      profile: 'pkcs7',
+      signer: await createTestSigner(),
+      signingTime: '2050-03-01T10:00:00.750Z',
+    });
+    expect(parseDetachedCms(cms).signingTime).toBe('2050-03-01T10:00:00.000Z');
+    expect(derProblem(cms)).toBeNull();
+  });
+
+  test("a certificate's dates follow the same rule", async () => {
+    expect(x509Time(new Date('2049-12-31T23:59:59.000Z')).type).toBe(0);
+    expect(x509Time(new Date('2050-01-01T00:00:00.000Z')).type).toBe(1);
+
+    const notAfter = new Date('2061-05-04T12:00:00.000Z');
+    const identity = await createIdentity({ commonName: 'valid past 2050', notAfter });
+    expect(derProblem(identity.certificate)).toBeNull();
+    expect(certificateFromDer(identity.certificate).notAfter.value).toEqual(notAfter);
   });
 });

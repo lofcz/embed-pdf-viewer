@@ -49,29 +49,8 @@ on:
         required: false
         type: boolean
         default: false
-  pull_request:
-    paths:
-      - 'cloudpdf/contract/**'
-      - 'cloudpdf/sdk/**'
-      - 'cloudpdf/website/scripts/**api-reference*'
-      - 'cloudpdf/website/scripts/extract-sdk-snippets.mjs'
-      - 'cloudpdf/website/scripts/sdk-snippets*'
-      - 'cloudpdf/website/src/generated/sdk-snippets.json'
-      - 'cloudpdf/website/src/content/docs/api-reference/**'
-      - 'fern/**'
-      - '.github/workflows/sdk-generate.yml'
-  push:
-    branches: [main]
-    paths:
-      - 'cloudpdf/contract/**'
-      - 'cloudpdf/sdk/**'
-      - 'cloudpdf/website/scripts/**api-reference*'
-      - 'cloudpdf/website/scripts/extract-sdk-snippets.mjs'
-      - 'cloudpdf/website/scripts/sdk-snippets*'
-      - 'cloudpdf/website/src/generated/sdk-snippets.json'
-      - 'cloudpdf/website/src/content/docs/api-reference/**'
-      - 'fern/**'
-      - '.github/workflows/sdk-generate.yml'
+  # Pull requests and pushes to main reach this workflow through ci.yml,
+  # which calls it when the contract, the SDK or fern/** changed.
 
 permissions:
   contents: read
@@ -84,10 +63,10 @@ jobs:
   version-policy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.source_ref || github.sha }}
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
       - run: node --test fern/scripts/*.test.mjs
@@ -100,11 +79,11 @@ jobs:
       matrix:
         language: [typescript, python, php, csharp, go, java, ruby]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.source_ref || github.sha }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
 
@@ -228,6 +207,19 @@ jobs:
               ;;
           esac
 
+      # Clients read tolerantly (docs/conventions/api-evolution.md): the SDK
+      # reads an annotation list with an unknown field, an annotation of an
+      # unknown subtype and an unknown enum value, as a newer server sends it.
+      - name: Read a response from a newer server
+        if: steps.select.outputs.enabled == 'true'
+        env:
+          LANGUAGE: ${{ matrix.language }}
+        run: |
+          if [[ "$LANGUAGE" == "python" ]]; then
+            python -m pip install --disable-pip-version-check /tmp/cloudpdf-python-dist/*.whl
+          fi
+          node fern/scripts/check-tolerant-reading.mjs "$LANGUAGE"
+
       - name: Resolve SDK repository
         if: steps.select.outputs.enabled == 'true' && inputs.sync_repositories == true && matrix.language != 'typescript'
         id: repository
@@ -287,11 +279,11 @@ jobs:
     if: ${{ (inputs.languages || 'typescript,python,php,csharp,go,java,ruby') == 'typescript,python,php,csharp,go,java,ruby' }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.source_ref || github.sha }}
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 22
 

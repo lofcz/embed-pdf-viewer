@@ -2,7 +2,7 @@
   "name": "@lofcz/embedpdf-plugin-metadata",
   "version": "3.0.0-next.13",
   "private": false,
-  "description": "Document-scoped metadata: reactive Info-dict state fed by the document event stream (own edits + remote SSE), with a three-state update that writes to the layer.",
+  "description": "Metadata for EmbedPDF: reads and changes a document's title, author and your own fields.",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

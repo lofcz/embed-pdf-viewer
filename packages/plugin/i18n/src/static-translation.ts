@@ -1,5 +1,5 @@
-import { translate } from './translate';
-import type { I18nState, Locale } from './types';
+import { translate, type TranslationSources } from './translate';
+import type { Locale } from './contract';
 
 const EMPTY_LOCALES: readonly Locale[] = [];
 
@@ -16,13 +16,12 @@ export function getStaticTranslation(
 ): string {
   const byCode: Record<string, Locale> = {};
   for (const locale of locales) byCode[locale.code] = locale;
-  const state: I18nState = {
+  const sources: TranslationSources = {
     locale: defaultLocale,
     fallbackLocale: 'en',
     locales: byCode,
-    loading: null,
   };
-  return translate(state, key, fallback !== undefined ? { fallback } : undefined).text;
+  return translate(sources, key, fallback !== undefined ? { fallback } : undefined).text;
 }
 
 /**
