@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-plugin-fonts",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Fonts for EmbedPDF: lists the fonts a document can be written in, and draws text in a browser as the engine writes it.",
   "type": "module",

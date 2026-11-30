@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-engine-runtime",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Loads the PDF runtime of the EmbedPDF engine: a native build in Node where the platform has one, WebAssembly everywhere else.",
   "type": "module",

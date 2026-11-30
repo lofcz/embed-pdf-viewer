@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-plugin-page-edit",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Page editing for EmbedPDF: rotates, reorders, inserts and deletes pages.",
   "type": "module",

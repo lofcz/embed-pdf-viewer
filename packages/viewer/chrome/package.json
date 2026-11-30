@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-viewer-chrome",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "The interface of the EmbedPDF viewer as one React component: its toolbars, panels, document tabs and theme.",
   "type": "module",

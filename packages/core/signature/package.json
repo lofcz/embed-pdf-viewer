@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-core-signature",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Digital signatures for EmbedPDF: signs a PDF and validates the signatures it has. No DOM.",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-core-stage",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "The layout and the camera of EmbedPDF's Stage: where the pages are, and which part of them is in view. No DOM.",
   "type": "module",

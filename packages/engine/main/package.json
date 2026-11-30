@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-engine",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "The EmbedPDF engine: opens, renders, searches, edits and saves PDF files in the browser and in Node, with one typed API.",
   "type": "module",

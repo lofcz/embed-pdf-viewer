@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-plugin-shell",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Panels and menus for EmbedPDF: keeps track of which panels, dialogs and menus are open.",
   "type": "module",

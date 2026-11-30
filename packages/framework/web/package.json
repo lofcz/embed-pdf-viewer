@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-web",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "The browser code EmbedPDF's framework packages share: gestures, cursors, the clipboard, file dialogs and printing.",
   "type": "module",

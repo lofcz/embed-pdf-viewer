@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-plugin-link",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Links for EmbedPDF: makes a PDF's links to pages and websites clickable.",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-default-fallback-fonts",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "The fonts the EmbedPDF engine writes Hebrew and Arabic with: Noto Sans Hebrew and Noto Naskh Arabic, regular and bold.",
   "type": "module",

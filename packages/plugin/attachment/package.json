@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-plugin-attachment",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Attachments for EmbedPDF: lists the files a PDF carries, and saves, adds and removes them.",
   "type": "module",

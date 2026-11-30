@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-default-signature-fonts",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Three handwriting fonts for typed signatures and initials in EmbedPDF: Allura, Great Vibes and Caveat.",
   "type": "module",

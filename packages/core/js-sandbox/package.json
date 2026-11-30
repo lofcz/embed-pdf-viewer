@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-core-js-sandbox",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Runs a PDF's JavaScript for EmbedPDF inside QuickJS, within limits on time and memory.",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-core-geometry",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Points, sizes, boxes and page rotation for EmbedPDF, with the transforms between a page, the view and the screen. No dependencies, no DOM.",
   "type": "module",

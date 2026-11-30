@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-plugin-view-manager",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Several documents for EmbedPDF: shows open documents side by side.",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-plugin-render",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Rendering for EmbedPDF: draws sharp pages at every zoom, with tiles for deep zoom.",
   "type": "module",

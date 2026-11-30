@@ -1,6 +1,6 @@
 {
   "name": "@lofcz/embedpdf-core-form",
-  "version": "3.0.0-next.13",
+  "version": "3.0.0-next.14",
   "private": false,
   "description": "Draws PDF form fields for EmbedPDF as the engine draws them. No DOM.",
   "type": "module",
