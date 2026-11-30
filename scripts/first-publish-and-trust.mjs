@@ -77,20 +77,23 @@ function npmEnv() {
   return env;
 }
 
+let activeRl = null;
+
 function npm(argv, inherit = false) {
-  // Always pipe so we can classify E409. Echo when inherit so the user still
-  // sees login URLs and npm notices.
-  const result = spawnSync("npm", argv, {
+  if (inherit) {
+    activeRl?.pause();
+    const result = spawnSync("npm", argv, {
+      stdio: "inherit",
+      env: npmEnv(),
+    });
+    activeRl?.resume();
+    return result;
+  }
+  return spawnSync("npm", argv, {
     encoding: "utf8",
-    shell: true,
     stdio: ["ignore", "pipe", "pipe"],
     env: npmEnv(),
   });
-  if (inherit) {
-    if (result.stdout) process.stdout.write(result.stdout);
-    if (result.stderr) process.stderr.write(result.stderr);
-  }
-  return result;
 }
 
 function sleep(ms) {
@@ -191,7 +194,7 @@ function publishBootstrap(name) {
         license: "Apache-2.0",
         repository: {
           type: "git",
-          url: `https://github.com/${REPO}.git`,
+          url: `git+https://github.com/${REPO}.git`,
         },
       },
       null,
@@ -282,6 +285,7 @@ if (!process.stdin.isTTY && !dryRun) {
 }
 
 const rl = readline.createInterface({ input, output });
+activeRl = rl;
 
 console.log("=== first-publish + npm trust ===");
 console.log("OIDC cannot create a package. New names get a 0.0.0 bootstrap,");
