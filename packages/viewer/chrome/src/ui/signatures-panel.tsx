@@ -30,7 +30,7 @@ import {
   type SignatureVerdict,
   type SignerRow,
 } from '@embedpdf/react/signature';
-import { useSignatureSettings } from '../config-context';
+import { useSignatureSettings, useStampSettings } from '../config-context';
 import { Icon } from './icons';
 import { lacksValidationInfo, validationInfoReason } from './signature-result';
 import { restoreStampLibrariesOnce } from './stamp-store';
@@ -45,6 +45,7 @@ export function SignaturesPanel() {
   const stamp = useStamp();
   const signature = useSignature();
   const config = useSignatureSettings();
+  const { store } = useStampSettings();
   const rows = useSignerRows();
   const target = useSignatureState((state) => state.target);
   const busy = useSignatureState((state) => state.busy);
@@ -76,7 +77,9 @@ export function SignaturesPanel() {
   // The people live in the same store as the stamps: bring them back on
   // first open (a no-op when the store component already did).
   useEffect(() => {
-    void restoreStampLibrariesOnce(stamp);
+    void restoreStampLibrariesOnce(stamp, store);
+    // `store` is read once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp]);
   useEffect(() => {
     if (activeToolId !== 'stamp') setArmedId(null);

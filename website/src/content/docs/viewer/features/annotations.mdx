@@ -15,11 +15,11 @@ standard PDF annotation, so it opens the same in Acrobat and every other PDF app
 
 ## The tools
 
-| Mode | Tools |
-| :-- | :-- |
+| Mode     | Tools                                                                                                                                            |
+| :------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Annotate | `note`, `link`, `highlight`, `underline`, `strikeout`, `squiggly`, `ink`, `ink-highlight`, `free-text`, `callout`, `insert-text`, `replace-text` |
-| Shapes | `square`, `circle`, `line`, `arrow`, `polygon`, `polyline` |
-| Insert | `stamp`, `image`, `attachment`, `signature` |
+| Shapes   | `square`, `circle`, `line`, `arrow`, `polygon`, `polyline`                                                                                       |
+| Insert   | `stamp`, `image`, `attachment`, `signature`                                                                                                      |
 
 Each tool's button is `tool:<id>`. Change what a tool draws with the annotation plugin's `tools`:
 
@@ -93,7 +93,8 @@ The font picker, your own fonts and text in any language are on [Fonts](fonts).
 
 The stamps panel has the standard stamps, such as Approved and Confidential, in the user's
 language, and every stamp library people make: from an image, from selected annotations, or from
-a PDF they import. The libraries they make are kept in the browser across visits.
+a PDF they import. The libraries they make are kept in the browser across visits; `store: false`
+keeps them only while the viewer is open.
 
 ```js
 {
@@ -106,12 +107,13 @@ a PDF they import. The libraries they make are kept in the browser across visits
 }
 ```
 
-| Setting | What it does | Default |
-| :-- | :-- | :-- |
-| `standard` | Where the standard stamps come from: `true` (from your own build), a URL with `{locale}`, or `false` for none | `true` |
-| `libraries` | Your own stamp libraries, each `{ id, url }` or `{ id, data }`: see [Your own stamps](#your-own-stamps) | none |
-| `quick` | Stamps to show as buttons in the Insert toolbar, as `library:name` | none |
-| `sidebar` | The kinds of library the stamps panel lists | `['stamps']` |
+| Setting     | What it does                                                                                                              | Default      |
+| :---------- | :------------------------------------------------------------------------------------------------------------------------ | :----------- |
+| `standard`  | Where the standard stamps come from: `true` (from your own build), a URL with `{locale}`, or `false` for none             | `true`       |
+| `libraries` | Your own stamp libraries, each `{ id, url }` or `{ id, data }`: see [Your own stamps](#your-own-stamps)                   | none         |
+| `store`     | `false` keeps the stamps and signatures people make only while the viewer is open, for a public page or a shared computer | `true`       |
+| `quick`     | Stamps to show as buttons in the Insert toolbar, as `library:name`                                                        | none         |
+| `sidebar`   | The kinds of library the stamps panel lists                                                                               | `['stamps']` |
 
 The stamp plugin's own settings go in the same place: see [Stamps](/docs/headless/annotations/stamps#settings).
 
@@ -189,7 +191,11 @@ A quick stamp's button shows the stamp itself. For a button with your own icon a
 Redaction starts off. Turn it on, and the **Redact** mode joins the tabs:
 
 ```js
-{ features: { redaction: true } }
+{
+  features: {
+    redaction: true;
+  }
+}
 ```
 
 In it, people mark text or areas, check them in the redaction panel, then apply
@@ -213,7 +219,11 @@ See [Redaction](/docs/headless/annotations/redaction#settings).
 Measuring starts off. Turn it on, and the **Measure** mode joins the tabs:
 
 ```js
-{ features: { measurement: true } }
+{
+  features: {
+    measurement: true;
+  }
+}
 ```
 
 In it, people measure distances, perimeters and areas. A drawing's scale comes
@@ -221,7 +231,13 @@ from the PDF when it has one; otherwise they set it once with **Calibrate**, by 
 known length. A page with no scale uses the default:
 
 ```js
-{ plugins: { measurement: { defaultScale: 'imperial' } } }
+{
+  plugins: {
+    measurement: {
+      defaultScale: 'imperial';
+    }
+  }
+}
 ```
 
 See [Measurements](/docs/headless/annotations/measurements#settings).

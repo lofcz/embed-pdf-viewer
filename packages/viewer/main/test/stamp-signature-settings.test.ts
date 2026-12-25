@@ -1,7 +1,8 @@
 /**
  * The settings only the viewer has, next to the plugins' own: `plugins.stamp.quick` puts stamps in
  * the Insert toolbar by library and name, `plugins.stamp.standard: false` leaves the standard
- * stamps out and a file of your own there is never stored, `plugins.stamp.libraries` brings the
+ * stamps out and a file of your own there is never stored, `plugins.stamp.store: false` keeps
+ * nothing the user makes in the browser, `plugins.stamp.libraries` brings the
  * app's own stamps in without keeping them in the browser, and `plugins.signature.kinds` and
  * `fonts` shape the signature maker, which offers three handwriting fonts by default and embeds
  * the one a typed mark uses. The plugins' own settings in the same objects still reach them.
@@ -47,6 +48,7 @@ const CONFIGS = {
       },
     },
   },
+  'no-store': { plugins: { stamp: { standard: false, store: false } } },
   defaults: {},
 } as const;
 
@@ -387,6 +389,56 @@ describe.skipIf(!existsSync(join(dist, 'embedpdf.js')))(
       expect(await libraryIds(tab)).toEqual(['embedpdf-standard']);
       expect(await storedLibraries(tab)).toEqual([]);
       await tab.close();
+    });
+
+    /** Make a signature the way a person does: a name, then the mark typed. */
+    const makeSignature = async (tab: Page): Promise<void> => {
+      await tab.evaluate(() =>
+        window.element.viewer.get('shell').open('signature-maker', { exclusive: 'modal' }),
+      );
+      await tab.waitForFunction(
+        () => !!window.element.shadowRoot!.querySelector('[role="dialog"]'),
+      );
+      await typedFonts(tab);
+      const dialog = tab.locator('embedpdf-viewer [role="dialog"]');
+      await dialog.locator('input').first().fill('Ada Lovelace');
+      await dialog.getByPlaceholder('Type your name').first().fill('Ada Lovelace');
+      await dialog.getByRole('button', { name: 'Save' }).click();
+      await tab.waitForFunction(
+        () => window.element.viewer.get('stamp').listLibraries({ kind: 'signatures' }).length === 1,
+        null,
+        { timeout: 20_000 },
+      );
+      // Saving happens a step after a change: give it time to have happened.
+      await tab.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
+    };
+
+    it('keeps a signature for the next visit by default, and none with store: false', async () => {
+      for (const [name, kept] of [
+        ['defaults', 1],
+        ['no-store', 0],
+      ] as const) {
+        // A browser profile of its own: the pages share an origin.
+        const context = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+        const tab = await context.newPage();
+        await tab.goto(`${host.origin}/${name}.html`);
+        await waitForDocument(tab);
+        await makeSignature(tab);
+        const databases = await tab.evaluate(async () =>
+          (await indexedDB.databases()).map((database) => database.name),
+        );
+        expect(databases.includes('embedpdf-stamps')).toBe(kept === 1);
+
+        await tab.reload();
+        await waitForDocument(tab);
+        await run(tab, 'panel:signatures');
+        await tab.evaluate(() => new Promise((done) => setTimeout(done, 1000)));
+        const people = await tab.evaluate(
+          () => window.element.viewer.get('stamp').listLibraries({ kind: 'signatures' }).length,
+        );
+        expect(people).toBe(kept);
+        await context.close();
+      }
     });
 
     it('leaves the standard stamps out with standard: false', async () => {

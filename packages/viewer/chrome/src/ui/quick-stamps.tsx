@@ -32,7 +32,7 @@ import { useTooltip } from './tooltip';
 export function QuickStamps() {
   const t = useT();
   const stamp = useStamp();
-  const { standard, quick } = useStampSettings();
+  const { standard, quick, store } = useStampSettings();
   const { locale } = useI18nState();
   const assets = useStampAssets();
   const documentId = useDocumentId();
@@ -50,10 +50,10 @@ export function QuickStamps() {
   const wantsDefault = ids.some((id) => id.startsWith(`${DEFAULT_LIBRARY_ID}:`));
   useEffect(() => {
     if (!wantsDefault) return;
-    restoreStampLibrariesOnce(stamp)
+    restoreStampLibrariesOnce(stamp, store)
       .then(() => ensureDefaultLibrary(stamp, resolveStampsLocale(locale), standard))
       .catch((error) => console.error('[embedpdf] quick stamps failed:', error));
-    // `standard` is read once; only the locale re-runs this.
+    // `standard` and `store` are read once; only the locale re-runs this.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stamp, locale, wantsDefault]);
 

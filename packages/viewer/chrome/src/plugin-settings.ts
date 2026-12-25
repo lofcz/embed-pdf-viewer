@@ -48,6 +48,12 @@ export interface ViewerStampSettings {
    */
   readonly libraries?: readonly StampLibraryFile[];
   /**
+   * Keep what the user makes, stamps and signatures, in the browser (IndexedDB) for the next
+   * visit. `false` keeps them only while the viewer is open: nothing is read, nothing is
+   * written and no database is created, as on a public page or a shared computer. Default `true`.
+   */
+  readonly store?: boolean;
+  /**
    * Stamps shown as buttons in the Insert toolbar, each as `library:name`: `standard` is the
    * standard stamps (`'standard:Approved'`), any other library goes by its id
    * (`'acme:Paid'`). Default none.
@@ -96,7 +102,7 @@ export interface ViewerSignatureSettings {
   readonly libraries?: 'one' | 'many';
 }
 
-const VIEWER_STAMP_KEYS = ['standard', 'libraries', 'quick', 'sidebar'] as const;
+const VIEWER_STAMP_KEYS = ['standard', 'libraries', 'store', 'quick', 'sidebar'] as const;
 const VIEWER_SIGNATURE_KEYS = ['kinds', 'fonts', 'libraries'] as const;
 
 /** The settings each built-in plugin takes in `plugins`: what its factory takes. */

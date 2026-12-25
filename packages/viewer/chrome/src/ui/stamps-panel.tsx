@@ -45,7 +45,7 @@ const ALL = 'all';
 export function StampsPanel() {
   const t = useT();
   const stamp = useStamp();
-  const { standard, sidebar, libraries: appLibraries } = useStampSettings();
+  const { standard, sidebar, store, libraries: appLibraries } = useStampSettings();
   // Which catalogs this sidebar shows (`plugins.stamp.sidebar`): the plain stamps by
   // default — never the people's marks, which have their own panel.
   const libraries = useStampLibraries({ kind: sidebar ?? ['stamps'] });
@@ -73,7 +73,7 @@ export function StampsPanel() {
   useEffect(() => {
     let live = true;
     setBusy('loading');
-    restoreStampLibrariesOnce(stamp)
+    restoreStampLibrariesOnce(stamp, store)
       .then(() =>
         Promise.all([
           ensureDefaultLibrary(stamp, resolveStampsLocale(locale), standard),
